@@ -1,1 +1,63 @@
-# long-shot
+# Long Shot: Ghost Range
+ 
+A futuristic 3D shooting game with sniping at its heart, played in the browser with an Xbox controller.
+ 
+**Status:** in development. Not playable yet.
+ 
+## Story
+ 
+In 2150, a corrupted program called the Foreman takes over the mining robots on a distant moon. You are Wren, a marksman, guided over the radio by an engineer named Juno.
+ 
+## Planned features
+ 
+- Eight separate missions
+- Realistic bullet drop, wind, breathing and recoil
+- Several weapons
+- A workbench for modding guns
+- Robot enemies only, with no blood
+- Controller rumble
+- Two-player split-screen modes after the campaign
+- Private invite-only online play with friends, added last
+ 
+## How to play
+ 
+Once the first stage is published:
+ 
+1. Connect an Xbox controller.
+2. Open the game's GitHub Pages link in Chrome or Edge.
+3. Press any button on the controller.
+ 
+## Controls (planned)
+ 
+| Button | Action |
+| --- | --- |
+| Left stick | Move (click to sprint, or hold breath while scoped) |
+| Right stick | Look around and aim |
+| Left trigger | Scope in |
+| Right trigger | Fire |
+| Left bumper | Previous weapon |
+| Right bumper | Next weapon |
+| D-pad | Zoom and scope adjustment |
+| A / B / X / Y | Jump / Crouch / Reload / Mark a target |
+| Menu | Pause and settings |
+ 
+## Troubleshooting
+ 
+- **Controller not detected:** use Chrome or Edge, connect by USB and press a button.
+- **No sound:** click the game screen once.
+- **Choppy:** choose the Low graphics setting.
+- **Old version still showing:** wait a few minutes after merging, then press Ctrl+F5.
+ 
+## Project files
+ 
+- `PLAN.md`: what to build and in what order
+- `PROGRESS.md`: what is done and what comes next (created by Claude Code)
+- `CREDITS.md`: creators and licenses for outside models and sounds
+ 
+## Built with
+ 
+Three.js, with no game engine and no installs. See [PLAN.md](PLAN.md) for the full build plan.
+ 
+## Credits
+ 
+See `CREDITS.md`, added when the first outside model or sound is used.
