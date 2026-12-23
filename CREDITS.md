@@ -5,3 +5,4 @@ Apartment building by Poly by Google [CC-BY] via Poly Pizza
 Crane by J-Toastie [CC-BY] via Poly Pizza
 Large Building by Kenney
 Beacon by sugamo [CC-BY] via Poly Pizza
+Scifi Crate by Nick Slough [CC-BY] via Poly Pizza
