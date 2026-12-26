@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Long Shot: Ghost Range</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='11' fill='none' stroke='%2378c8ff' stroke-width='3'/><circle cx='16' cy='16' r='3' fill='%23ff8a3c'/></svg>">
+  <link rel="stylesheet" href="css/style.css">
+
+  <!-- Tells the browser where our own pinned copy of Three.js lives. -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body data-device="keys">
+  <canvas id="view"></canvas>
+
+  <!-- Shown over the game while playing -->
+  <div id="hud" hidden>
+    <div id="aim-dot"></div>
+    <p id="hint">
+      <span class="pad-only"><kbd>Menu</kbd> opens settings and the controller test</span>
+      <span class="keys-only"><kbd>Esc</kbd> opens settings and the controller test</span>
+    </p>
+    <p id="mouse-hint" hidden>Click the game to aim with the mouse</p>
+  </div>
+  <div id="fps" hidden><strong id="fps-main">-- FPS</strong><span id="fps-detail"></span></div>
+
+  <!-- Start -->
+  <section id="screen-start" class="screen" aria-label="Start">
+    <div class="start-box">
+      <h1>Long Shot<span>Ghost Range</span></h1>
+      <button id="btn-start" data-nav>Click to start</button>
+      <p class="pad-status" role="status"></p>
+      <p id="load-error" class="error" role="alert" hidden></p>
+    </div>
+  </section>
+
+  <!-- Pause -->
+  <section id="screen-pause" class="screen side" aria-label="Paused" hidden>
+    <div class="panel">
+      <h2>Paused</h2>
+      <p id="notice" class="notice" role="alert" hidden></p>
+      <button id="btn-resume" data-nav>Resume</button>
+      <button id="btn-test" data-nav>Controller test</button>
+      <button id="btn-settings" data-nav>Settings</button>
+      <p class="pad-status" role="status"></p>
+      <h3>Controls so far</h3>
+      <table class="controls">
+        <thead><tr><th>Action</th><th>Controller</th><th>Keyboard</th></tr></thead>
+        <tbody>
+          <tr><td>Move</td><td>Left stick</td><td>W A S D</td></tr>
+          <tr><td>Look</td><td>Right stick</td><td>Mouse</td></tr>
+          <tr><td>Sprint</td><td>Click left stick</td><td>Shift</td></tr>
+          <tr><td>Jump</td><td>A</td><td>Space</td></tr>
+          <tr><td>Crouch</td><td>B</td><td>C</td></tr>
+          <tr><td>Pause</td><td>Menu</td><td>Esc</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Settings: rows are created by js/ui.js from the list in js/settings.js -->
+  <section id="screen-settings" class="screen side" aria-label="Settings" hidden>
+    <div class="panel">
+      <h2>Settings</h2>
+      <div id="settings-rows"></div>
+      <button id="btn-defaults" data-nav>Reset to defaults</button>
+      <button id="btn-settings-back" data-nav>Back</button>
+    </div>
+  </section>
+
+  <!-- Controller test: the drawing is created by js/controller-test.js -->
+  <section id="screen-test" class="screen" aria-label="Controller test" hidden>
+    <div class="panel wide">
+      <header class="test-head">
+        <h2>Controller test</h2>
+        <p id="test-progress" role="status"></p>
+      </header>
+      <p id="test-help"></p>
+      <div id="test-body"></div>
+      <footer class="test-foot">
+        <button id="btn-test-back">Back</button>
+        <button id="btn-test-reset">Start test again</button>
+        <span id="hold-b">Hold <kbd>B</kbd> to go back<i><b id="hold-b-fill"></b></i></span>
+      </footer>
+    </div>
+  </section>
+
+  <!-- Plain script, so it can still explain the problem if the game files fail to load. -->
+  <script>
+    window.showLoadError = function (text) {
+      var box = document.getElementById('load-error');
+      box.textContent = text;
+      box.hidden = false;
+    };
+    if (location.protocol === 'file:') {
+      showLoadError('The game cannot run by double-clicking this file. Open its GitHub Pages link instead.');
+    }
+    window.addEventListener('error', function (event) {
+      if (window.gameReady || location.protocol === 'file:') return;
+      showLoadError('The game did not load. ' + (event.message || 'A game file is missing.') + ' Try pressing Ctrl+F5.');
+    }, true);
+  </script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
