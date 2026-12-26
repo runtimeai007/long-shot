@@ -77,15 +77,25 @@ export class Sound {
     this.hiss(t + 0.05, 0.22, 2.4, 'lowpass', 1100, 160);    // echo rolling away
     this.hiss(t + 0.55, 0.1, 1.9, 'lowpass', 700, 130);      // echo coming back from the hills
   }
-  bolt() {
+  // One sound for each thing the hands do, named like the steps in data/weapons.js.
+  handle(step) {
     if (!this.ready) return;
     const t = this.ctx.currentTime;
-    for (const [wait, pitch] of [[0.28, 2100], [0.42, 1500], [0.72, 1700], [0.86, 2500]]) this.click(t + wait, pitch, 0.22);
+    if (step === 'boltUp') this.click(t, 2300, 0.2);
+    if (step === 'boltBack') { this.hiss(t, 0.1, 0.1, 'bandpass', 2600, 1500); this.click(t + 0.07, 1300, 0.28); }
+    if (step === 'boltForward') { this.hiss(t, 0.12, 0.1, 'bandpass', 1500, 2800); this.click(t + 0.07, 1700, 0.24); }
+    if (step === 'boltDown') { this.click(t, 1900, 0.3); this.tone(t, 0.16, 0.08, 240, 130); }
+    if (step === 'magOut') { this.click(t, 1500, 0.22); this.hiss(t + 0.03, 0.1, 0.16, 'bandpass', 900, 500); }
+    if (step === 'magIn') { this.hiss(t, 0.09, 0.08, 'bandpass', 600, 1100); this.tone(t + 0.05, 0.4, 0.11, 190, 85); this.click(t + 0.06, 1200, 0.32); }
+    if (step === 'magTap') { this.tone(t, 0.35, 0.09, 160, 80); this.click(t, 900, 0.18); }
   }
-  reload() {
+  casing() {
     if (!this.ready) return;
     const t = this.ctx.currentTime;
-    for (const [wait, pitch] of [[0.3, 1100], [0.55, 700], [1.45, 900], [1.6, 1500], [2.05, 2100], [2.2, 2500]]) this.click(t + wait, pitch, 0.25);
+    for (const [wait, pitch, loud] of [[0, 4300, 0.09], [0.11, 4900, 0.05], [0.18, 4600, 0.03]]) {
+      this.tone(t + wait, loud, 0.16, pitch, pitch, 'sine', 0.35);
+      this.tone(t + wait, loud * 0.5, 0.1, pitch * 1.62, pitch * 1.62, 'sine', 0.35);
+    }
   }
   click(at, pitch, loud) {
     this.hiss(at, loud, 0.05, 'bandpass', pitch);

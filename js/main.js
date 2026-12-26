@@ -13,6 +13,7 @@ import { Weapon } from './weapon.js';
 import { RifleModel } from './rifle-model.js';
 import { ScopeView } from './scope-view.js';
 import { Bullets } from './bullets.js';
+import { Casings } from './casings.js';
 import { Targets } from './targets.js';
 import { Effects } from './effects.js';
 import { Wind } from './wind.js';
@@ -38,6 +39,7 @@ const wind = new Wind();
 const targets = new Targets(world.scene);
 const bullets = new Bullets(world.scene, world, targets);
 const effects = new Effects(world.scene);
+const casings = new Casings(world.scene);
 const weapon = new Weapon(WEAPONS.surveyor, camera);
 const rifle = new RifleModel(camera);
 const scopeView = new ScopeView();
@@ -77,8 +79,15 @@ weapon.on.fire = (from, dir) => {
   rumble.play(strong, weak, ms);
   learned.shots++;
 };
-weapon.on.bolt = () => sound.bolt();
-weapon.on.reload = () => sound.reload();
+weapon.on.step = (step) => {
+  sound.handle(step);
+  if (step === 'magIn' || step === 'boltDown') rumble.play(0.12, 0.3, 45);
+  if (step === 'boltBack') {
+    const { from, vel } = rifle.casingPath();
+    casings.throw(from, vel, player.pos.y);
+  }
+};
+casings.onLand = () => sound.casing();
 weapon.on.dial = () => sound.dial();
 weapon.on.heartbeat = () => { sound.heartbeat(); rumble.play(0.28, 0.05, 90); };
 
@@ -196,6 +205,7 @@ function frame(now) {
     while (leftover >= STEP) {
       player.step(actions, STEP);
       bullets.step(STEP, wind);
+      casings.step(STEP);
       leftover -= STEP;
     }
     wind.update(dt);
@@ -221,5 +231,5 @@ function frame(now) {
 
 ui.show('start');
 window.gameReady = true;
-window.game = { player, input, settings, graphics, ui, weapon, bullets, targets, wind, sound, rumble, rifle };   // for tests and the browser console
+window.game = { player, input, settings, graphics, ui, weapon, bullets, targets, wind, sound, rumble, rifle, casings };   // for tests and the browser console
 requestAnimationFrame(frame);

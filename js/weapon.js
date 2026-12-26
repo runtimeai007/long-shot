@@ -21,11 +21,11 @@ export class Weapon {
     this.unrest = 1;              // eases between standing, crouching and moving
     this.clock = 0;
     this.beat = 0;
-    this.job = null;              // working the bolt or reloading
+    this.job = null;              // working the bolt or reloading: { kind, move, time, total, steps }
     this.kick = { up: 0, side: 0, upSpeed: 0, sideSpeed: 0 };
     this.swayUp = this.swaySide = 0;
     this.offset = { up: 0, side: 0 };                 // added to where the camera points, in radians
-    this.on = { fire() {}, bolt() {}, reload() {}, dial() {}, heartbeat() {} };
+    this.on = { fire() {}, step() {}, dial() {}, heartbeat() {} };
   }
 
   get scoped() { return this.raise > 0.85; }
@@ -44,13 +44,7 @@ export class Weapon {
     const { data } = this;
     this.clock += dt;
 
-    if (this.job) {
-      this.job.left -= dt;
-      if (this.job.left <= 0) {
-        if (this.job.kind === 'reload') this.ammo = data.magazine;
-        this.job = null;
-      }
-    }
+    this.work(dt);
     const reloading = this.job?.kind === 'reload';
     const wantScope = actions.scope && !reloading;
     this.raise = MathUtils.clamp(this.raise + (wantScope ? dt : -dt) / data.scopeTime, 0, 1);
@@ -71,6 +65,26 @@ export class Weapon {
       if (this.ammo > 0) this.fire(); else this.startReload();
     }
     this.settleKick(dt);
+  }
+
+  start(kind, move) {
+    const { time, steps } = this.data.moves[move];
+    this.job = { kind, move, time: 0, total: time, steps, done: new Set() };
+  }
+
+  // Moves the current job along and reports each step (magazine out, bolt back...) as it happens.
+  work(dt) {
+    const { job } = this;
+    if (!job) return;
+    job.time += dt;
+    for (const [step, at] of Object.entries(job.steps)) {
+      if (job.time < at || job.done.has(step)) continue;
+      job.done.add(step);
+      // Rounds only count once the rifle is really ready: magazine in, and bolt closed if it was open.
+      if (step === (job.move === 'reload' ? 'magIn' : 'boltDown') && job.kind === 'reload') this.ammo = this.data.magazine;
+      this.on.step(step, job);
+    }
+    if (job.time >= job.total) this.job = null;
   }
 
   breathe(dt, actions) {
@@ -121,13 +135,13 @@ export class Weapon {
     const force = (this.scoped ? recoil.scopedMils : recoil.hipMils) * MIL;
     this.kick.upSpeed += force * 34;
     this.kick.sideSpeed += (Math.random() - 0.35) * recoil.sideMils * MIL * 34;
-    if (this.ammo > 0) { this.job = { kind: 'bolt', left: this.data.boltTime, total: this.data.boltTime }; this.on.bolt(); }
-    else this.job = { kind: 'bolt', left: 0.35, total: 0.35 };
+    if (this.ammo > 0) this.start('bolt', 'bolt');
+    else this.job = { kind: 'pause', move: '', time: 0, total: 0.35, steps: {}, done: new Set() };
   }
 
   startReload() {
-    this.job = { kind: 'reload', left: this.data.reloadTime, total: this.data.reloadTime };
-    this.on.reload();
+    // An empty rifle still has the last fired case inside, so the bolt must be opened first.
+    this.start('reload', this.ammo > 0 ? 'reload' : 'reloadEmpty');
   }
 
   // Recoil is a spring: it jumps, then settles back. Small steps keep it the same at any frame rate.

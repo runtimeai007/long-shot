@@ -6,8 +6,13 @@ export const WEAPONS = {
   surveyor: {
     name: 'Surveyor',
     magazine: 5,
-    boltTime: 1.1,               // wait between shots
-    reloadTime: 2.4,
+    // What Wren's hands do, and when. The animation, sounds and rumble all follow these times,
+    // so changing a number here keeps them together. Steps must stay in order.
+    moves: {
+      bolt:        { time: 1.15, steps: { boltUp: 0.3, boltBack: 0.46, boltForward: 0.74, boltDown: 0.88 } },
+      reload:      { time: 3.0, steps: { magOut: 0.6, magIn: 1.9, magTap: 2.25 } },
+      reloadEmpty: { time: 4.3, steps: { boltUp: 0.4, boltBack: 0.58, magOut: 1.4, magIn: 2.6, magTap: 2.92, boltForward: 3.62, boltDown: 3.8 } },
+    },
     muzzleSpeed: 700,
     drag: 0.0005,                // how quickly air slows the bullet; more drag also means more wind drift
     zooms: [4, 8, 12, 18],
