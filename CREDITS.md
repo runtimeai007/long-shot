@@ -7,5 +7,6 @@ Large Building by Kenney
 Beacon by sugamo [CC-BY] via Poly Pizza
 Scifi Crate by Nick Slough [CC-BY] via Poly Pizza
 Sci Fi Crate by Dipper98
+Ground texture rocks_ground_02, probably from Poly Haven [CC0], source not confirmed (colors changed for the game)
 
 Three.js 0.188.0 by the Three.js authors [MIT] https://threejs.org (license in vendor/three/LICENSE)

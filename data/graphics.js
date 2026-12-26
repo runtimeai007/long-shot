@@ -5,12 +5,14 @@
 // shadowSize  Shadow detail in pixels. 0 turns shadows off.
 // shadowBlur  How soft the edges of shadows are.
 // bloom       Strength of the glow around lights. 0 turns it off.
+// bumps       Fine bumps on the ground and rocks.
+// dust        Dust drifting in the air.
 // bloomScale  How detailed the glow is. Half detail is cheaper and hard to notice.
 
 export const GRAPHICS = {
-  low:    { label: 'Low',    scale: 0.70, smoothing: 2, shadowSize: 0,    shadowBlur: 0, bloom: 0,    bloomScale: 0 },
-  medium: { label: 'Medium', scale: 0.85, smoothing: 4, shadowSize: 1024, shadowBlur: 1, bloom: 0.3,  bloomScale: 0.5 },
-  high:   { label: 'High',   scale: 1.00, smoothing: 4, shadowSize: 2048, shadowBlur: 3, bloom: 0.55, bloomScale: 1 },
+  low:    { label: 'Low',    scale: 0.70, smoothing: 2, shadowSize: 0,    shadowBlur: 0, bloom: 0,    bloomScale: 0, bumps: false, dust: false },
+  medium: { label: 'Medium', scale: 0.85, smoothing: 4, shadowSize: 2048, shadowBlur: 1, bloom: 0.28,  bloomScale: 0.5, bumps: true, dust: true },
+  high:   { label: 'High',   scale: 1.00, smoothing: 4, shadowSize: 4096, shadowBlur: 2, bloom: 0.45, bloomScale: 1, bumps: true, dust: true },
 };
 
 // "100%" means full 1080p. Bigger screens are drawn at 1080p and stretched,

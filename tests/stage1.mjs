@@ -57,7 +57,7 @@ if (part === 'play') {
     put(-6, 0, 4); go({ moveY: -1 }, 3); out.bar = p.pos.z;
     put(-6, 0, 4); p.crouching = true; go({ moveY: -1 }, 1.5); out.under = p.pos.z; p.setCrouch(false); out.staysLow = p.crouching;
     go({ moveY: -1 }, 2); out.through = p.pos.z;
-    put(0, 0, 55); go({ moveY: 1, sprint: false }, 6); out.edge = p.pos.z;
+    put(0, 0, 80); go({ moveY: 1, sprint: false }, 3); out.edge = p.pos.z;
     put(30, 0, 40); go({ moveY: -1 }, 1); const w = 40 - p.pos.z;
     put(30, 0, 40); go({ moveY: -1, sprint: true }, 1); out.sprint = (40 - p.pos.z) / w;
     put(0, 0, 9); go({}, 0.2);
@@ -68,7 +68,7 @@ if (part === 'play') {
   check('bar blocks standing', physics.bar > 1.5, physics);
   check('bar can be crouched under', physics.under < 1.6 && physics.through < 0, physics);
   check('cannot stand up under the bar', physics.staysLow, physics);
-  check('world edge holds', physics.edge === 60, physics);
+  check('world edge holds', physics.edge === 85, physics);
   check('sprint is faster', physics.sprint > 1.4, physics);
   await page.waitForTimeout(300);
   await shot('2-play');
@@ -107,7 +107,7 @@ if (part === 'menus') {
   for (const a of [[1, 0, 0, 0], [-1, 0, 0, 0], [0, 1, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, 0, -1, 0], [0, 0, 0, 1], [0, 0, 0, -1]]) { await axes(a); await frames(); }
   await axes([0, 0, 0, 0]); await frames();
   check('all buttons and directions get checked', (await page.textContent('#test-progress')) === 'Everything works', await page.textContent('#test-progress'));
-  await page.evaluate(() => press(1, 1)); await page.waitForTimeout(1400); await page.evaluate(() => press(1, 0)); await frames();
+  await page.evaluate(() => press(1, 1)); await page.waitForFunction(() => game.ui.screen === 'pause', null, { timeout: 15000 }).catch(() => {}); await page.evaluate(() => press(1, 0)); await frames();
   check('holding B leaves the test', (await state()).screen === 'pause', await state());
 }
 

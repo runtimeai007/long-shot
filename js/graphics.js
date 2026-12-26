@@ -7,15 +7,18 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GRAPHICS, MAX_PIXELS } from '../data/graphics.js';
 
 export class Graphics {
-  constructor(canvas, scene, camera, sun) {
-    this.scene = scene;
+  constructor(canvas, world, camera) {
+    this.world = world;
+    this.scene = world.scene;
     this.camera = camera;
-    this.sun = sun;
+    this.sun = world.sun;
     this.renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.composer = null;
+    this.scoped = false;
+    world.addReflections(this.renderer);
     addEventListener('resize', () => this.resize());
   }
 
@@ -30,6 +33,8 @@ export class Graphics {
     }
     this.sun.shadow.dispose();                      // rebuilt at the new size when needed
     this.sun.shadow.map = null;
+    this.sun.shadow.needsUpdate = true;
+    this.world.setDetail(this.preset);
 
     // Picture steps: draw the scene, add the glow, then convert colors for the screen.
     if (this.composer) {
@@ -54,6 +59,7 @@ export class Graphics {
     this.renderer.setSize(width, height, false);
     this.composer.setPixelRatio(ratio);
     this.composer.setSize(width, height);
+    this.aimWindow();
     const detail = ratio * this.preset.bloomScale;
     this.bloomPass?.setSize(Math.max(64, width * detail), Math.max(64, height * detail));
     this.camera.aspect = width / height;
@@ -63,6 +69,24 @@ export class Graphics {
   describe() {
     const { width, height } = this.renderer.domElement;
     return `${this.preset.label} ${width}×${height}`;
+  }
+
+  // The scope only shows a circle, so the hidden sides of the picture do not need drawing.
+  setScoped(on) {
+    if (on === this.scoped) return;
+    this.scoped = on;
+    this.aimWindow();
+  }
+  aimWindow() {
+    for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+      const { width, height } = target, size = Math.min(width, Math.ceil(height * 0.96));
+      target.scissorTest = false;
+      this.renderer.setRenderTarget(target);
+      this.renderer.clear();                         // so nothing old glows from the hidden sides
+      target.scissor.set(this.scoped ? Math.floor((width - size) / 2) : 0, 0, this.scoped ? size : width, height);
+      target.scissorTest = this.scoped;
+    }
+    this.renderer.setRenderTarget(null);
   }
 
   draw() { this.composer.render(); }

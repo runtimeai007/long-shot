@@ -1,5 +1,5 @@
 // Starts the game and runs it: read input, move Wren, draw the picture, repeat.
-import { PerspectiveCamera, Vector3 } from 'three';
+import { DefaultLoadingManager, PerspectiveCamera, Vector3 } from 'three';
 import { Settings } from './settings.js';
 import { Input, BTN } from './input.js';
 import { Graphics } from './graphics.js';
@@ -31,7 +31,7 @@ const settings = new Settings();
 const input = new Input(canvas, settings);
 const ui = new Ui(settings);
 const world = makeWorld();
-const camera = new PerspectiveCamera(70, 1, 0.05, 2500);
+const camera = new PerspectiveCamera(70, 1, 0.05, 6000);
 const player = new Player(camera, world);
 world.scene.add(camera);          // so the rifle, which is attached to the camera, gets drawn
 
@@ -51,7 +51,7 @@ const learned = { scoped: false, shots: 0, zoomed: false, dialed: false };
 
 function makeGraphics() {
   try {
-    return new Graphics(canvas, world.scene, camera, world.sun);
+    return new Graphics(canvas, world, camera);
   } catch (error) {
     window.showLoadError('This browser could not start 3D graphics. Use an up-to-date Chrome or Edge and turn on hardware acceleration in its settings.');
     throw error;
@@ -119,7 +119,9 @@ function measure(dt) {
 }
 
 // ---------- Playing and pausing ----------
+let ready = false;
 function play() {
+  if (!ready) return;
   ui.setNotice('');
   ui.show(null);
   input.playing = true;
@@ -222,14 +224,27 @@ function frame(now) {
     hud.update(dt, { weapon, wind, player, range });
   }
   player.placeCamera(leftover / STEP, weapon.offset);
-  if (camera.fov !== weapon.fov) { camera.fov = weapon.fov; camera.updateProjectionMatrix(); }
+  if (camera.fov !== weapon.fov) {
+    camera.fov = weapon.fov;
+    camera.near = weapon.scoped ? 1 : 0.05;          // sharper sorting of far things through the scope
+    camera.updateProjectionMatrix();
+  }
   rifle.update(input.playing ? dt : 0, weapon, player);
   scopeView.update(weapon);
-  world.update(dt, camera);
+  world.update(input.playing ? dt : dt * 0.3, camera, wind, canvas.height);
+  graphics.setScoped(weapon.scoped);
   graphics.draw();
 }
 
 ui.show('start');
-window.gameReady = true;
-window.game = { player, input, settings, graphics, ui, weapon, bullets, targets, wind, sound, rumble, rifle, casings };   // for tests and the browser console
+// Models and textures arrive a moment later. A missing one still counts as finished.
+function begin() {
+  if (ready) return;
+  ready = true;
+  world.sun.shadow.needsUpdate = true;               // include the shadows of the loaded models
+  $('btn-start').textContent = 'Click to start';
+  window.gameReady = true;
+}
+DefaultLoadingManager.onLoad = begin;
+window.game = { player, input, settings, graphics, ui, weapon, bullets, targets, wind, sound, rumble, rifle, casings, world, camera };   // for tests and the browser console
 requestAnimationFrame(frame);
