@@ -98,11 +98,15 @@ export class Player {
     const { pos, speed } = this;
     const nextY = pos.y + amount;
     const box = this.hits(pos.x, nextY, pos.z);
+    this.wasOnGround = this.onGround;
     this.onGround = false;
     if (box && amount <= 0) { pos.y = box.max.y; speed.y = 0; this.onGround = true; }
     else if (box) { speed.y = 0; }                 // bumped Wren's head
     else pos.y = nextY;
-    if (pos.y <= 0) { pos.y = 0; speed.y = 0; this.onGround = true; }
+    // The ground. When walking downhill, feet stay on it instead of floating off in small hops.
+    const ground = this.world.groundAt(pos.x, pos.z);
+    const follow = this.wasOnGround && speed.y <= 0 && pos.y - ground < 0.25 && !this.onGround;
+    if (pos.y <= ground || follow) { pos.y = ground; speed.y = 0; this.onGround = true; }
   }
 
   // Draws between the last two physics steps, so motion looks smooth.

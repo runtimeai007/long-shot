@@ -60,9 +60,9 @@ export class Bullets {
     };
     const plate = this.targets.hit(a, b);
     if (plate) offer(plate.part, 'steel', plate.target);
-    if (b.y <= 0 && a.y > 0) offer(a.y / (a.y - b.y), 'ground');
+    offer(this.world.groundHit(a, b), 'ground');
     for (const box of this.world.solids) offer(crossBox(a, b, box), 'solid');
-    const dir = b.clone().sub(a), length = dir.length();
+    const dir = new THREE.Vector3().subVectors(b, a), length = dir.length();
     if (length > 0) {
       this.ray.set(a, dir.divideScalar(length));
       this.ray.far = length;

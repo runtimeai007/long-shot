@@ -9,7 +9,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('..', import.meta.url));
 export const part = process.argv[2];
 const shots = process.argv[3];
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const types = { '.jpg': 'image/jpeg', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 
 // Served from a subfolder, like GitHub Pages does.
 const server = createServer(async (req, res) => {
@@ -26,7 +26,9 @@ const url = `http://localhost:${server.address().port}/long-shot/`;
 
 export const browser = await chromium.launch();
 export const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-const problems = [];
+page.gameUrl = url;
+let problems = [], ignored = null;
+export const ignoreProblems = (pattern) => { ignored = pattern; };
 page.on('pageerror', (e) => problems.push('error: ' + e.message));
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) problems.push(m.type() + ': ' + m.text()); });
 page.on('requestfailed', (r) => problems.push('failed: ' + r.url()));
@@ -63,6 +65,7 @@ export const startWithPad = async () => {
 };
 
 export const finish = async () => {
+  if (ignored) problems = problems.filter((p) => !ignored.test(p));
   check('no console errors, warnings or outside requests', problems.length === 0, problems);
   await browser.close();
   server.close();

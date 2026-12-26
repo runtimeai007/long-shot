@@ -114,7 +114,7 @@ export class Ui {
       ? 'No controller found yet. Connect an Xbox controller by USB, then press any button on it.'
       : !pad.standard
         ? 'Controller found, but its layout is unusual. Check it in the controller test.'
-        : onStart ? 'Controller connected. Press A to start.' : 'Controller connected.';
+        : onStart ? (window.gameReady ? 'Controller connected. Press A to start.' : 'Controller connected.') : 'Controller connected.';
     for (const el of document.querySelectorAll('.pad-status')) {
       if (el.textContent !== text) el.textContent = text;
       el.classList.toggle('on', pad.connected);
