@@ -28,6 +28,14 @@ export class Weapon {
     this.on = { fire() {}, step() {}, dial() {}, heartbeat() {} };
   }
 
+  refill() { this.ammo = this.data.magazine; }
+  // Ready to go, with nothing left over from before.
+  reset(zero = this.data.zero.start, zoomStep = 0) {
+    this.refill();
+    Object.assign(this, { zero, zoomStep, job: null, raise: 0, breath: 1, winded: false });
+    Object.assign(this.kick, { up: 0, side: 0, upSpeed: 0, sideSpeed: 0 });
+  }
+
   get scoped() { return this.raise > 0.85; }
   get zoom() { return this.data.zooms[this.zoomStep]; }
 

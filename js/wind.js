@@ -2,6 +2,7 @@
 export class Wind {
   constructor() {
     this.time = 0;
+    this.strength = 1;            // missions can make it calmer or stronger
     this.x = this.z = this.speed = 0;
     this.update(0);
   }
@@ -10,6 +11,8 @@ export class Wind {
     const t = this.time += dt;
     this.z = 3.4 * Math.sin(t / 34 + 0.9) + 1.1 * Math.sin(t / 9) + 0.4 * Math.sin(t / 3.3);
     this.x = 1.1 * Math.sin(t / 21 + 2);
+    this.x *= this.strength;
+    this.z *= this.strength;
     this.speed = Math.hypot(this.x, this.z);
   }
 }

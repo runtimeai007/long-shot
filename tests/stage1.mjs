@@ -1,7 +1,7 @@
 // Automatic checks for stage 1, run by Claude Code with a pretend controller.
 // Players do not need this file. To run it: node tests/stage1.mjs PART [folder for screenshots]
 // PART is play, menus or devices. The parts are independent, so they can run at the same time.
-import { part, page, check, frames, tap, axes, state, shot, openGame, finish } from './harness.mjs';
+import { part, page, check, frames, tap, axes, state, shot, openGame, enterRange, finish } from './harness.mjs';
 
 await openGame();
 
@@ -15,8 +15,10 @@ if (part === 'play') {
   check('says the controller is connected', (await page.textContent('#screen-start .pad-status')).includes('Press A'));
   await page.evaluate(() => press(0, 0)); await frames();
   await tap(0);
+  check('A opens the menu', (await state()).screen === 'menu');
+  await tap(13); await tap(0);
   let s = await state();
-  check('A starts the game', s.playing && s.screen === null, s);
+  check('A starts the practice range', s.playing && s.screen === null, s);
   check('starting does not also jump', s.ground);
 
   const before = s;
@@ -76,7 +78,7 @@ if (part === 'play') {
 
 if (part === 'menus') {
   await page.evaluate(() => plug()); await frames();
-  await tap(0);
+  await enterRange();
   await tap(9); let s = await state();
   check('Menu pauses', s.screen === 'pause' && s.focus === 'btn-resume', s);
   await shot('3-pause');
@@ -113,7 +115,7 @@ if (part === 'menus') {
 
 if (part === 'devices') {
   await page.evaluate(() => plug()); await frames();
-  await tap(0);
+  await enterRange();
   await tap(9); await page.click('#btn-resume'); await frames();
   check('mouse can resume', (await state()).playing);
   await page.evaluate(() => { fake = null; }); await frames(); let s = await state();
@@ -133,7 +135,7 @@ if (part === 'devices') {
   await page.reload(); await page.waitForFunction(() => window.gameReady);
   const v = await page.evaluate(() => game.settings.values);
   check('damaged save is repaired, good values kept', v.graphics === 'medium' && v.deadZone === 0.4 && v.mouseSpeed === 1 && v.stickSpeed === 2, v);
-  await page.click('#screen-start'); await frames(5);
+  await page.click('#screen-start'); await page.click('#btn-range'); await frames(5);
   check('click starts', (await state()).playing);
   check('click captures the mouse', await page.evaluate(() => game.input.mouseLocked));
 }

@@ -70,7 +70,7 @@ if (part === 'missing') {
   ignoreProblems(/assets|ERR_FAILED/);
   await page.goto(page.gameUrl);
   await page.waitForFunction(() => window.gameReady, null, { timeout: 30000 });
-  await page.click('#screen-start'); await frames(5);
+  await page.click('#screen-start'); await page.click('#btn-range'); await frames(5);
   check('starts without any model or texture files', (await state()).playing);
 }
 

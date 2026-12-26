@@ -6,13 +6,14 @@ const MAX_BULLETS = 6, MAX_POINTS = 520, MAX_TIME = 4;
 const TRAIL_FADE = 0.7;
 
 export class Bullets {
-  constructor(scene, world, targets) {
+  constructor(scene, world, targets, drones) {
     this.world = world;
     this.targets = targets;
+    this.drones = drones;
     this.live = [];
     this.next = 0;
     this.ray = new THREE.Raycaster();
-    this.onHit = this.onMiss = () => {};
+    this.onHit = this.onRobotHit = this.onMiss = () => {};
     this.trails = Array.from({ length: MAX_BULLETS }, () => {
       const shape = new THREE.BufferGeometry();
       shape.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_POINTS * 3), 3));
@@ -33,8 +34,13 @@ export class Bullets {
     trail.line.geometry.setDrawRange(0, 0);
     this.live.push({
       pos: from.clone(), vel: dir.clone().multiplyScalar(weapon.muzzleSpeed), start: from.clone(),
-      drag: weapon.drag, time: 0, steps: 0, trail, aimedAt, passed: null,
+      ahead: new THREE.Vector3(dir.x, 0, dir.z).normalize(), drag: weapon.drag, time: 0, steps: 0, trail, aimedAt, passed: null,
     });
+  }
+
+  clear() {
+    this.live = [];
+    for (const trail of this.trails) { trail.flying = false; trail.fade = 0; trail.line.visible = false; }
   }
 
   step(dt, wind) {
@@ -52,14 +58,16 @@ export class Bullets {
     this.live = this.live.filter((b) => !b.done);
   }
 
-  // Everything between two points: targets, solid boxes, rocks and the ground.
+  // Everything between two points: targets, robots, solid boxes, rocks and the ground.
   firstHit(a, b) {
     let best = null;
-    const offer = (part, kind, target = null) => {
-      if (part !== null && part >= 0 && part <= 1 && (!best || part < best.part)) best = { part, kind, target };
+    const offer = (part, kind, target = null, area = '') => {
+      if (part !== null && part >= 0 && part <= 1 && (!best || part < best.part)) best = { part, kind, target, area };
     };
     const plate = this.targets.hit(a, b);
     if (plate) offer(plate.part, 'steel', plate.target);
+    const robot = this.drones.hit(a, b);
+    if (robot) offer(robot.part, 'robot', robot.target, robot.area);
     offer(this.world.groundHit(a, b), 'ground');
     for (const box of this.world.solids) offer(crossBox(a, b, box), 'solid');
     const dir = new THREE.Vector3().subVectors(b, a), length = dir.length();
@@ -77,13 +85,12 @@ export class Bullets {
   notePassing(bullet, before) {
     const target = bullet.aimedAt;
     if (!target || bullet.passed) return;
-    const x = target.center.x;
-    if (before.x > x || bullet.pos.x < x) return;
-    const part = (x - before.x) / (bullet.pos.x - before.x);
-    bullet.passed = {
-      up: before.y + (bullet.pos.y - before.y) * part - target.center.y,
-      right: before.z + (bullet.pos.z - before.z) * part - target.center.z,
-    };
+    // How far along the shot's direction the target is, before and after this step
+    const { x, z } = bullet.ahead, along = (p) => (p.x - target.center.x) * x + (p.z - target.center.z) * z;
+    const one = along(before), two = along(bullet.pos);
+    if (one > 0 || two < 0 || one === two) return;
+    const off = before.clone().lerp(bullet.pos, one / (one - two)).sub(target.center);
+    bullet.passed = { up: off.y, right: off.z * x - off.x * z };
   }
 
   finish(bullet, hit) {
@@ -91,6 +98,7 @@ export class Bullets {
     bullet.trail.flying = false;
     const report = { ...hit, distance: bullet.pos.distanceTo(bullet.start), aimedAt: bullet.aimedAt, passed: bullet.passed };
     if (hit?.kind === 'steel') { hit.target.takeHit(hit.point); this.onHit(report); }
+    else if (hit?.kind === 'robot') { report.broke = hit.target.takeHit(hit.area, hit.point); this.onRobotHit(report); }
     else this.onMiss(report);
   }
 
@@ -113,7 +121,7 @@ export class Bullets {
 }
 
 // Where a line from a to b enters a box (0 to 1), or null if it misses.
-function crossBox(a, b, box) {
+export function crossBox(a, b, box) {
   let enter = 0, leave = 1;
   for (const axis of ['x', 'y', 'z']) {
     const move = b[axis] - a[axis];
