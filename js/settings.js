@@ -1,31 +1,32 @@
 // Player settings: what they are, their limits, and saving them in this browser.
 import { GRAPHICS } from '../data/graphics.js';
+import { LEVELS } from '../data/enemies.js';
 
 const SAVE_KEY = 'longshot.settings';
 
 // The settings screen is built from this list, so a new setting only needs a new entry.
 export const SETTINGS = [
+  { key: 'level', label: 'Level', type: 'choice', start: 'normal',
+    options: Object.entries(LEVELS).map(([value, l]) => ({ value, label: l.label })) },
   { key: 'graphics', label: 'Graphics', type: 'choice', start: 'medium',
-    options: Object.entries(GRAPHICS).map(([value, g]) => ({ value, label: g.label })),
-    help: 'Choose Low if the game stutters.' },
-  { key: 'showFps', label: 'Show FPS counter', type: 'toggle', start: true },
+    options: Object.entries(GRAPHICS).map(([value, g]) => ({ value, label: g.label })) },
+  { key: 'showFps', label: 'Show FPS', type: 'toggle', start: true },
   { key: 'stickSpeed', label: 'Stick aim speed', type: 'range', start: 1, min: 0.2, max: 2.5, step: 0.1,
     show: (v) => v.toFixed(1) },
   { key: 'scopeSpeed', label: 'Scoped aim speed', type: 'range', start: 1, min: 0.2, max: 2.5, step: 0.1,
-    show: (v) => v.toFixed(1), help: 'Changes stick and mouse aim while looking through the scope.' },
+    show: (v) => v.toFixed(1) },
   { key: 'mouseSpeed', label: 'Mouse aim speed', type: 'range', start: 1, min: 0.2, max: 2.5, step: 0.1,
     show: (v) => v.toFixed(1) },
   { key: 'deadZone', label: 'Stick dead zone', type: 'range', start: 0.12, min: 0, max: 0.4, step: 0.01,
-    show: (v) => Math.round(v * 100) + '%',
-    help: 'Raise this if the view drifts when you let go of the stick.' },
-  { key: 'invertY', label: 'Invert up and down aim', type: 'toggle', start: false },
-  { key: 'volume', label: 'Sound volume', type: 'range', start: 0.8, min: 0, max: 1, step: 0.1,
+    show: (v) => Math.round(v * 100) + '%', help: 'Raise it if the view drifts on its own.' },
+  { key: 'invertY', label: 'Flip up and down', type: 'toggle', start: false },
+  { key: 'volume', label: 'Sound', type: 'range', start: 0.8, min: 0, max: 1, step: 0.1,
     show: (v) => (v === 0 ? 'Off' : Math.round(v * 100) + '%') },
-  { key: 'voice', label: 'Radio voice', type: 'range', start: 0.9, min: 0, max: 1, step: 0.1,
+  { key: 'voice', label: 'Radio voices', type: 'range', start: 0.9, min: 0, max: 1, step: 0.1,
     show: (v) => (v === 0 ? 'Off' : Math.round(v * 100) + '%') },
   { key: 'subtitles', label: 'Subtitles', type: 'choice', start: 'normal',
     options: [{ value: 'normal', label: 'Normal' }, { value: 'large', label: 'Large' }, { value: 'off', label: 'Off' }] },
-  { key: 'rumble', label: 'Rumble strength', type: 'range', start: 1, min: 0, max: 1, step: 0.1,
+  { key: 'rumble', label: 'Rumble', type: 'range', start: 1, min: 0, max: 1, step: 0.1,
     show: (v) => (v === 0 ? 'Off' : Math.round(v * 100) + '%') },
 ];
 

@@ -101,6 +101,7 @@ if (part === 'menus') {
   check('B goes back', s.screen === 'pause' && s.focus === 'btn-settings', s);
 
   await tap(12); await tap(0);
+  check('controls page opens', (await state()).screen === 'controls'); await tap(0);
   check('controller test opens', (await state()).screen === 'test');
   for (let i = 0; i < 16; i++) await tap(i);
   await axes([-0.7, 0.6, 0.4, -0.2]); await page.evaluate(() => { press(7, 0.6); press(3, 1); }); await frames();
@@ -109,8 +110,9 @@ if (part === 'menus') {
   for (const a of [[1, 0, 0, 0], [-1, 0, 0, 0], [0, 1, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, 0, -1, 0], [0, 0, 0, 1], [0, 0, 0, -1]]) { await axes(a); await frames(); }
   await axes([0, 0, 0, 0]); await frames();
   check('all buttons and directions get checked', (await page.textContent('#test-progress')) === 'Everything works', await page.textContent('#test-progress'));
-  await page.evaluate(() => press(1, 1)); await page.waitForFunction(() => game.ui.screen === 'pause', null, { timeout: 15000 }).catch(() => {}); await page.evaluate(() => press(1, 0)); await frames();
-  check('holding B leaves the test', (await state()).screen === 'pause', await state());
+  await page.evaluate(() => press(1, 1)); await page.waitForFunction(() => game.ui.screen === 'controls', null, { timeout: 15000 }).catch(() => {}); await page.evaluate(() => press(1, 0)); await frames();
+  check('holding B leaves the test', (await state()).screen === 'controls', await state());
+  await tap(1); check('B leaves the controls page', (await state()).screen === 'pause');
 }
 
 if (part === 'devices') {

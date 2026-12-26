@@ -112,10 +112,10 @@ export class ControllerTest {
     const count = this.done.size;
     this.say('test-progress', count === this.total ? 'Everything works' : `${count} of ${this.total} checked`);
     this.say('test-help', !pad.connected
-      ? 'No controller found. Connect it by USB, then press any button on it.'
+      ? 'No controller found. Plug it in, then press a button.'
       : !pad.standard
-        ? 'This controller uses an unusual layout, so buttons may light up in the wrong place. An Xbox controller by USB works best.'
-        : 'Press every button, pull both triggers, and push both sticks all the way in each direction. Checked parts turn blue.');
+        ? 'Unusual controller. Buttons may light up in the wrong place.'
+        : 'Press everything and push both sticks all the way around. Working parts turn green.');
 
     // B is one of the buttons being tested, so leaving needs a hold instead of a press.
     this.holding = this.input.held(BTN.B) ? this.holding + dt : 0;

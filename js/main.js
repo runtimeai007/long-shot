@@ -28,6 +28,8 @@ import { Radio } from './radio.js';
 import { Markers } from './markers.js';
 import { Mission } from './mission.js';
 import { MISSIONS } from '../data/missions.js';
+import { ENEMIES, LEVELS, WREN } from '../data/enemies.js';
+import { VOICES } from '../data/voices.js';
 
 const STEP = 1 / 120;             // physics runs 120 small steps per second
 const LONGEST_FRAME = 0.1;        // after a freeze, do not try to catch up all at once
@@ -76,7 +78,7 @@ graphics.apply(settings.get('graphics'));
 settings.onChange((key, value) => { if (key === 'graphics') graphics.apply(value); });
 
 const fps = new FpsCounter(settings, () => graphics.describe());
-const test = new ControllerTest(input, settings, () => ui.show(mission || onRange ? 'pause' : 'menu'));
+const test = new ControllerTest(input, settings, () => ui.show('controls'));
 
 // ---------- What happens when things happen ----------
 // How far left (-1) or right (1) of Wren something is, for stereo sound.
@@ -134,6 +136,8 @@ bullets.onRobotHit = (report) => {
 };
 bullets.onMiss = (report) => {
   mission?.shotMissed(report.aimedAt);
+  const { aimedAt: near, passed } = report;
+  if (near?.isDrone && passed && Math.hypot(passed.up, passed.right) < 3) near.dodge();
   if (report.point) {
     effects.dust(report.point, report.distance);
     sound.dirt(report.distance, panOf(report.point));
@@ -161,7 +165,7 @@ vitals.on.hit = (from, shielded) => {
 };
 vitals.on.broken = () => sound.shieldBroken();
 vitals.on.charging = () => sound.shieldCharging();
-vitals.on.down = () => mission?.fail('Wren\'s shield and health ran out. Crouch behind a wall to let the shield come back.');
+vitals.on.down = () => mission?.fail('Shot down. Duck behind a wall and let your shield fill up.');
 
 // Where a robot looks and shoots: Wren's chest, or the thing she protects
 const chest = new Vector3(), beaconAt = new Vector3(0, 2, -16);
@@ -199,6 +203,7 @@ function clearAll() {
   world.setBeacon(1);
   player.place(world.spawn.x, world.spawn.y, world.spawn.z, world.spawnTurn);
   hud.mission(null); hud.vitals(null); hud.clearToast();
+  ui.showProgress(null);
   markers.update([], false);
   hints.show('');
   sound.setHum(0);
@@ -208,17 +213,23 @@ function startRange() { clearAll(); onRange = true; play(); }
 
 function startMission(data) {
   clearAll();
-  mission = new Mission(data, { player, weapon, targets, drones, bolts, bullets, radio, world, wind, vitals, sound,
+  const level = settings.get('level');
+  drones.data = { ...ENEMIES.scout, ...LEVELS[level].scout };
+  vitals.data = { ...WREN, ...LEVELS[level].wren };
+  mission = new Mission(data, { level, player, weapon, targets, drones, bolts, bullets, radio, world, wind, vitals, sound,
     shake(seconds) { shaking = seconds; rumble.play(0.9, 0.6, seconds * 700); } });
-  mission.on.checkpoint = () => hud.toast('Checkpoint saved. Shield, health and ammo refilled', true);
+  mission.on.checkpoint = () => hud.toast('Checkpoint', true);
   mission.on.stepDone = () => sound.chime();
-  mission.on.failed = (reason) => finish({ won: false, reason });
-  mission.on.done = (result) => finish({ won: true, result, title: data.title });
+  mission.on.tooSlow = () => { hud.toast('Too slow. Again!', false); sound.shieldBroken(); };
+  mission.on.failed = (reason) => finish({ won: false, reason, data });
+  mission.on.done = (result) => finish({ won: true, result, data, level: LEVELS[level].label });
   play();
+  if (sound.ctx) for (const { file } of Object.values(VOICES)) sound.loadVoice(file);
 }
 
 function finish(outcome) {
   stopPlaying();
+  weapon.raise = 0;                                  // lowers the scope for the picture behind the page
   radio.clear();
   ui.showEnd(outcome);
 }
@@ -249,12 +260,14 @@ function pause(notice = '') {
   stopPlaying();
   radio.pause();
   ui.setNotice(notice);
+  ui.showProgress(mission?.data.objectives, mission?.objective);
   ui.show('pause');
 }
 
 function back() {
   if (ui.screen === 'pause') play();
-  else if (ui.screen === 'settings' || ui.screen === 'test') ui.show(mission || onRange ? 'pause' : 'menu');
+  else if (ui.screen === 'test') ui.show('controls');
+  else if (ui.screen === 'settings' || ui.screen === 'controls') ui.show(mission || onRange ? 'pause' : 'menu');
   else if (ui.screen === 'brief') ui.show('menu');
 }
 
@@ -262,7 +275,9 @@ $('screen-start').addEventListener('click', () => { if (ready) ui.show('menu'); 
 $('btn-mission').addEventListener('click', () => ui.showBriefing(MISSIONS[0]));
 $('btn-range').addEventListener('click', startRange);
 $('btn-menu-settings').addEventListener('click', () => ui.show('settings'));
-$('btn-menu-test').addEventListener('click', () => { test.open(); ui.show('test'); });
+$('btn-menu-controls').addEventListener('click', () => ui.show('controls'));
+$('btn-controls').addEventListener('click', () => ui.show('controls'));
+$('btn-controls-back').addEventListener('click', back);
 $('btn-begin').addEventListener('click', () => startMission(MISSIONS[0]));
 $('btn-brief-back').addEventListener('click', back);
 $('btn-checkpoint').addEventListener('click', retry);
@@ -292,7 +307,7 @@ document.addEventListener('pointerlockchange', () => {
 addEventListener('blur', () => pause());
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
-input.onDisconnect = () => pause('Controller disconnected. Plug it back in, then press any button on it.');
+input.onDisconnect = () => pause('Controller disconnected. Plug it back in.');
 input.onConnect = () => ui.setNotice('');
 
 // ---------- The loop ----------
@@ -353,6 +368,13 @@ function shaken() {
   return { up: weapon.offset.up + Math.sin(t * 61) * size, side: weapon.offset.side + Math.sin(t * 47 + 1) * size };
 }
 
+// Behind the menus: a slow look over the base, with the ringed planet above it
+function showBase(seconds) {
+  const drift = Math.sin(seconds * 0.05);
+  camera.position.set(-34 + drift * 3, 7, 44 + drift * 2);
+  camera.lookAt(60, 17, -16);
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
   const real = (now - last) / 1000;
@@ -380,7 +402,8 @@ function frame(now) {
     $('mouse-hint').hidden = input.device === 'pad' || input.mouseLocked;
     tick(dt, input.readActions(weapon));
   }
-  player.placeCamera(leftover / STEP, shaken());
+  const scenic = ui.screen === 'end' || (!mission && !onRange);
+  if (scenic) showBase(now / 1000); else player.placeCamera(leftover / STEP, shaken());
   if (camera.fov !== weapon.fov) {
     camera.fov = weapon.fov;
     camera.near = weapon.scoped ? 1 : 0.05;          // sharper sorting of far things through the scope
@@ -388,6 +411,7 @@ function frame(now) {
   }
   if (input.playing) markers.update(signs, weapon.scoped);
   rifle.update(input.playing ? dt : 0, weapon, player);
+  if (scenic) rifle.holder.visible = false;
   scopeView.update(weapon);
   world.update(input.playing ? dt : dt * 0.3, camera, wind, canvas.height);
   graphics.setScoped(weapon.scoped);
@@ -403,7 +427,7 @@ function begin() {
   drones.add({ from: [150, 14, 12], around: [150, 14, 12], roam: [1, 1, 1] });
   graphics.prepare();
   drones.clear();
-  $('btn-start').textContent = 'Click to start';
+  $('btn-start').textContent = 'Start';
   window.gameReady = true;
 }
 DefaultLoadingManager.onLoad = begin;

@@ -97,7 +97,7 @@ class Drone {
     Object.assign(this, { armed: false, prey: 'wren' }, def);
     this.isDrone = true;
     this.owner = owner;
-    this.data = ENEMIES.scout;
+    this.data = owner.data;
     this.label = 'scout';
     this.center = owner.above(...def.from);
     this.sensor = new THREE.Vector3();
@@ -111,6 +111,7 @@ class Drone {
     this.left = 0;                                   // bolts left in this burst
     this.time = Math.random() * 10;
     this.flinch = 0;
+    this.darting = 0;                                // seconds of extra speed left
 
     const { parts, looks } = owner;
     this.model = new THREE.Group();
@@ -146,7 +147,8 @@ class Drone {
     this.time += dt;
     this.flinch = Math.max(0, this.flinch - dt);
     const gap = this.goal.clone().sub(this.center), distance = gap.length();
-    const top = this.arrived ? data.speed : data.rushSpeed;
+    this.darting = Math.max(0, this.darting - dt);
+    const top = !this.arrived ? data.rushSpeed : this.darting > 0 ? data.dodgeSpeed : data.speed;
 
     if (this.wait > 0) {
       this.wait -= dt;
@@ -160,7 +162,7 @@ class Drone {
       owner.on.chirp(this);
     }
     const want = gap.normalize().multiplyScalar(Math.min(top, distance * 1.7));
-    this.vel.lerp(want, 1 - Math.exp(-dt * 2.6));
+    this.vel.lerp(want, 1 - Math.exp(-dt * (this.darting > 0 ? 6 : 2.6)));
     this.center.addScaledVector(this.vel, dt);
     this.center.y = Math.max(this.center.y, owner.world.groundAt(this.center.x, this.center.z) + 5);
 
@@ -173,6 +175,15 @@ class Drone {
 
     const glow = this.aim > 0 && this.armed ? 1.4 + 5 * Math.min(1, this.aim / data.aimTime) : 1.6 + Math.sin(this.time * 5) * 0.5;
     this.eyeLook.color.setRGB(glow * 1.5, glow * 0.045, glow * 0.02);
+  }
+
+  // Gives up its shot and darts to a new place. Called when a bullet comes too close.
+  dodge() {
+    if (!this.data.dodges || !this.arrived || this.dead) return;
+    this.aim = this.left = 0;
+    this.fired = false;
+    this.pickGoal();
+    this.darting = 1.2;
   }
 
   attack(dt, preyAt) {
@@ -189,7 +200,12 @@ class Drone {
       return;
     }
     if (this.fired) { if (this.wait > 0.4) return; this.fired = false; return; }
-    if (this.aim === 0) owner.on.charge(this);
+    if (this.aim === 0) {
+      // Scouts take turns, so a big group is busy but still fair.
+      const busy = owner.list.filter((d) => d.prey === this.prey && (d.aim > 0 || d.left > 0)).length;
+      if (busy >= data.atOnce) return;
+      owner.on.charge(this);
+    }
     this.aim += dt;
     if (this.aim >= data.aimTime) { this.aim = 0; this.left = data.bolts; this.gap = 0; this.fired = true; }
   }
@@ -209,7 +225,7 @@ class Drone {
     this.flinch = 0.7;
     this.aim = 0;
     this.vel.addScaledVector(this.center.clone().sub(point).normalize(), 5);
-    if (area !== 'sensor' && this.hits < this.data.bodyHits) return false;
+    if (area !== 'sensor' && this.hits < this.data.bodyHits) { this.dodge(); return false; }
     this.break();
     return true;
   }
@@ -227,6 +243,7 @@ export class Drones {
   constructor(scene, world) {
     this.scene = scene;
     this.world = world;
+    this.data = ENEMIES.scout;                       // changed by the level
     this.list = [];
     this.wrecks = [];
     this.on = { fire() {}, charge() {}, chirp() {}, smoke() {}, crash() {} };
