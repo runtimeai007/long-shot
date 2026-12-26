@@ -1,6 +1,6 @@
 Bot Drone by Dave404 [CC-BY] via Poly Pizza
 Grabbot 1.0 by Tim Rizzo [CC-BY] via Poly Pizza
-Sniper Rifle by Zsky [CC-BY] via Poly Pizza
+Sniper Rifle by Zsky [CC-BY] via Poly Pizza https://poly.pizza/m/ZkwSIy3JOV (repainted in the game)
 Apartment building by Poly by Google [CC-BY] via Poly Pizza
 Crane by J-Toastie [CC-BY] via Poly Pizza
 Large Building by Kenney

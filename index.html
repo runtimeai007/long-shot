@@ -19,14 +19,24 @@
 </head>
 <body data-device="keys">
   <canvas id="view"></canvas>
+  <canvas id="scope" hidden></canvas>
 
   <!-- Shown over the game while playing -->
   <div id="hud" hidden>
     <div id="aim-dot"></div>
-    <p id="hint">
-      <span class="pad-only"><kbd>Menu</kbd> opens settings and the controller test</span>
-      <span class="keys-only"><kbd>Esc</kbd> opens settings and the controller test</span>
-    </p>
+    <p id="hint"></p>
+    <p id="toast" class="gone" role="status"></p>
+    <div id="hud-wind"><svg id="wind-arrow" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 L31 18 H24 V37 H16 V18 H9 Z"/></svg>
+      <span><small>Wind</small><strong id="wind-speed"></strong></span></div>
+    <div id="hud-ammo"><small>Surveyor</small><strong id="ammo"></strong></div>
+    <div id="scope-info" hidden>
+      <dl>
+        <div><dt>Distance</dt><dd id="info-range"></dd></div>
+        <div><dt>Zero</dt><dd id="info-zero"></dd></div>
+        <div><dt>Zoom</dt><dd id="info-zoom"></dd></div>
+      </dl>
+      <div id="breath"><small>Breath</small><i><b id="breath-fill"></b></i></div>
+    </div>
     <p id="mouse-hint" hidden>Click the game to aim with the mouse</p>
   </div>
   <div id="fps" hidden><strong id="fps-main">-- FPS</strong><span id="fps-detail"></span></div>
@@ -59,6 +69,12 @@
           <tr><td>Sprint</td><td>Click left stick</td><td>Shift</td></tr>
           <tr><td>Jump</td><td>A</td><td>Space</td></tr>
           <tr><td>Crouch</td><td>B</td><td>C</td></tr>
+          <tr><td>Scope</td><td>Left trigger</td><td>Right mouse</td></tr>
+          <tr><td>Fire</td><td>Right trigger</td><td>Left mouse</td></tr>
+          <tr><td>Hold breath</td><td>Left stick click</td><td>Shift</td></tr>
+          <tr><td>Zoom</td><td>D-pad left, right</td><td>Mouse wheel</td></tr>
+          <tr><td>Zero distance</td><td>D-pad up, down</td><td>Up, down arrows</td></tr>
+          <tr><td>Reload</td><td>X</td><td>R</td></tr>
           <tr><td>Pause</td><td>Menu</td><td>Esc</td></tr>
         </tbody>
       </table>
@@ -70,6 +86,8 @@
     <div class="panel">
       <h2>Settings</h2>
       <div id="settings-rows"></div>
+      <button id="btn-rumble" data-nav>Test rumble</button>
+      <p id="rumble-result" role="status"></p>
       <button id="btn-defaults" data-nav>Reset to defaults</button>
       <button id="btn-settings-back" data-nav>Back</button>
     </div>

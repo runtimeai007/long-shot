@@ -1,5 +1,6 @@
-// The stage 1 test area, made from simple shapes. Stage 3 replaces it with the real look.
+// The practice area, made from simple shapes. Stage 3 replaces it with the real look.
 import * as THREE from 'three';
+import { FIRING_LINE } from '../data/range.js';
 
 const SUN_DIRECTION = new THREE.Vector3(-0.62, 0.3, -0.72).normalize();
 const HORIZON = 0xb98a7c;
@@ -132,13 +133,16 @@ function makeGround() {
 
 export function makeWorld() {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(HORIZON, 90, 760);
+  scene.fog = new THREE.Fog(HORIZON, 160, 1700);
   const sky = makeSky();
   scene.add(sky, makeGround());
 
   const sun = new THREE.DirectionalLight(0xffd0a0, 3.2);
-  sun.position.copy(SUN_DIRECTION).multiplyScalar(120);
-  Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 1, far: 260 });
+  sun.position.copy(SUN_DIRECTION).multiplyScalar(130);
+  sun.position.x += 20;                              // shadows cover the towers and the firing line
+  sun.target.position.set(20, 0, 0);
+  scene.add(sun.target);
+  Object.assign(sun.shadow.camera, { left: -66, right: 66, top: 66, bottom: -66, near: 1, far: 280 });
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.06;
   scene.add(sun, new THREE.HemisphereLight(0x9ab8e8, 0x6b5a55, 1.5));
@@ -173,7 +177,7 @@ export function makeWorld() {
   tower(-15, -30, 6, 17);
   tower(17, -38, 8, 26);
   tower(-34, -12, 5, 11);
-  tower(33, -6, 6, 14);
+  tower(24, 42, 6, 14);
 
   // Landing pad with low edges and lights
   box(0, 0, -16, 13, 0.3, 13, gray);
@@ -188,6 +192,15 @@ export function makeWorld() {
   box(-4.4, 0, 1, 0.3, 1.9, 1.2, gray);
   box(-6, 1.35, 1, 2.9, 0.55, 1.2, white);
 
+  // Firing line: a low deck with a wall to shoot over, standing or crouched
+  const line = FIRING_LINE;
+  box(line.x - 1, 0, line.z, 9, line.y, 13, gray);
+  box(line.x + 3.2, line.y, line.z, 0.5, 0.75, 13, white);
+  box(line.x + 3.2, line.y + 0.55, line.z, 0.54, 0.05, 13, blue, false);
+  box(line.x - 4.4, line.y, line.z - 5.4, 1.4, 0.9, 1.4, white);
+  box(line.x - 4.4, line.y, line.z + 5.4, 1.4, 0.9, 1.4, white);
+  box(line.x - 4.4, line.y + 0.9, line.z + 5.4, 0.8, 0.4, 0.6, gray);
+
   // Orange beacon that turns, so stutter is easy to see
   const beacon = new THREE.Group();
   box(0, 0.3, -16, 1.4, 2.2, 1.4, white);
@@ -201,28 +214,38 @@ export function makeWorld() {
   scene.add(beacon);
 
   // Rocks near the edge and hills beyond it, drawn in one go to keep the frame rate up
-  const random = makeRandom(21), place = new THREE.Object3D();
+  const random = makeRandom(21), place = new THREE.Object3D(), rocks = [];
+  // Keeps the shooting lane open, so nothing hides a target.
+  const inLane = (x, z, size) => x > 0 && Math.abs(z - line.z) < 14 + size * 1.1 + x * 0.17;
   function scatter(count, near, far, small, big, flatten) {
     const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), rock, count);
     for (let i = 0; i < count; i++) {
-      const angle = random() * Math.PI * 2, away = near + random() * (far - near);
-      const size = small + random() * (big - small);
-      place.position.set(Math.cos(angle) * away, -size * 0.15, Math.sin(angle) * away);
+      let x, z, size;
+      do {
+        const angle = random() * Math.PI * 2, away = near + random() * (far - near);
+        size = small + random() * (big - small);
+        x = Math.cos(angle) * away;
+        z = Math.sin(angle) * away;
+      } while (x < 960 && inLane(x, z, size));
+      place.position.set(x, -size * 0.15, z);
       place.rotation.set(0, random() * 6, 0);
       place.scale.set(size, size * flatten * (0.6 + random() * 0.8), size);
       place.updateMatrix();
       mesh.setMatrixAt(i, place.matrix);
     }
+    mesh.computeBoundingSphere();
+    rocks.push(mesh);
     scene.add(mesh);
   }
   scatter(60, 68, 130, 1, 4, 0.7);
   scatter(46, 330, 620, 40, 100, 0.55);
+  scatter(40, 1080, 1300, 90, 190, 0.6);             // the far ridge behind the last target
 
   return {
-    scene, sun, solids,
+    scene, sun, solids, rocks,
     edge: 60,                                        // Wren can walk this far from the middle
-    spawn: { x: 0, y: 0, z: 9 },
-    spawnTurn: 0,
+    spawn: { ...line },
+    spawnTurn: -Math.PI / 2,                         // facing down the range
     update(dt, camera) {
       beacon.rotation.y += dt * 1.4;
       sky.position.copy(camera.position);

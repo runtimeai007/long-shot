@@ -2,7 +2,7 @@
  
 A futuristic 3D shooting game with sniping at its heart, played in the browser with an Xbox controller.
  
-**Status:** in development. Stage 1 of 8 (controls, camera and graphics settings) is ready to test. There is no shooting yet.
+**Status:** in development. Stage 2 of 8 (the rifle and a practice range) is ready to test. There are no missions yet.
  
 ## Story
  
@@ -37,7 +37,7 @@ Once the first stage is published:
 | Right trigger | Fire |
 | Left bumper | Previous weapon |
 | Right bumper | Next weapon |
-| D-pad | Zoom and scope adjustment |
+| D-pad | Left and right: zoom. Up and down: zero distance |
 | A / B / X / Y | Jump / Crouch / Reload / Mark a target |
 | Menu | Pause and settings |
  

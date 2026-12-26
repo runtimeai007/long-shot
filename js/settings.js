@@ -11,12 +11,18 @@ export const SETTINGS = [
   { key: 'showFps', label: 'Show FPS counter', type: 'toggle', start: true },
   { key: 'stickSpeed', label: 'Stick aim speed', type: 'range', start: 1, min: 0.2, max: 2.5, step: 0.1,
     show: (v) => v.toFixed(1) },
+  { key: 'scopeSpeed', label: 'Scoped aim speed', type: 'range', start: 1, min: 0.2, max: 2.5, step: 0.1,
+    show: (v) => v.toFixed(1), help: 'Changes stick and mouse aim while looking through the scope.' },
   { key: 'mouseSpeed', label: 'Mouse aim speed', type: 'range', start: 1, min: 0.2, max: 2.5, step: 0.1,
     show: (v) => v.toFixed(1) },
   { key: 'deadZone', label: 'Stick dead zone', type: 'range', start: 0.12, min: 0, max: 0.4, step: 0.01,
     show: (v) => Math.round(v * 100) + '%',
     help: 'Raise this if the view drifts when you let go of the stick.' },
   { key: 'invertY', label: 'Invert up and down aim', type: 'toggle', start: false },
+  { key: 'volume', label: 'Sound volume', type: 'range', start: 0.8, min: 0, max: 1, step: 0.1,
+    show: (v) => (v === 0 ? 'Off' : Math.round(v * 100) + '%') },
+  { key: 'rumble', label: 'Rumble strength', type: 'range', start: 1, min: 0, max: 1, step: 0.1,
+    show: (v) => (v === 0 ? 'Off' : Math.round(v * 100) + '%') },
 ];
 
 // Saved data could be old or damaged, so anything unexpected becomes the default.

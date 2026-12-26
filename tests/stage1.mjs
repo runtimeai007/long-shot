@@ -1,61 +1,9 @@
 // Automatic checks for stage 1, run by Claude Code with a pretend controller.
 // Players do not need this file. To run it: node tests/stage1.mjs PART [folder for screenshots]
 // PART is play, menus or devices. The parts are independent, so they can run at the same time.
-import { createRequire } from 'node:module';
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { part, page, check, frames, tap, axes, state, shot, openGame, finish } from './harness.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
-const root = fileURLToPath(new URL('..', import.meta.url));
-const part = process.argv[2];
-if (!['play', 'menus', 'devices'].includes(part)) { console.error('Choose a part: play, menus or devices'); process.exit(2); }
-const shots = process.argv[3];
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
-
-// Served from a subfolder, like GitHub Pages does.
-const server = createServer(async (req, res) => {
-  try {
-    const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
-    if (!path.startsWith('/long-shot/')) throw new Error('outside');
-    const file = path.slice('/long-shot/'.length) || 'index.html';
-    const data = await readFile(join(root, file));
-    res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream' }).end(data);
-  } catch { res.writeHead(404).end(); }
-}).listen(0);
-await new Promise((ok) => server.once('listening', ok));
-const url = `http://localhost:${server.address().port}/long-shot/`;
-
-const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-const problems = [];
-page.on('pageerror', (e) => problems.push('error: ' + e.message));
-page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) problems.push(m.type() + ': ' + m.text()); });
-page.on('requestfailed', (r) => problems.push('failed: ' + r.url()));
-page.on('request', (r) => { if (!r.url().startsWith(url) && !r.url().startsWith('data:')) problems.push('outside request: ' + r.url()); });
-
-await page.addInitScript(() => {
-  window.fake = null;
-  navigator.getGamepads = () => [window.fake, null, null, null];
-  window.plug = () => { window.fake = { id: 'Pretend Xbox', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
-    buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; };
-  window.press = (i, v) => { window.fake.buttons[i] = { pressed: v > 0, value: v }; };
-});
-
-let failed = 0;
-const check = (name, ok, extra = '') => { if (!ok) failed++; console.log((ok ? 'pass  ' : 'FAIL  ') + name + (ok ? '' : '  ' + JSON.stringify(extra))); };
-const frames = (n = 3) => page.evaluate((n) => new Promise((ok) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok()); f(); }), n);
-const tap = async (i) => { await page.evaluate((i) => press(i, 1), i); await frames(); await page.evaluate((i) => press(i, 0), i); await frames(); };
-const axes = (a) => page.evaluate((a) => { fake.axes = a; }, a);
-const state = () => page.evaluate(() => ({ screen: game.ui.screen, playing: game.input.playing, pos: { ...game.player.pos },
-  turn: game.player.turn, tilt: game.player.tilt, crouch: game.player.crouching, ground: game.player.onGround,
-  focus: document.activeElement?.id, notice: document.getElementById('notice').textContent }));
-const shot = async (name) => { if (shots) await page.screenshot({ path: join(shots, name + '.png') }); };
-
-await page.goto(url);
-await page.waitForFunction(() => window.gameReady);
-await frames(5);
+await openGame();
 
 if (part === 'play') {
   check('says when no controller is found', (await page.textContent('#screen-start .pad-status')).startsWith('No controller found'));
@@ -88,13 +36,14 @@ if (part === 'play') {
   await axes([0, 0, 0, 0]);
   await page.evaluate(() => { game.player.tilt = 0; game.settings.set('invertY', false); });
 
+  const ground = s.pos.y;
   let z = (await state()).pos.z;
   await axes([0, -1, 0, 0]); await page.waitForTimeout(500); await axes([0, 0, 0, 0]); await frames();
   check('left stick up walks forward', (await state()).pos.z < z - 0.8);
   await page.evaluate(() => press(0, 1)); await frames(4);
-  check('A jumps', (await state()).pos.y > 0.05);
+  check('A jumps', (await state()).pos.y > ground + 0.05);
   await page.evaluate(() => press(0, 0)); await page.waitForTimeout(1200);
-  check('lands again', (await state()).pos.y === 0);
+  check('lands again', (await state()).pos.y === ground);
   await tap(1); check('B crouches', (await state()).crouch);
   await tap(1); check('B stands up', !(await state()).crouch);
 
@@ -176,9 +125,9 @@ if (part === 'devices') {
   await page.evaluate(() => { fake = null; }); await frames();
   await page.keyboard.press('Escape'); await frames();
   check('Esc resumes', (await state()).playing);
-  const z = (await state()).pos.z;
+  const x = (await state()).pos.x;
   await page.keyboard.down('KeyW'); await page.waitForTimeout(400); await page.keyboard.up('KeyW');
-  check('keyboard walks', (await state()).pos.z < z - 0.5);
+  check('keyboard walks', (await state()).pos.x > x + 0.5);   // Wren starts facing down the range
 
   await page.evaluate(() => { localStorage.setItem('longshot.settings', '{"graphics":"banana","deadZone":99,"mouseSpeed":"x","stickSpeed":2}'); });
   await page.reload(); await page.waitForFunction(() => window.gameReady);
@@ -189,8 +138,4 @@ if (part === 'devices') {
   check('click captures the mouse', await page.evaluate(() => game.input.mouseLocked));
 }
 
-check('no console errors, warnings or outside requests', problems.length === 0, problems);
-await browser.close();
-server.close();
-console.log(`${part}: ` + (failed ? `${failed} failed` : 'all checks passed'));
-process.exit(failed ? 1 : 0);
+await finish();

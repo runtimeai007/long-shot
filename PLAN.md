@@ -183,10 +183,10 @@ Each mission is its own separate level, picked from a mission select screen. It 
 
 The first four items are stage 1. The rest are stage 2.
 
-- [ ] Repository created and GitHub Pages working
-- [ ] Controller detected, with a message if it is not
-- [ ] Both sticks, triggers and every button tested on screen
-- [ ] FPS counter and three graphics settings
+- [x] Repository created and GitHub Pages working
+- [x] Controller detected, with a message if it is not
+- [x] Both sticks, triggers and every button tested on screen
+- [x] FPS counter and three graphics settings
 - [ ] Scope, zoom and breathing work
 - [ ] Bullets drop and drift with wind
 - [ ] Steel targets ring, with the sound delayed by distance

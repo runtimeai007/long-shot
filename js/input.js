@@ -45,7 +45,7 @@ export class Input {
 
     addEventListener('keydown', (e) => {
       if (!this.playing || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.code === 'Space' || e.code === 'Tab') e.preventDefault();
+      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (!e.repeat) this.tapped.add(e.code);
       this.keys.add(e.code);
       this.device = 'keys';
@@ -59,7 +59,15 @@ export class Input {
         this.mouse.y += e.movementY;
       }
     });
-    addEventListener('mousedown', () => { this.device = 'keys'; });
+    addEventListener('mousedown', (e) => {
+      this.device = 'keys';
+      if (!this.playing || !this.mouseLocked) return;      // the click that captures the mouse is not a shot
+      if (e.button === 0) this.tapped.add('MouseFire');
+      if (e.button === 2) this.keys.add('MouseScope');
+    });
+    addEventListener('mouseup', (e) => { if (e.button === 2) this.keys.delete('MouseScope'); });
+    addEventListener('contextmenu', (e) => { if (this.playing) e.preventDefault(); });
+    addEventListener('wheel', (e) => { if (this.playing) this.tapped.add(e.deltaY < 0 ? 'WheelUp' : 'WheelDown'); }, { passive: true });
   }
 
   get mouseLocked() { return document.pointerLockElement === this.canvas; }
@@ -123,8 +131,8 @@ export class Input {
   held(button) { return this.pad.down[button]; }
   pressed(button) { return this.pad.down[button] && !this.wasDown[button]; }
 
-  // What the player wants Wren to do this frame.
-  readActions() {
+  // What the player wants Wren to do this frame. aimScale slows aiming down while zoomed in.
+  readActions({ scoped, aimScale }) {
     const dead = this.settings.get('deadZone');
     const left = applyDeadZone(this.pad.axes[0], this.pad.axes[1], dead);
     const right = applyDeadZone(this.pad.axes[2], this.pad.axes[3], dead);
@@ -136,14 +144,19 @@ export class Input {
     if (length > 1) { moveX /= length; moveY /= length; }
 
     // Clicking the stick starts a sprint that lasts until the player slows down.
-    if (this.pressed(BTN.L3)) this.sprintOn = !this.sprintOn;
-    if (left.push < 0.5) this.sprintOn = false;
+    // While scoping, the same button holds Wren's breath instead.
+    const scope = this.held(BTN.LT) || this.keys.has('MouseScope');
+    if (this.pressed(BTN.L3) && !scope) this.sprintOn = !this.sprintOn;
+    if (left.push < 0.5 || scope) this.sprintOn = false;
+    const shift = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    const tap = (button, ...codes) => this.pressed(button) || codes.some((c) => this.tapped.has(c));
 
     // A curve makes small stick movements precise and full pushes fast.
     const curve = right.push > 0 ? right.push ** 1.8 / right.push : 0;
     const flip = this.settings.get('invertY') ? -1 : 1;
-    const stickSpeed = this.settings.get('stickSpeed');
-    const mouseSpeed = this.settings.get('mouseSpeed') * 0.0022;
+    const scale = aimScale * (scoped ? this.settings.get('scopeSpeed') : 1);
+    const stickSpeed = this.settings.get('stickSpeed') * scale;
+    const mouseSpeed = this.settings.get('mouseSpeed') * 0.0022 * scale;
 
     const actions = {
       moveX, moveY,
@@ -151,9 +164,15 @@ export class Input {
       tiltRate: right.y * curve * 2.0 * stickSpeed * flip,
       turnBy: this.mouse.x * mouseSpeed,                       // radians, this frame only
       tiltBy: this.mouse.y * mouseSpeed * flip,
-      sprint: this.sprintOn || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
-      jump: this.pressed(BTN.A) || this.tapped.has('Space'),
-      crouch: this.pressed(BTN.B) || this.tapped.has('KeyC'),
+      sprint: !scope && (this.sprintOn || shift),
+      jump: tap(BTN.A, 'Space'),
+      crouch: tap(BTN.B, 'KeyC'),
+      scope,
+      holdBreath: scope && (this.held(BTN.L3) || shift),
+      fire: tap(BTN.RT, 'MouseFire'),
+      reload: tap(BTN.X, 'KeyR'),
+      zoomBy: tap(BTN.RIGHT, 'WheelUp', 'ArrowRight') - tap(BTN.LEFT, 'WheelDown', 'ArrowLeft'),
+      dialBy: tap(BTN.UP, 'ArrowUp') - tap(BTN.DOWN, 'ArrowDown'),
     };
     this.mouse.x = this.mouse.y = 0;
     this.tapped.clear();

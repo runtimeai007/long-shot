@@ -38,6 +38,7 @@ kbd {
 }
 
 /* ---------- While playing ---------- */
+#hud { pointer-events: none; }   /* clicks go through to the game */
 #aim-dot {
   position: fixed; left: 50%; top: 50%;
   width: 4px; height: 4px; margin: -2px;
@@ -52,9 +53,49 @@ kbd {
   border-radius: 6px;
   white-space: nowrap;
 }
-#hint { bottom: 32px; transition: opacity 0.8s; }
-#hint.gone { opacity: 0; }
+#hint { bottom: 32px; }
 #mouse-hint { bottom: 84px; }
+#toast {
+  position: fixed; left: 50%; top: 14%; transform: translateX(-50%);
+  padding: 0.4em 1em;
+  font-size: 20px;
+  background: var(--panel);
+  border-radius: 6px;
+  white-space: nowrap;
+  transition: opacity 0.4s;
+}
+#toast.good { color: var(--orange); }
+#toast.gone { opacity: 0; }
+
+#scope { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+#hud-wind, #hud-ammo {
+  position: fixed; bottom: 28px;
+  padding: 0.5em 1em;
+  background: var(--panel);
+  border-radius: 6px;
+}
+#hud-wind { left: 28px; display: flex; align-items: center; gap: 14px; }
+#hud-wind svg { width: 34px; height: 34px; fill: var(--blue); }
+#hud-ammo { right: 28px; text-align: right; }
+#hud small { display: block; color: var(--dim); font-size: 14px; line-height: 1.3; }
+#hud strong { font-size: 24px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Beside the scope circle, inside its dark surround */
+#scope-info {
+  position: fixed; top: 50%; right: max(28px, calc(50vw - 47vmin - 210px)); transform: translateY(-50%);
+  width: 170px;
+  padding: 0.7em 1em;
+  background: var(--panel);
+  border-radius: 6px;
+}
+#scope-info dl { margin: 0 0 10px; }
+#scope-info dl div { display: flex; justify-content: space-between; align-items: baseline; }
+#scope-info dt { color: var(--dim); font-size: 15px; }
+#scope-info dd { margin: 0; font-size: 20px; font-variant-numeric: tabular-nums; }
+#breath i { display: block; height: 6px; margin-top: 4px; border-radius: 3px; background: var(--line); overflow: hidden; }
+#breath b { display: block; height: 100%; background: var(--blue); transform-origin: left; }
+#breath b.winded { background: var(--orange); }
 
 #fps {
   position: fixed; top: 12px; right: 12px; z-index: 5;
@@ -146,6 +187,7 @@ button:focus, select:focus, input:focus { outline: 3px solid var(--blue); outlin
 .row input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--blue); }
 .row select { font: inherit; width: 100%; padding: 0.3em 0.4em; color: var(--ink); background: #16222f; border: 1px solid var(--line); border-radius: 5px; }
 #settings-rows { margin-bottom: 22px; }
+#rumble-result { min-height: 1.5em; margin-bottom: 10px; color: var(--dim); }
 
 /* ---------- Controller test ---------- */
 #screen-test { place-items: center; background: rgba(6, 11, 18, 0.55); }
@@ -181,4 +223,4 @@ button:focus, select:focus, input:focus { outline: 3px solid var(--blue); outlin
   #test-body { grid-template-columns: 1fr; }
   .panel { padding: 24px 20px; }
 }
-@media (prefers-reduced-motion: reduce) { #hint { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
