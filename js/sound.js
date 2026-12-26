@@ -1,0 +1,137 @@
+// All sounds are made by code for now, so there are no sound files to load or license.
+const SPEED_OF_SOUND = 343;
+
+export class Sound {
+  constructor(settings) {
+    this.settings = settings;
+    this.ctx = null;
+    settings.onChange((key) => { if (key === 'volume') this.applyVolume(); });
+  }
+
+  // Browsers only allow sound after the player does something, so this runs at Start.
+  start() {
+    if (!this.ctx) {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (!Context) return;
+      this.ctx = new Context();
+      this.master = this.ctx.createGain();
+      const limiter = this.ctx.createDynamicsCompressor();
+      this.master.connect(limiter).connect(this.ctx.destination);
+      this.applyVolume();
+      this.makeNoise();
+      this.startWind();
+    }
+    this.ctx.resume().catch(() => { /* a click will try again */ });
+  }
+  pause() { this.ctx?.suspend(); }
+  get ready() { return this.ctx?.state === 'running'; }
+
+  applyVolume() { if (this.ctx) this.master.gain.value = this.settings.get('volume') ** 1.5; }
+
+  makeNoise() {
+    const length = this.ctx.sampleRate * 3;
+    this.noise = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+    const data = this.noise.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+  }
+
+  // ---------- Building blocks ----------
+  // A volume that jumps up, then fades out.
+  fade(at, loud, seconds, pan = 0) {
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(Math.max(loud, 0.0002), at + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+    const panner = this.ctx.createStereoPanner();
+    panner.pan.value = Math.max(-1, Math.min(1, pan));
+    gain.connect(panner).connect(this.master);
+    return gain;
+  }
+  hiss(at, loud, seconds, filter, from, to = from, pan = 0) {
+    const source = this.ctx.createBufferSource(), shape = this.ctx.createBiquadFilter();
+    source.buffer = this.noise;
+    shape.type = filter;
+    shape.frequency.setValueAtTime(from, at);
+    shape.frequency.exponentialRampToValueAtTime(to, at + seconds);
+    source.connect(shape).connect(this.fade(at, loud, seconds, pan));
+    source.start(at, Math.random());
+    source.stop(at + seconds);
+  }
+  tone(at, loud, seconds, from, to = from, type = 'sine', pan = 0) {
+    const source = this.ctx.createOscillator();
+    source.type = type;
+    source.frequency.setValueAtTime(from, at);
+    source.frequency.exponentialRampToValueAtTime(to, at + Math.min(seconds, 0.25));
+    source.connect(this.fade(at, loud, seconds, pan));
+    source.start(at);
+    source.stop(at + seconds);
+  }
+
+  // ---------- Game sounds ----------
+  shot() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.hiss(t, 1.0, 0.09, 'highpass', 1800, 900);          // sharp crack
+    this.hiss(t, 0.9, 0.35, 'lowpass', 3200, 240);           // body
+    this.tone(t, 1.0, 0.3, 150, 42);                         // thump in the chest
+    this.hiss(t + 0.05, 0.22, 2.4, 'lowpass', 1100, 160);    // echo rolling away
+    this.hiss(t + 0.55, 0.1, 1.9, 'lowpass', 700, 130);      // echo coming back from the hills
+  }
+  bolt() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    for (const [wait, pitch] of [[0.28, 2100], [0.42, 1500], [0.72, 1700], [0.86, 2500]]) this.click(t + wait, pitch, 0.22);
+  }
+  reload() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    for (const [wait, pitch] of [[0.3, 1100], [0.55, 700], [1.45, 900], [1.6, 1500], [2.05, 2100], [2.2, 2500]]) this.click(t + wait, pitch, 0.25);
+  }
+  click(at, pitch, loud) {
+    this.hiss(at, loud, 0.05, 'bandpass', pitch);
+    this.tone(at, loud * 0.35, 0.06, pitch * 0.8, pitch * 0.5, 'triangle');
+  }
+  dial() { if (this.ready) this.click(this.ctx.currentTime, 3200, 0.12); }
+
+  // Steel plate. Bigger plates ring lower. The sound takes time to travel back to Wren.
+  ring(distance, radius, pan) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime + distance / SPEED_OF_SOUND;
+    const loud = 0.5 / (1 + distance / 260);
+    const pitch = 620 / Math.sqrt(radius / 0.25);
+    this.hiss(t, loud, 0.04, 'highpass', 2500, 2500, pan);
+    // Metal plates do not ring in neat musical steps, which is what makes them sound like metal.
+    for (const [ratio, share, seconds] of [[1, 1, 1.9], [1.73, 0.6, 1.5], [2.76, 0.5, 1.1], [4.07, 0.3, 0.7], [5.42, 0.2, 0.45]]) {
+      this.tone(t, loud * share, seconds, pitch * ratio, pitch * ratio, 'sine', pan);
+    }
+  }
+  dirt(distance, pan) {
+    if (!this.ready) return;
+    this.hiss(this.ctx.currentTime + distance / SPEED_OF_SOUND, 0.3 / (1 + distance / 120), 0.22, 'lowpass', 900, 200, pan);
+  }
+  heartbeat() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.tone(t, 0.5, 0.16, 62, 40);
+    this.tone(t + 0.17, 0.32, 0.16, 54, 36);
+  }
+
+  startWind() {
+    const source = this.ctx.createBufferSource(), shape = this.ctx.createBiquadFilter();
+    source.buffer = this.noise;
+    source.loop = true;
+    shape.type = 'bandpass';
+    shape.frequency.value = 320;
+    shape.Q.value = 0.6;
+    this.windGain = this.ctx.createGain();
+    this.windGain.gain.value = 0;
+    this.windShape = shape;
+    source.connect(shape).connect(this.windGain).connect(this.master);
+    source.start();
+  }
+  setWind(speed) {
+    if (!this.ready) return;
+    this.windGain.gain.setTargetAtTime(0.015 + speed * 0.014, this.ctx.currentTime, 0.5);
+    this.windShape.frequency.setTargetAtTime(220 + speed * 55, this.ctx.currentTime, 0.5);
+  }
+}

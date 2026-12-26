@@ -2,6 +2,7 @@
 import { MathUtils } from 'three';
 
 const WALK = 4.2, SPRINT = 7.2, CROUCH = 2.0;      // meters per second
+const SCOPED = 0.4;                                // share of normal speed while scoped
 const GRIP = 12, AIR_GRIP = 2.5;                   // how quickly speed changes
 const GRAVITY = 14, JUMP = 5.4;
 const HALF_WIDTH = 0.35, STEP_UP = 0.4;
@@ -52,7 +53,8 @@ export class Player {
     }
     this.wantJump = false;
 
-    const top = this.crouching ? CROUCH : actions.sprint && actions.moveY < -0.3 ? SPRINT : WALK;
+    const pace = this.crouching ? CROUCH : actions.sprint && actions.moveY < -0.3 ? SPRINT : WALK;
+    const top = pace * (actions.scope ? SCOPED : 1);
     const sin = Math.sin(this.turn), cos = Math.cos(this.turn);
     const goalX = (actions.moveX * cos + actions.moveY * sin) * top;
     const goalZ = (actions.moveY * cos - actions.moveX * sin) * top;
@@ -104,12 +106,14 @@ export class Player {
   }
 
   // Draws between the last two physics steps, so motion looks smooth.
-  placeCamera(mix) {
+  // shake is the weapon's sway and recoil, in radians.
+  placeCamera(mix, shake) {
     const { pos, old, camera } = this;
     camera.position.set(
       MathUtils.lerp(old.x, pos.x, mix),
       MathUtils.lerp(old.y, pos.y, mix) + MathUtils.lerp(this.oldEye, this.eye, mix),
       MathUtils.lerp(old.z, pos.z, mix));
-    camera.rotation.set(this.tilt, this.turn, 0);
+    camera.rotation.set(this.tilt + shake.up, this.turn - shake.side, 0);
+    camera.updateMatrixWorld();
   }
 }
