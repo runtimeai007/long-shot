@@ -2,7 +2,7 @@
  
 A futuristic 3D shooting game with sniping at its heart, played in the browser with an Xbox controller.
  
-**Status:** in development. Not playable yet.
+**Status:** in development. Stage 1 of 8 (controls, camera and graphics settings) is ready to test. There is no shooting yet.
  
 ## Story
  
