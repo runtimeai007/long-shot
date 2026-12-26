@@ -171,6 +171,7 @@ export class Input {
       holdBreath: scope && (this.held(BTN.L3) || shift),
       fire: tap(BTN.RT, 'MouseFire'),
       reload: tap(BTN.X, 'KeyR'),
+      use: this.held(BTN.X) || this.keys.has('KeyE'),
       zoomBy: tap(BTN.RIGHT, 'WheelUp', 'ArrowRight') - tap(BTN.LEFT, 'WheelDown', 'ArrowLeft'),
       dialBy: tap(BTN.UP, 'ArrowUp') - tap(BTN.DOWN, 'ArrowDown'),
     };

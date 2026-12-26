@@ -55,13 +55,15 @@ export const shot = async (name) => { if (shots) await page.screenshot({ path: j
 
 export const openGame = async () => {
   await page.goto(url);
-  await page.waitForFunction(() => window.gameReady && game.rifle.loaded);
+  await page.waitForFunction(() => window.gameReady && game.rifle.loaded && game.drones.loaded);
   await frames(3);
 };
+// From the start screen: A opens the menu, down and A choose the practice range.
+export const enterRange = async () => { await tap(0); await tap(13); await tap(0); };
 export const startWithPad = async () => {
   await openGame();
   await page.evaluate(() => plug()); await frames();
-  await tap(0);
+  await enterRange();
 };
 
 export const finish = async () => {

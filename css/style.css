@@ -54,7 +54,7 @@ kbd {
   white-space: nowrap;
 }
 #hint { bottom: 32px; }
-#mouse-hint { bottom: 84px; }
+#mouse-hint { top: 60%; }
 #toast {
   position: fixed; left: 50%; top: 14%; transform: translateX(-50%);
   padding: 0.4em 1em;
@@ -80,6 +80,66 @@ kbd {
 #hud-ammo { right: 28px; text-align: right; }
 #hud small { display: block; color: var(--dim); font-size: 14px; line-height: 1.3; }
 #hud strong { font-size: 24px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Mission corner */
+#objective {
+  position: fixed; left: 28px; top: 24px;
+  width: 330px;
+  padding: 0.7em 1em 0.8em;
+  background: var(--panel);
+  border-radius: 6px;
+}
+#hud #objective strong { display: block; margin-top: 2px; font-size: 19px; line-height: 1.3; }
+#objective-bars span { display: block; margin-top: 8px; font-size: 15px; font-variant-numeric: tabular-nums; }
+#objective-bars i, #vitals i { display: block; height: 6px; margin-top: 3px; border-radius: 3px; background: var(--line); overflow: hidden; }
+#objective-bars b, #vitals b { display: block; height: 100%; background: var(--blue); transform-origin: left; }
+#objective-bars .warn b, #vitals.warn #shield-fill { background: var(--orange); }
+#objective-bars .warn span { color: var(--orange); }
+
+#vitals {
+  position: fixed; left: 28px; bottom: 108px;
+  width: 168px;
+  padding: 0.6em 1em 0.8em;
+  background: var(--panel);
+  border-radius: 6px;
+}
+#vitals i { margin-bottom: 6px; }
+#vitals i:last-child { margin-bottom: 0; }
+#vitals #health-fill { background: #e8f0f7; }
+
+#subtitle {
+  position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%);
+  width: max-content; max-width: min(720px, 58vw);
+  padding: 0.45em 1em;
+  font-size: 20px; line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+  background: var(--panel);
+  border-radius: 6px;
+}
+#subtitle b { margin-right: 0.6em; color: var(--blue); }
+#subtitle[data-who="Foreman"] b { color: var(--orange); }
+#subtitle[data-size="large"] { font-size: 28px; max-width: min(980px, 66vw); }
+#subtitle[data-size="off"] { display: none; }
+
+.marker { position: fixed; left: 0; top: 0; width: 0; height: 0; color: var(--blue); }
+.marker[data-kind^="enemy"] { color: var(--orange); }
+.marker i {
+  position: absolute; left: -9px; top: -8px; width: 18px; height: 16px;
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%);
+}
+.marker span {
+  position: absolute; left: 0; bottom: 26px; transform: translateX(-50%);
+  font-size: 15px; white-space: nowrap; color: var(--ink);
+  text-shadow: 0 0 3px #000, 0 1px 3px #000;
+}
+
+#hurt { position: fixed; left: calc(50% - 21vmin); top: calc(50% - 21vmin); width: 42vmin; height: 42vmin; opacity: 0; }
+#hurt[data-kind="shield"] { fill: var(--blue); }
+#hurt[data-kind="health"] { fill: #ff6a3d; }
+#flash { position: fixed; inset: 0; opacity: 0; box-shadow: inset 0 0 16vmin rgba(120, 200, 255, 0.55); }
+#flash[data-kind="health"] { box-shadow: inset 0 0 20vmin rgba(255, 90, 40, 0.75); }
 
 /* Beside the scope circle, inside its dark surround */
 #scope-info {
@@ -160,7 +220,7 @@ button {
 }
 button:hover { background: rgba(120, 200, 255, 0.2); }
 button:focus, select:focus, input:focus { outline: 3px solid var(--blue); outline-offset: 2px; }
-#btn-start, #btn-resume { background: var(--blue); border-color: var(--blue); color: #06121d; font-weight: 600; }
+#btn-start, #btn-resume, .main { background: var(--blue); border-color: var(--blue); color: #06121d; font-weight: 600; }
 
 .pad-status { color: var(--dim); }
 .pad-status.on { color: var(--blue); }
@@ -177,6 +237,20 @@ button:focus, select:focus, input:focus { outline: 3px solid var(--blue); outlin
 .controls { width: 100%; border-collapse: collapse; font-size: 15px; }
 .controls th { text-align: left; font-weight: 400; color: var(--dim); }
 .controls th, .controls td { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line); }
+
+/* Briefing and result */
+#brief-place { color: var(--blue); margin: -14px 0 18px; }
+#brief-goals { margin: 0 0 18px; padding-left: 1.4em; }
+#brief-goals li { padding: 3px 0 3px 4px; }
+#brief-star { margin-bottom: 26px; color: var(--dim); }
+#end-text { margin-bottom: 22px; }
+#end-rows { margin: 0; }
+#end-rows div { display: flex; justify-content: space-between; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--line); }
+#end-rows dt { color: var(--dim); }
+#end-rows dd { margin: 0; font-size: 22px; font-variant-numeric: tabular-nums; }
+#end-star { display: flex; align-items: center; gap: 14px; margin: 20px 0 26px; }
+#end-star svg { flex: none; width: 46px; height: 46px; fill: none; stroke: var(--dim); stroke-width: 1.4; }
+#end-star.won svg { fill: var(--orange); stroke: var(--orange); }
 
 /* Settings rows */
 .row { display: grid; grid-template-columns: 1fr 150px 56px; gap: 4px 14px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line); }

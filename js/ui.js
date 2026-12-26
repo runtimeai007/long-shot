@@ -2,7 +2,7 @@
 import { SETTINGS } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ['start', 'pause', 'settings', 'test'];
+const SCREENS = ['start', 'menu', 'brief', 'end', 'pause', 'settings', 'test'];
 
 export class Ui {
   constructor(settings) {
@@ -22,6 +22,7 @@ export class Ui {
   // Pass null to hide every screen and show the game.
   show(name) {
     if (this.screen) this.lastFocus[this.screen] = document.activeElement;
+    const deeper = ['settings', 'test', 'brief'].includes(this.screen);
     this.screen = name;
     for (const s of SCREENS) $('screen-' + s).hidden = s !== name;
     $('hud').hidden = name !== null;
@@ -30,10 +31,10 @@ export class Ui {
     const items = this.items();
     const last = this.lastFocus[name];
     // Coming back from a deeper screen returns to the button that opened it.
-    (name === 'pause' && last === $('btn-resume') ? items[0] : items.includes(last) ? last : items[0])?.focus();
+    (deeper && items.includes(last) ? last : items[0])?.focus();
   }
 
-  items() { return [...$('screen-' + this.screen).querySelectorAll('[data-nav]')]; }
+  items() { return [...$('screen-' + this.screen).querySelectorAll('[data-nav]')].filter((el) => !el.hidden); }
 
   move(step) {
     const items = this.items();
@@ -101,6 +102,36 @@ export class Ui {
       $('settings-rows').append(row);
     }
     this.settings.onChange(() => updaters.forEach((update) => update()));
+  }
+
+  // The page before a mission starts
+  showBriefing({ number, title, place, briefing, objectives }) {
+    $('brief-title').textContent = `Mission ${number}: ${title}`;
+    $('brief-place').textContent = place;
+    $('brief-text').textContent = briefing;
+    $('brief-goals').replaceChildren(...objectives.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+    this.show('brief');
+  }
+
+  // The page after a mission, won or lost
+  showEnd({ won, reason, result, title }) {
+    $('end-title').textContent = won ? 'Mission complete' : 'Mission failed';
+    $('end-text').textContent = won ? `${title} is finished. The beacon is shining over the whole moon.` : reason;
+    $('end-score').hidden = !won;
+    $('btn-retry').hidden = won;
+    $('btn-again').textContent = won ? 'Play again' : 'Start the mission over';
+    if (won) {
+      const { time, shots, accuracy, longest, misses, star } = result;
+      const rows = { Time: `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`, 'Shots fired': shots, Accuracy: accuracy + '%', 'Longest hit': Math.round(longest) + ' m' };
+      $('end-rows').replaceChildren(...Object.entries(rows).map(([name, value]) => {
+        const row = document.createElement('div');
+        row.append(Object.assign(document.createElement('dt'), { textContent: name }), Object.assign(document.createElement('dd'), { textContent: value }));
+        return row;
+      }));
+      $('end-star').classList.toggle('won', star);
+      $('end-star-text').textContent = star ? 'Bonus star: no missed shots' : `Bonus star not earned. It needs zero missed shots, and you missed ${misses}.`;
+    }
+    this.show('end');
   }
 
   setNotice(text) {

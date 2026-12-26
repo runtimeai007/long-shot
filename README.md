@@ -2,7 +2,7 @@
  
 A futuristic 3D shooting game with sniping at its heart, played in the browser with an Xbox controller.
  
-**Status:** in development. Stage 3 of 8 (the look of the outpost) is ready to test. There are no missions yet.
+**Status:** in development. Stage 4 of 8 (the first mission) is ready to test.
  
 ## Story
  
@@ -38,7 +38,7 @@ Once the first stage is published:
 | Left bumper | Previous weapon |
 | Right bumper | Next weapon |
 | D-pad | Left and right: zoom. Up and down: zero distance |
-| A / B / X / Y | Jump / Crouch / Reload / Mark a target |
+| A / B / X / Y | Jump / Crouch / Reload, or hold to use / Mark a target (planned) |
 | Menu | Pause and settings |
  
 ## Troubleshooting

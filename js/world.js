@@ -45,6 +45,8 @@ export function makeWorld() {
   return {
     scene, sun, rocks, look, sky,
     solids: outpost.solids,
+    beaconBox: outpost.beaconBox,
+    setBeacon: outpost.setBeacon,
     groundAt: terrain.groundAt,
     groundHit: terrain.groundHit,
     edge: 85,                                        // Wren can walk this far from the middle

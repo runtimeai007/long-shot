@@ -181,6 +181,13 @@ export function makeOutpost(scene, groundAt) {
   }
   b.solidRound(pad[0], 0, pad[1], 8.5, 0.3);
   b.solidBox(pad[0], 0.3, pad[1], 1.5, 3, 1.5);
+  const beaconBox = b.solids.at(-1);
+  // Low walls around the pad: tall enough to hide behind when crouching, low enough to shoot over
+  for (const [x, z, w, d] of [[7.2, -14.2, 0.45, 3.6], [4.6, -9.6, 2.6, 0.45], [2.4, -23, 3.6, 0.45], [7.4, -20, 0.45, 2.4]]) {
+    b.box(white, x, 0, z, w, 1.45, d); b.box(dark, x, 1.45, z, w + 0.1, 0.08, d + 0.1);
+    b.box(blue, x, 0.55, z, w > d ? w - 0.4 : w + 0.03, 0.05, w > d ? d + 0.03 : d - 0.4);
+    b.solidBox(x, 0, z, w, 1.53, d);
+  }
 
   // Solar field, tilted toward the sunrise
   for (let row = 0; row < 3; row++) for (let i = 0; i < 6; i++) {
@@ -211,7 +218,7 @@ export function makeOutpost(scene, groundAt) {
   const wall = line.x + 3.2;
   b.box(white, wall, line.y, line.z, 0.5, 0.68, 13); b.box(dark, wall, line.y + 0.68, line.z, 0.62, 0.07, 13.1);
   b.box(blue, wall - 0.27, line.y + 0.1, line.z, 0.03, 0.05, 12.6);
-  b.solidBox(wall, line.y, line.z, 0.5, 0.75, 13);
+  b.solidBox(wall, line.y, line.z, 0.5, 0.92, 13);          // includes the sandbags
   for (const s of [-1, 1]) {
     b.box(dark, wall, 0, line.z + s * 6.6, 0.7, 1.5, 0.4); b.box(blue, wall, 1.5, line.z + s * 6.6, 0.3, 0.1, 0.3); pool(wall + 1, line.z + s * 6.6, 5);
   }
@@ -257,9 +264,31 @@ export function makeOutpost(scene, groundAt) {
   lamps.position.set(pad[0], 3.35, pad[1]);
   scene.add(lamps);
 
+  // A beam of light into the sky, and a ring of light over the ground, for when the beacon is restarted
+  const beamInfo = { power: { value: 0 }, time: { value: 0 } };
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 0.9, 700, 24, 1, true).translate(0, 350, 0), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: beamInfo,
+    vertexShader: `varying vec3 vN, vEye; varying float vHigh;
+      void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vEye = -p.xyz; vHigh = position.y; gl_Position = projectionMatrix * p; }`,
+    fragmentShader: `uniform float power, time; varying vec3 vN, vEye; varying float vHigh;
+      void main() {
+        float core = pow(abs(dot(normalize(vN), normalize(vEye))), 2.0);
+        float waves = 0.8 + 0.2 * sin(vHigh * 0.35 - time * 14.0);
+        gl_FragColor = vec4(vec3(0.5, 1.6, 3.6) * core * waves * power * smoothstep(700.0, 120.0, vHigh), 1.0);
+      }` }));
+  beam.position.set(pad[0], 3.2, pad[1]);
+  beam.frustumCulled = false;
+  const wave = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 72).rotateX(-PI / 2), new THREE.MeshBasicMaterial({
+    color: new THREE.Color(0.6, 2, 4.4), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
+  wave.position.set(pad[0], 0.7, pad[1]);
+  beam.visible = wave.visible = false;
+  scene.add(beam, wave);
+  const beaconGlass = blue.clone();
+  let power = 1, lit = false, litFor = 0;
+
   // ---------- Models made by other people (see CREDITS.md) ----------
   const beaconLooks = {
-    mat15: white, mat16: dark, mat17: dark, mat22: dark, mat23: dark, mat24: blue, mat8: orange,
+    mat15: white, mat16: dark, mat17: dark, mat22: dark, mat23: dark, mat24: beaconGlass, mat8: orange,
   };
   new OBJLoader().load('assets/beacon/beacon.obj', (model) => {
     model.traverse((part) => {
@@ -303,10 +332,25 @@ export function makeOutpost(scene, groundAt) {
 
   let time = 0;
   return {
-    solids: b.solids, meshes,
+    solids: b.solids, meshes, beaconBox,
+    // power goes from 0 (dark) to 1. lit turns on the beam.
+    setBeacon(newPower, beamOn = false) {
+      power = newPower;
+      if (beamOn && !lit) litFor = 0;
+      lit = beamOn;
+    },
     update(dt) {
       time += dt;
-      lamps.rotation.y = time * 1.4;
+      lamps.rotation.y += dt * (0.4 + power * 1.6 + (lit ? 5 : 0));
+      lamps.visible = power > 0;
+      const flicker = power > 0 && power < 1 ? 0.75 + 0.25 * Math.sin(time * (6 + power * 22)) : 1;
+      beaconGlass.color.setRGB(0.45, 1.7, 4.4).multiplyScalar((0.03 + power * 0.97) * flicker);
+      litFor += dt;
+      beam.visible = lit;
+      beamInfo.time.value = time;
+      beamInfo.power.value = Math.min(1, litFor * 2) * (1 + 2.5 * Math.exp(-litFor * 2));
+      wave.visible = lit && litFor < 3;
+      if (wave.visible) { wave.scale.setScalar(1 + litFor * 75); wave.material.opacity = 1 - litFor / 3; }
       radar.rotation.y = time * 0.25;
       blink.color.setRGB(6, 0.5, 0.25).multiplyScalar(time % 2 < 1.1 ? 1 : 0.06);
     },

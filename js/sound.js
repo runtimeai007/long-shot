@@ -20,6 +20,7 @@ export class Sound {
       this.applyVolume();
       this.makeNoise();
       this.startWind();
+      this.startHum();
     }
     this.ctx.resume().catch(() => { /* a click will try again */ });
   }
@@ -119,6 +120,96 @@ export class Sound {
     if (!this.ready) return;
     this.hiss(this.ctx.currentTime + distance / SPEED_OF_SOUND, 0.3 / (1 + distance / 120), 0.22, 'lowpass', 900, 200, pan);
   }
+  // ---------- Robots, bolts and Wren's shield ----------
+  // later() is the moment a far sound reaches Wren
+  later(distance) { return this.ctx.currentTime + distance / SPEED_OF_SOUND; }
+  chirp(distance, pan) {
+    if (!this.ready) return;
+    const t = this.later(distance), loud = 0.12 / (1 + distance / 90);
+    this.tone(t, loud, 0.07, 1500, 2100, 'triangle', pan);
+    this.tone(t + 0.1, loud, 0.09, 1900, 1300, 'triangle', pan);
+  }
+  charge(distance, pan) {
+    if (!this.ready) return;
+    this.tone(this.later(distance), 0.16 / (1 + distance / 110), 1.0, 320, 1250, 'sawtooth', pan);
+  }
+  bolt(distance, pan) {
+    if (!this.ready) return;
+    const t = this.later(distance), loud = 0.5 / (1 + distance / 80);
+    this.tone(t, loud, 0.22, 1300, 170, 'sawtooth', pan);
+    this.hiss(t, loud * 0.5, 0.12, 'bandpass', 2400, 700, pan);
+  }
+  splash(distance, pan) {
+    if (!this.ready) return;
+    const loud = 0.4 / (1 + distance / 25);
+    this.hiss(this.later(distance), loud, 0.2, 'bandpass', 2600, 400, pan);
+  }
+  whoosh(pan) { if (this.ready) this.hiss(this.ctx.currentTime, 0.3, 0.3, 'bandpass', 1500, 380, pan); }
+  clank(distance, pan) {
+    if (!this.ready) return;
+    const t = this.later(distance), loud = 0.4 / (1 + distance / 200);
+    this.hiss(t, loud, 0.06, 'highpass', 2200, 2200, pan);
+    for (const [pitch, share] of [[410, 1], [667, 0.7], [1130, 0.4]]) this.tone(t, loud * share, 0.25, pitch, pitch * 0.96, 'triangle', pan);
+  }
+  burst(distance, pan) {
+    if (!this.ready) return;
+    const t = this.later(distance), loud = 1 / (1 + distance / 220);
+    this.hiss(t, loud, 0.7, 'lowpass', 2600, 120, pan);
+    this.tone(t, loud * 0.8, 0.45, 120, 34, 'sine', pan);
+    for (let i = 0; i < 4; i++) this.tone(t + 0.05 + i * 0.07, loud * 0.14, 0.12, 900 + Math.random() * 1800, 300, 'square', pan);
+  }
+  crash(distance, pan) {
+    if (!this.ready) return;
+    const t = this.later(distance), loud = 0.6 / (1 + distance / 120);
+    this.hiss(t, loud, 0.3, 'lowpass', 1300, 150, pan);
+    this.tone(t, loud * 0.5, 0.3, 210, 90, 'triangle', pan);
+  }
+  shieldHit(shielded, pan) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    if (shielded) { this.tone(t, 0.4, 0.3, 880, 300, 'triangle', pan); this.hiss(t, 0.3, 0.18, 'bandpass', 3000, 900, pan); }
+    else { this.tone(t, 0.7, 0.25, 130, 50, 'sine', pan); this.hiss(t, 0.45, 0.2, 'lowpass', 1500, 200, pan); }
+  }
+  shieldBroken() { if (this.ready) for (let i = 0; i < 3; i++) this.tone(this.ctx.currentTime + i * 0.13, 0.25, 0.12, 760 - i * 160, 500 - i * 120, 'square'); }
+  shieldCharging() { if (this.ready) this.tone(this.ctx.currentTime, 0.14, 1.1, 260, 780, 'triangle'); }
+
+  // ---------- Radio and mission ----------
+  radio(open) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.hiss(t, open ? 0.08 : 0.05, open ? 0.16 : 0.1, 'bandpass', 1800, 2400);
+    this.tone(t, 0.05, 0.05, open ? 1250 : 900, open ? 1250 : 900, 'square');
+  }
+  chime() {
+    if (!this.ready) return;
+    [523, 659, 784].forEach((pitch, i) => this.tone(this.ctx.currentTime + 0.1 + i * 0.09, 0.14, 0.5, pitch, pitch, 'triangle'));
+  }
+  alarm() { if (this.ready) for (let i = 0; i < 5; i++) this.tone(this.ctx.currentTime + i * 0.55, 0.16, 0.5, i % 2 ? 480 : 640, i % 2 ? 480 : 640, 'sawtooth'); }
+  beam() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.tone(t, 1, 3, 48, 30);
+    this.hiss(t, 0.7, 3.4, 'lowpass', 3000, 160);
+    [196, 294, 392, 587, 784].forEach((pitch, i) => this.tone(t + 0.15 + i * 0.12, 0.2, 4, pitch, pitch, 'triangle'));
+  }
+  // The buzz of the nearest drone, from 0 (none) to 1 (very close)
+  setHum(level) { if (this.ready) this.humGain.gain.setTargetAtTime(level * 0.12, this.ctx.currentTime, 0.2); }
+  startHum() {
+    this.humGain = this.ctx.createGain();
+    this.humGain.gain.value = 0;
+    const soft = this.ctx.createBiquadFilter();
+    soft.type = 'lowpass';
+    soft.frequency.value = 700;
+    for (const pitch of [92, 97.5, 185]) {
+      const source = this.ctx.createOscillator();
+      source.type = 'sawtooth';
+      source.frequency.value = pitch;
+      source.connect(soft);
+      source.start();
+    }
+    soft.connect(this.humGain).connect(this.master);
+  }
+
   heartbeat() {
     if (!this.ready) return;
     const t = this.ctx.currentTime;

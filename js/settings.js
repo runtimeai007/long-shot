@@ -21,6 +21,10 @@ export const SETTINGS = [
   { key: 'invertY', label: 'Invert up and down aim', type: 'toggle', start: false },
   { key: 'volume', label: 'Sound volume', type: 'range', start: 0.8, min: 0, max: 1, step: 0.1,
     show: (v) => (v === 0 ? 'Off' : Math.round(v * 100) + '%') },
+  { key: 'voice', label: 'Radio voice', type: 'range', start: 0.9, min: 0, max: 1, step: 0.1,
+    show: (v) => (v === 0 ? 'Off' : Math.round(v * 100) + '%') },
+  { key: 'subtitles', label: 'Subtitles', type: 'choice', start: 'normal',
+    options: [{ value: 'normal', label: 'Normal' }, { value: 'large', label: 'Large' }, { value: 'off', label: 'Off' }] },
   { key: 'rumble', label: 'Rumble strength', type: 'range', start: 1, min: 0, max: 1, step: 0.1,
     show: (v) => (v === 0 ? 'Off' : Math.round(v * 100) + '%') },
 ];

@@ -1,7 +1,7 @@
 // Dust, sparks and smoke. A fixed set of soft dots is reused, so effects never pile up.
 import * as THREE from 'three';
 
-const COUNT = 60;
+const COUNT = 130;
 
 function softDot() {
   const canvas = document.createElement('canvas');
@@ -54,6 +54,25 @@ export class Effects {
       this.add(at, [6, 2.2, 0.5], { size: s * 0.3, life: 0.3 + Math.random() * 0.35, fall: 9,
         vel: new THREE.Vector3(-1 - Math.random() * 4, Math.random() * 5 - 1, (Math.random() - 0.5) * 8).multiplyScalar(0.5 + s) });
     }
+  }
+
+  smoke(at) {
+    this.add(at, [0.09, 0.09, 0.1], { size: 0.7, grow: 1.3, life: 1.6, clear: 0.5, vel: new THREE.Vector3((Math.random() - 0.5) * 0.6, 1.6, (Math.random() - 0.5) * 0.6) });
+  }
+
+  // A robot breaking: a flash, a shower of sparks and dark smoke
+  burst(at, distance) {
+    const s = 1 + distance * 0.004, any = () => Math.random() - 0.5;
+    this.add(at, [9, 5, 2.2], { size: 3 * s, grow: 9 * s, life: 0.18, vel: new THREE.Vector3() });
+    this.add(at, [4, 1.2, 0.2], { size: 2 * s, grow: 5 * s, life: 0.4, clear: 0.8, vel: new THREE.Vector3() });
+    for (let i = 0; i < 16; i++) this.add(at, [7, 2.4, 0.5], { size: 0.22 * s, life: 0.5 + Math.random() * 0.7, fall: 8, vel: new THREE.Vector3(any() * 14, any() * 12 + 3, any() * 14) });
+    for (let i = 0; i < 5; i++) this.add(at, [0.1, 0.1, 0.11], { size: 1.2 * s, grow: 2.2 * s, life: 1.3 + Math.random(), clear: 0.55, vel: new THREE.Vector3(any() * 3, 1 + Math.random() * 2, any() * 3) });
+  }
+
+  // An energy bolt splashing against something
+  splash(at) {
+    this.add(at, [7, 2, 0.4], { size: 0.5, grow: 5, life: 0.14, vel: new THREE.Vector3() });
+    for (let i = 0; i < 5; i++) this.add(at, [6, 1.8, 0.4], { size: 0.09, life: 0.35, fall: 9, vel: new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.7, Math.random() - 0.5).multiplyScalar(7) });
   }
 
   // Bits drift with the wind, which gives one more way to read it.

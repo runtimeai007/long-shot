@@ -25,6 +25,13 @@ export class Player {
     this.wantJump = false;
   }
 
+  place(x, y, z, turn) {
+    Object.assign(this.pos, { x, y, z });
+    this.old = { ...this.pos };
+    this.speed = { x: 0, y: 0, z: 0 };
+    Object.assign(this, { turn, tilt: 0, crouching: false, onGround: true, eye: TALL - EYE_BELOW_TOP, oldEye: TALL - EYE_BELOW_TOP });
+  }
+
   get height() { return this.crouching ? SHORT : TALL; }
 
   // Every drawn frame: turning must feel instant, so it does not wait for a physics step.

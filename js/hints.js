@@ -21,13 +21,17 @@ export class Hints {
     this.shown = '';
   }
 
+  // On the practice range: one hint after another
   update(dt, now, device) {
     const hint = HINTS[this.step];
-    this.box.hidden = !hint;
-    if (!hint) return;
+    if (!hint) { this.show(''); return; }
     this.time += dt;
     if (hint.done ? hint.done(now) : this.time > hint.seconds) { this.step++; this.time = 0; return; }
-    const text = hint[device];
+    this.show(hint[device]);
+  }
+
+  show(text) {
+    if (this.box.hidden !== !text) this.box.hidden = !text;
     if (text === this.shown) return;
     this.shown = text;
     // Words in [brackets] are drawn as buttons.

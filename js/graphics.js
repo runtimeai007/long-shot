@@ -89,5 +89,12 @@ export class Graphics {
     this.renderer.setRenderTarget(null);
   }
 
+  // Gets every material in the scene ready now, so nothing stutters the first time it appears.
+  prepare() {
+    this.renderer.setRenderTarget(this.composer.renderTarget1);
+    this.renderer.compile(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+  }
+
   draw() { this.composer.render(); }
 }
