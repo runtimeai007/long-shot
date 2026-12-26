@@ -2,7 +2,7 @@
 
 ## Now
 
-Stage 2 (Shooting feel) is built and waiting for the player's test. It is done when the player enjoys just shooting. Do not start stage 3 until that feedback arrives.
+The player tested stage 2: everything works, except that he wanted a more realistic reload. The new reload is built and waiting for his test. Start stage 3 once he is happy with it.
 
 ## Done
 
@@ -10,7 +10,7 @@ Stage 2 (Shooting feel) is built and waiting for the player's test. It is done w
 
 **Stage 2: Shooting feel**
 
-- The Surveyor rifle: five shots, a bolt to work between shots, and reloading. It uses the Zsky model, repainted as worn wood, scratched metal and cloth wraps.
+- The Surveyor rifle: five shots, with gloved hands that work the bolt and swap the magazine. Opening the bolt throws out a brass case. An empty rifle needs the bolt opened first and closed last, so it reloads slower. It uses the Zsky model, repainted as worn wood, scratched metal and cloth wraps.
 - Scope with four zoom levels, a reticle marked in mils, a distance reading and an adjustable zero
 - Breathing: the aim wanders, holding a breath steadies it, and crouching helps
 - Bullets with travel time, drop, air drag and wind drift
@@ -24,9 +24,8 @@ Stage 2 (Shooting feel) is built and waiting for the player's test. It is done w
 
 ## Not confirmed yet
 
-- How rumble, recoil and aiming feel on a real controller
-- How it sounds. The automatic checks cannot listen.
-- Frame rate on the target PC with the new range
+- The new reload: how it looks in motion, its speed and its sounds
+- Frame rate on the target PC with the practice range. The player did not give a number.
 
 ## Known problems
 
@@ -36,12 +35,13 @@ Stage 2 (Shooting feel) is built and waiting for the player's test. It is done w
 
 ## Next
 
-1. Fix anything the player reports from stage 2.
+1. Adjust the reload if the player wants changes.
 2. Stage 3: planet, sunrise, terrain and outpost buildings.
 
 ## Notes for Claude Code
 
-- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices) and `node tests/stage2.mjs PART` (scope, shooting, extras). Run them all after a change, up to three browser parts at a time.
-- Gun feel is in `data/weapons.js`, targets are in `data/range.js`, graphics are in `data/graphics.js`. "100%" graphics is capped at 1080p to protect the target PC on larger screens.
+- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices) and `node tests/stage2.mjs PART` (scope, shooting, reload, extras). Run them all after a change, up to three browser parts at a time.
+- Gun feel is in `data/weapons.js`. Its `moves` list times every hand step, and the animation, sound and rumble follow it.
+- Other numbers: targets are in `data/range.js`, graphics are in `data/graphics.js`. "100%" graphics is capped at 1080p to protect the target PC on larger screens.
 - `js/world.js` is a temporary practice area. Stage 3 replaces it. Keep the shooting lane clear and list solid things in `solids` and rocks in `rocks`, so bullets can hit them.
 - Targets face the firing line (the minus x direction), and hits only count from the front.

@@ -1,5 +1,5 @@
 // Automatic checks for stage 2: node tests/stage2.mjs PART [folder for screenshots]
-// PART is scope, shooting or extras. The parts are independent, so they can run at the same time.
+// PART is scope, shooting, reload or extras. The parts are independent, so they can run at the same time.
 import { part, page, check, frames, tap, axes, state, shot, startWithPad, finish } from './harness.mjs';
 
 const RT = 7, LT = 6, L3 = 10;
@@ -111,6 +111,50 @@ if (part === 'shooting') {
   check('X reloads', (await gun()).job === 'reload');
 }
 
+if (part === 'reload') {
+  // Runs the weapon in small steps and writes down what the hands do, in order.
+  const run = (ammo, action) => page.evaluate(([ammo, action]) => {
+    const w = game.weapon, still = { speed: { x: 0, z: 0 }, crouching: false }, log = [], real = w.on.step;
+    w.job = null; w.ammo = ammo;
+    w.on.step = (step) => log.push(step + ':' + w.ammo);
+    const none = { scope: false, zoomBy: 0, dialBy: 0 };
+    w.update(1 / 120, { ...none, [action]: true }, still);
+    for (let i = 0; i < 120 * 6 && w.job; i++) w.update(1 / 120, none, still);
+    w.on.step = real;
+    return log.join(' ');
+  }, [ammo, action]);
+  let log = await run(2, 'reload');
+  check('rounds left: magazine out, in, tap', log === 'magOut:2 magIn:5 magTap:5', log);
+  log = await run(0, 'reload');
+  check('empty: opens the bolt first, closes it last', log === 'boltUp:0 boltBack:0 magOut:0 magIn:0 magTap:0 boltForward:0 boltDown:5', log);
+  log = await run(5, 'fire');
+  check('between shots: works the bolt once', log === 'boltUp:4 boltBack:4 boltForward:4 boltDown:4', log);
+  log = await run(1, 'fire');
+  check('last shot leaves the fired case inside', log === '', log);
+
+  // The model must follow the steps and end exactly where it started.
+  const rest = await page.evaluate(() => {
+    const w = game.weapon, r = game.rifle, still = { speed: { x: 0, z: 0 }, onGround: true };
+    const look = (move, time) => { const m = w.data.moves[move]; w.job = move ? { kind: 'reload', move, time, total: m.time, steps: m.steps, done: new Set(Object.keys(m.steps)) } : null; r.back = 0; r.update(0, w, still);
+      return [r.magazine.position, r.left.position, r.right.position, r.gun.position, r.bolt.position].flatMap((v) => v.toArray()).concat(r.bolt.rotation.z); };
+    const home = look(''), off = (a) => Math.max(...a.map((n, i) => Math.abs(n - home[i])));
+    const out = {};
+    for (const move of Object.keys(w.data.moves)) { const total = w.data.moves[move].time; out[move] = [off(look(move, 0)), off(look(move, total))];
+      let jump = 0, last = look(move, 0); for (let t = 0; t < total; t += 1 / 60) { const now = look(move, t); jump = Math.max(jump, ...now.map((n, i) => Math.abs(n - last[i]))); last = now; } out[move].push(jump); }
+    out.magAway = off(look('reload', 1.2)); out.boltOpen = look('reloadEmpty', 1)[14] > 0.6; look(''); return out;
+  });
+  check('every move starts and ends at rest', ['bolt', 'reload', 'reloadEmpty'].every((m) => rest[m][0] < 0.001 && rest[m][1] < 0.001), rest);
+  check('nothing jumps between frames', ['bolt', 'reload', 'reloadEmpty'].every((m) => rest[m][2] < 0.35), rest);
+  check('magazine leaves the rifle and the bolt opens', rest.magAway > 0.3 && rest.boltOpen, rest);
+
+  // For real, with the controller
+  await page.evaluate(() => { game.weapon.job = null; game.weapon.ammo = 3; });
+  await tap(RT);
+  await page.waitForFunction(() => game.casings.list.some((c) => c.mesh.visible && !c.moving), null, { timeout: 30000 });
+  const brass = await page.evaluate(() => { const c = game.casings.list[0].mesh.position, p = game.player.pos; return { up: c.y - p.y, right: c.z - p.z, count: game.casings.list.filter((c) => c.mesh.visible).length }; });
+  check('one brass case lands on the deck, to the right', brass.count === 1 && brass.up < 0.02 && brass.up >= 0 && brass.right > 0.3, brass);
+}
+
 if (part === 'extras') {
   await tap(9);
   for (let i = 0; i < 2; i++) await tap(13);
@@ -133,7 +177,7 @@ if (part === 'extras') {
   await page.mouse.click(640, 360); await page.waitForTimeout(500);
   const delays = await page.evaluate(() => { const s = game.sound; if (!s.ready) return null; const at = [];
     const tone = s.tone; s.tone = function (t, ...rest) { at.push(t - s.ctx.currentTime); return tone.call(s, t, ...rest); };
-    s.ring(343, 0.4, 0); const far = at[0]; at.length = 0; s.ring(34.3, 0.4, 0); const near = at[0]; s.tone = tone; s.shot(); s.bolt(); s.reload(); s.dirt(100, 0); s.heartbeat(); s.dial(); return { far, near }; });
+    s.ring(343, 0.4, 0); const far = at[0]; at.length = 0; s.ring(34.3, 0.4, 0); const near = at[0]; s.tone = tone; s.shot(); Object.keys(game.weapon.data.moves.reloadEmpty.steps).forEach((step) => s.handle(step)); s.casing(); s.dirt(100, 0); s.heartbeat(); s.dial(); return { far, near }; });
   check('steel sound is delayed by distance', delays && Math.abs(delays.far - 1) < 0.02 && Math.abs(delays.near - 0.1) < 0.02, delays);
 
   // Mouse and keyboard backup
