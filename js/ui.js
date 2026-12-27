@@ -6,7 +6,7 @@ import { SLOTS } from '../data/mods.js';
 const $ = (id) => document.getElementById(id);
 const SCREENS = ['start', 'menu', 'new', 'missions', 'bench', 'rank', 'brief', 'end', 'pause', 'controls', 'settings', 'test'];
 // The three stars of a mission: the word beside it, and its name in the saved progress
-const STARS = [['Finish', 'done'], ['Miss nothing', 'star'], ['Beat hard', 'hard']];
+const STARS = [['Finish', 'done'], ['', 'star'], ['Beat hard', 'hard']];
 
 // A drawing from the list at the top of index.html
 export function icon(name) {
@@ -27,12 +27,12 @@ function listGoals(box, goals, done, current = -1) {
   }));
 }
 
-// Three stars. won says which ones the player has.
-function listStars(box, won) {
+// Three stars. bonus is what the second one is for, and won says which ones the player has.
+function listStars(box, won, bonus) {
   box.replaceChildren(...STARS.map(([text, key]) => {
     const item = document.createElement('li');
     item.classList.toggle('won', won[key]);
-    item.append(icon('star'), text);
+    item.append(icon('star'), text || bonus);
     return item;
   }));
 }
@@ -192,8 +192,8 @@ export class Ui {
 
   // The rank page: how to get points, and what each rank gives
   buildRanks(progress) {
-    const { finish, star, scout, eye, level } = POINTS;
-    const ways = [['Finish a mission', finish], ['Miss nothing', star], ['Break a scout', scout], ['Shoot its eye', eye], ['Hit a new plate', '5 to 80']];
+    const { finish, star, scout, roller, eye, level } = POINTS;
+    const ways = [['Finish a mission', finish], ['Bonus star', star], ['Break a scout', scout], ['Shoot its eye', eye], ['Blow up a roller', roller], ['Hit a new plate', '5 to 80']];
     $('rank-ways').replaceChildren(...ways.map(([name, value]) => pair(name, '+' + value)));
     $('rank-levels').textContent = `Hard gives ${level.hard} times as many.`;
     $('rank-steps').replaceChildren(...RANKS.map((rank, i) => {
@@ -225,15 +225,15 @@ export class Ui {
       button.textContent = `${m.number}. ${m.title}`;
       button.classList.toggle('locked', !open);
       if (open) button.addEventListener('click', () => start(m));
-      this.missionInfo.set(button, { note: open ? m.briefing : m.steps ? `Finish ${missions[i - 1].title} first.` : m.note, best: open && progress.mission(m.id) });
+      this.missionInfo.set(button, { note: open ? m.briefing : m.steps ? `Finish ${missions[i - 1].title} first.` : m.note, bonus: m.bonus, best: open && progress.mission(m.id) });
       return button;
     }));
   }
   showMission(el) {
-    const { note = el.dataset.note, best } = this.missionInfo.get(el) || {};
+    const { note = el.dataset.note, best, bonus } = this.missionInfo.get(el) || {};
     this.juno('missions-note', note);
     $('missions-stars').hidden = !best;
-    if (best) listStars($('missions-stars'), best);
+    if (best) listStars($('missions-stars'), best, bonus);
     $('missions-best').textContent = best?.done ? `Best ${clock(best.time)}, ${best.accuracy}%` : '';
   }
 
@@ -270,7 +270,7 @@ export class Ui {
       const { tally, share, points } = gained;
       $('end-rows').replaceChildren(pair('Time', clock(time)), pair('Accuracy', accuracy + '%'), pair('Longest hit', Math.round(longest) + ' m'));
       $('end-points').replaceChildren(...tally.map(([name, value]) => pair(name, '+' + value)), ...(share === 1 ? [] : [pair(level, '\u00d7 ' + share)]), pair('Points', '+' + points, 'sum'));
-      listStars($('end-stars'), best);
+      listStars($('end-stars'), best, data.bonus);
       $('end-rank').textContent = `New rank: ${gained.newRank}! New looks at the workbench.`;
     }
     this.show('end');

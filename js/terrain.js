@@ -1,7 +1,9 @@
 // The ground: hills, mesas, craters and far mountains around a flat outpost and shooting lane.
+// The canyon has a shape of its own at the end.
 import * as THREE from 'three';
 import { layers, noise, smooth } from './noise.js';
 import { FIRING_LINE } from '../data/range.js';
+import { CHASM, LEDGE, ROAD_CODE, ledgeHeight, roadZ } from '../data/canyon.js';
 
 const REACH = 2700;                  // meters from the middle to the edge
 const CELLS = 640;                   // the height map is CELLS x CELLS
@@ -42,7 +44,9 @@ function shape(x, z, sunX, sunZ) {
   return h * (1 - flatness(x, z));
 }
 
-export function makeTerrain(look, textures) {
+// ---------- Maps ----------
+// A map knows the height everywhere (groundAt) and where the points of the drawn ground go (xs, zs).
+export function outpostMap(look) {
   const sun = new THREE.Vector3(...look.sun).normalize();
   const flat = Math.hypot(sun.x, sun.z);
   const cell = (REACH * 2) / (CELLS - 1);
@@ -58,6 +62,76 @@ export function makeTerrain(look, textures) {
     const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, at = j * CELLS + i;
     return (heights[at] * (1 - fu) + heights[at + 1] * fu) * (1 - fv) + (heights[at + CELLS] * (1 - fu) + heights[at + CELLS + 1] * fu) * fv;
   }
+  const spread = (middle) => Array.from({ length: GRID + 1 }, (_, i) => {
+    const n = (i / GRID) * 2 - 1;
+    return middle + REACH * 0.995 * (0.1 * n + 0.9 * n * n * n);
+  });
+  return { groundAt, xs: spread(MIDDLE.x), zs: spread(MIDDLE.z), tiles: TILES };
+}
+
+// Red cliffs on both sides, a road at the bottom, a ledge to walk on and a deep gap across it all.
+function canyonShape(x, z) {
+  const road = roadZ(x), off = Math.abs(z - road);
+  let h = (0.9 * noise(x / 13, z / 13) + 1.4 * noise(x / 41, z / 41) + 1.2) * smooth(5, 15, off);
+  const rough = 3.5 * noise(x / 19, 4.2) + 2 * noise(x / 7, 9.1);
+  // South side: up to the ledge, then a lower wall behind it
+  const ledge = ledgeHeight(x), foot = 38 + rough * Math.min(1, ledge / 12);
+  if (z > foot) h += (ledge - h) * smooth(0, 1, (z - foot) / (LEDGE - 0.2 - foot));
+  const back = 69 + 3 * noise(x / 23, 1.3) + 1.5 * noise(x / 9, 7.7);
+  if (z > back) {
+    const up = smooth(0, 9 + 3 * noise(x / 31, z / 31), z - back);
+    h += up * (13 + 5 * noise(x / 37, 2.2)) + smooth(20, 190, z - back) * (38 + 40 * layers(x / 160, z / 160, 3));
+  }
+  // North side: a high wall in steps
+  const edge = road - 58 - 15 * noise(x / 83, 3.7) - 6 * noise(x / 29, 5.5) - rough;
+  if (z < edge) {
+    const rise = smooth(0, 40, edge - z + 4 * noise(x / 12, z / 12)) * 4, floor = Math.floor(rise);
+    h += ((floor + smooth(0.15, 0.7, rise - floor)) / 4) * (62 + 16 * noise(x / 120, 8.8)) + smooth(50, 260, edge - z) * (24 + 70 * layers(x / 210 + 4, z / 210, 4));
+  }
+  // Mountains where the canyon ends
+  h += Math.max(0, 1 - Math.abs(layers(x / 520 + 2, z / 520 + 6, 4)) * 2.4) ** 2 * 210 * smooth(620, 1500, Math.hypot(x - 100, z));
+  return h - (74 + h) * (1 - smooth(CHASM.half - 3, CHASM.half + 4 + 2.5 * noise(z / 11, 6.6), Math.abs(x - CHASM.x + 5 * noise(z / 47, 2.8) * smooth(20, 45, off))));
+}
+
+// Lines close together where the player is, and farther and farther apart outside
+function lines(from, to, step, reach) {
+  const out = [];
+  for (let n = from; n <= to + 0.01; n += step) out.push(n);
+  for (let gap = step * 1.15; out[0] > -reach; gap *= 1.15) out.unshift(out[0] - gap);
+  for (let gap = step * 1.15; out.at(-1) < reach; gap *= 1.15) out.push(out.at(-1) + gap);
+  while ((out.length - 1) % TILES) out.push(out.at(-1) + 100);
+  return out;
+}
+
+export function canyonMap() {
+  const xs = lines(-190, 470, 4, 1900), zs = lines(-130, 85, 2.5, 1700), wide = xs.length;
+  const heights = new Float32Array(wide * zs.length);
+  zs.forEach((z, j) => xs.forEach((x, i) => { heights[j * wide + i] = canyonShape(x, z); }));
+  // Which line comes before each meter, so finding one is quick
+  const index = (list) => {
+    const from = Math.floor(list[0]), table = new Uint16Array(Math.ceil(list.at(-1)) - from + 1);
+    for (let n = 0, i = 0; n < table.length; n++) { while (i < list.length - 2 && list[i + 1] <= from + n) i++; table[n] = i; }
+    return (value) => {
+      const v = Math.min(list.at(-1) - 0.01, Math.max(list[0], value));
+      let i = table[Math.floor(v) - from];
+      while (list[i + 1] <= v) i++;
+      return [i, (v - list[i]) / (list[i + 1] - list[i])];
+    };
+  };
+  const findX = index(xs), findZ = index(zs);
+  // The same two triangles that are drawn, so feet and wheels stand exactly on the ground
+  function groundAt(x, z) {
+    const [i, u] = findX(x), [j, v] = findZ(z), at = j * wide + i;
+    const b = heights[at + 1], c = heights[at + wide];
+    if (u + v <= 1) { const a = heights[at]; return a + u * (b - a) + v * (c - a); }
+    const d = heights[at + wide + 1];
+    return d + (1 - u) * (c - d) + (1 - v) * (b - d);
+  }
+  return { groundAt, xs, zs, tiles: TILES };
+}
+
+export function makeTerrain(look, textures, { groundAt, xs, zs, tiles }) {
+  const sun = new THREE.Vector3(...look.sun).normalize();
 
   // Where a straight line from a to b goes into the ground (0 to 1), or null.
   function groundHit(a, b) {
@@ -84,17 +158,15 @@ export function makeTerrain(look, textures) {
     return light;
   }
 
-  const side = GRID + 1, spots = new Float32Array(side * side * 3), light = new Float32Array(side * side);
-  const spread = (n) => REACH * 0.995 * (0.1 * n + 0.9 * n * n * n);
-  for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
-    const at = j * side + i;
-    const x = MIDDLE.x + spread((i / GRID) * 2 - 1), z = MIDDLE.z + spread((j / GRID) * 2 - 1), y = groundAt(x, z);
+  const wide = xs.length, deep = zs.length, count = wide * deep, spots = new Float32Array(count * 3), light = new Float32Array(count);
+  for (let j = 0; j < deep; j++) for (let i = 0; i < wide; i++) {
+    const at = j * wide + i, x = xs[i], z = zs[j], y = groundAt(x, z);
     spots.set([x, y, z], at * 3);
     light[at] = sunlight(x, y, z);
   }
   const order = [];
-  for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
-    const a = j * side + i, b = a + 1, c = a + side, d = c + 1;
+  for (let j = 0; j < deep - 1; j++) for (let i = 0; i < wide - 1; i++) {
+    const a = j * wide + i, b = a + 1, c = a + wide, d = c + 1;
     order.push(a, c, b, b, c, d);
   }
   const geometry = new THREE.BufferGeometry();
@@ -103,18 +175,19 @@ export function makeTerrain(look, textures) {
   geometry.setIndex(order);
   geometry.computeVertexNormals();
   // The texture repeats every 7 meters, laid flat from above.
-  const uv = new Float32Array(side * side * 2);
-  for (let i = 0; i < side * side; i++) { uv[i * 2] = spots[i * 3] / 7; uv[i * 2 + 1] = -spots[i * 3 + 2] / 7; }
+  const uv = new Float32Array(count * 2);
+  for (let i = 0; i < count; i++) { uv[i * 2] = spots[i * 3] / 7; uv[i * 2 + 1] = -spots[i * 3 + 2] / 7; }
   geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 
   const material = new THREE.MeshLambertMaterial({ map: textures.ground, normalMap: textures.groundNormal });
   material.normalScale.set(0.9, 0.9);
+  const vec = (v) => `vec3(${v.map((n) => n.toFixed(3)).join(', ')})`;
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float sunlight; varying float vSunlight; varying vec3 vPlace; varying vec3 vUp;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSunlight = sunlight; vPlace = position; vUp = normal;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vSunlight; varying vec3 vPlace; varying vec3 vUp; float blur = 0.0;')
+      .replace('#include <common>', '#include <common>\nvarying float vSunlight; varying vec3 vPlace; varying vec3 vUp; float blur = 0.0;' + (look.road ? '\n' + ROAD_CODE : ''))
       .replace('#include <normal_fragment_maps>', `
         #ifdef USE_NORMALMAP_TANGENTSPACE
           vec3 bump = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0;
@@ -136,27 +209,35 @@ export function makeTerrain(look, textures) {
         #else
           vec3 medium = texture2D(map, turn * vMapUv * 0.213 + 0.37).rgb;
         #endif
-        vec3 dirt = small * (0.35 + medium * 1.3) * (0.4 + large * 2.4) * vec3(1.08, 0.92, 0.86);
+        vec3 dirt = small * (0.35 + medium * 1.3) * (0.4 + large * 2.4) * ${vec(look.dirt)};
         vec2 side = vec2((vPlace.x + vPlace.z) * 0.031, vPlace.y * 0.055), sideX = dFdx(side), sideY = dFdy(side);
         if (cliff > 0.0) {                           // most ground is not a cliff, so skip this there
           float level = vPlace.y + large.r * 16.0 + medium.r * 3.0;
           float bands = (sin(level * 0.21) + 0.6 * sin(level * 0.47 + 1.7)) * 0.3 + 0.5;
           vec3 rock = textureGrad(map, side, sideX, sideY).rgb;
-          rock = (0.09 + rock * 0.62) * mix(vec3(0.72, 0.42, 0.34), vec3(1.12, 0.82, 0.68), bands);
+          rock = (0.09 + rock * 0.62) * mix(${vec(look.rock[0])}, ${vec(look.rock[1])}, bands);
           dirt = mix(dirt, rock, cliff);
         }
+        ${look.road ? `
+        // The road: packed darker dirt with two wheel tracks and a rough edge
+        float side1 = abs(vPlace.z - roadZ(vPlace.x) + (medium.r - 0.25) * 3.0);
+        float road = smoothstep(6.4, 5.2, side1) * step(-134.0, vPlace.x) + smoothstep(6.4, 5.2, side1) * step(vPlace.x, -166.0);
+        float track = smoothstep(0.75, 0.3, abs(side1 - 1.75));
+        dirt = mix(dirt, vec3(0.16, 0.125, 0.11) * (0.55 + small * 1.6 + large), road * 0.82);
+        dirt *= 1.0 - 0.42 * track * road * (0.7 + medium.r);` : ''}
         diffuseColor.rgb *= dirt * 1.7;`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vSunlight;');
   };
   // Cut into tiles that share the same points. Tiles out of view are skipped, which helps most in the scope.
-  const group = new THREE.Group(), wide = GRID / TILES, box = new THREE.Box3(), p = new THREE.Vector3();
-  for (let tj = 0; tj < TILES; tj++) for (let ti = 0; ti < TILES; ti++) {
+  const group = new THREE.Group(), box = new THREE.Box3(), p = new THREE.Vector3();
+  const across = (wide - 1) / tiles, down = (deep - 1) / tiles;
+  for (let tj = 0; tj < tiles; tj++) for (let ti = 0; ti < tiles; ti++) {
     const tile = new THREE.BufferGeometry(), part = [];
     for (const [name, data] of Object.entries(geometry.attributes)) tile.setAttribute(name, data);
     box.makeEmpty();
-    for (let j = tj * wide; j < (tj + 1) * wide; j++) {
-      const from = (j * GRID + ti * wide) * 6;
-      for (let n = from; n < from + wide * 6; n++) { part.push(order[n]); box.expandByPoint(p.fromArray(spots, order[n] * 3)); }
+    for (let j = tj * down; j < (tj + 1) * down; j++) {
+      const from = (j * (wide - 1) + ti * across) * 6;
+      for (let n = from; n < from + across * 6; n++) { part.push(order[n]); box.expandByPoint(p.fromArray(spots, order[n] * 3)); }
     }
     tile.setIndex(part);
     tile.boundingBox = box.clone();

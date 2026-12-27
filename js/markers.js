@@ -1,7 +1,7 @@
 // Small signs over important places. If the place is out of view, the sign sits at the edge and points to it.
 import { Vector3 } from 'three';
 
-const COUNT = 9;
+const COUNT = 12;
 
 export class Markers {
   constructor(camera) {
@@ -18,9 +18,10 @@ export class Markers {
     });
   }
 
-  // list: { point, kind: 'goal' or 'enemy', label }
+  // list: { point, kind: 'goal', 'friend' or 'enemy', label }
   update(list, scoped) {
     const w = innerWidth, h = innerHeight, round = Math.min(w, h) * 0.43;
+    const written = [];                              // spots with words, so no two labels cover each other
     this.pool.forEach((el, i) => {
       const item = list[i];
       if (el.hidden !== !item) el.hidden = !item;
@@ -41,7 +42,9 @@ export class Markers {
       el.firstChild.style.transform = out ? `rotate(${angle.toFixed(2)}rad)` : 'rotate(180deg) translateY(0.9rem)';
       const kind = item.kind + (out ? ' out' : '');
       if (el.dataset.kind !== kind) el.dataset.kind = kind;
-      const label = out || scoped ? '' : item.label;
+      const crowded = written.some(([px, py]) => Math.abs(px - x) < h * 0.09 && Math.abs(py - y) < h * 0.045);
+      const label = out || scoped || crowded ? '' : item.label;
+      if (label) written.push([x, y]);
       if (el.lastChild.textContent !== label) el.lastChild.textContent = label;
     });
   }

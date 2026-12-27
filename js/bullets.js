@@ -7,10 +7,10 @@ const TRAIL_FADE = 0.7;
 const SMOKE = [1.6, 2.2, 3];
 
 export class Bullets {
-  constructor(scene, world, targets, drones) {
+  constructor(scene, world, targets, robots) {
     this.world = world;
     this.targets = targets;
-    this.drones = drones;
+    this.robots = robots;
     this.live = [];
     this.next = 0;
     this.ray = new THREE.Raycaster();
@@ -79,9 +79,9 @@ export class Bullets {
     const offer = (part, kind, target = null, area = '') => {
       if (part !== null && part >= 0 && part <= 1 && (!best || part < best.part)) best = { part, kind, target, area };
     };
-    const plate = this.targets.hit(a, b);
+    const plate = this.world.name === 'outpost' && this.targets.hit(a, b);
     if (plate) offer(plate.part, 'steel', plate.target);
-    const robot = this.drones.hit(a, b);
+    const robot = this.robots.hit(a, b);
     if (robot) offer(robot.part, 'robot', robot.target, robot.area);
     offer(this.world.groundHit(a, b), 'ground');
     for (const box of this.world.solids) offer(crossBox(a, b, box), 'solid');

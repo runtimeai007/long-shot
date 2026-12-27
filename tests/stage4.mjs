@@ -31,7 +31,7 @@ if (part === 'mission') {
   check('a good player can beat normal', normal.screen === 'end' && (await page.textContent('#end-stamp')) === 'Complete', normal);
   await tap(13); await tap(13); await tap(0);
   check('back to the menu', (await state()).screen === 'menu');
-  for (const button of [13, 13, 0, 13, 13, 0]) await tap(button);
+  for (const button of [13, 13, 0, 13, 13, 13, 0]) await tap(button);
   await frames(5);
   check('the practice range still works after a mission', (await state()).playing && await page.isHidden('#objective') && await page.isHidden('#vitals'));
 }
@@ -92,7 +92,7 @@ if (part === 'robots') {
     d = drones.add(def); go(3);
     out.body = [d.takeHit('body', eye), d.takeHit('body', eye), d.takeHit('body', eye)];
     go(0.1); out.left = drones.alive; out.pieces = drones.wrecks[0].pieces.length;
-    const before = world.scene.children.length; go(10); out.cleaned = before - world.scene.children.length; out.wrecks = drones.wrecks.length;
+    const before = world.stage.children.length; go(10); out.cleaned = before - world.stage.children.length; out.wrecks = drones.wrecks.length;
 
     // Every flight path in the mission stays out of the buildings and above the ground.
     let inside = 0, low = 99;

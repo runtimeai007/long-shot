@@ -18,4 +18,35 @@ export const SUNRISE = {
   hazeHeight: 28,
 
   planet: { direction: [0.9, 0.36, -0.38], size: 12, tilt: [0.34, 0.25] },   // size in degrees
+  stars: 1,
+  dirt: [1.08, 0.92, 0.86],             // color of the ground
+  rock: [[0.72, 0.42, 0.34], [1.12, 0.82, 0.68]],   // dark and light stripes in the cliffs
+  boulder: [1.15, 0.92, 0.84],
+  dust: [1.5, 0.95, 0.65],
+};
+
+// Rust Canyon: a hot, golden afternoon with a green-blue sky
+export const GOLDEN = {
+  sun: [-0.66, 0.5, 0.44],
+  sunColor: [1.0, 0.8, 0.52], sunPower: 5.6,
+  skyFill: [0.5, 0.74, 0.82], groundFill: [0.62, 0.36, 0.22], fillPower: 1.9,
+
+  zenith: [0.02, 0.15, 0.24],
+  middle: [0.1, 0.33, 0.38],
+  horizonSun: [1.0, 0.7, 0.34],
+  horizonAway: [0.6, 0.5, 0.36],
+  glow: [1.0, 0.68, 0.3],
+  cloud: [1.0, 0.84, 0.6],
+
+  air: 0.00042,
+  haze: 0.0005,
+  hazeHeight: 30,
+
+  planet: { direction: [0.3, 0.4, -0.86], size: 15, tilt: [-0.5, 0.45] },
+  stars: 0.12,
+  dirt: [1.22, 0.78, 0.55],
+  rock: [[0.72, 0.29, 0.17], [1.3, 0.76, 0.46]],
+  boulder: [1.25, 0.72, 0.5],
+  dust: [1.6, 1.15, 0.7],
+  road: true,
 };

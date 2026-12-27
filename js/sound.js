@@ -1,4 +1,4 @@
-// Shots, hits, wind and robots are made by code. Reloads (js/foley.js) and voices are sound files.
+// Most shots, hits, wind and robots are made by code. Reloads, the pistol (js/foley.js) and voices are sound files.
 import { loadFoley } from './foley.js';
 
 const SPEED_OF_SOUND = 343;
@@ -89,14 +89,17 @@ export class Sound {
     this.hiss(t + 0.05, 0.22, 2.4, 'lowpass', 1100, 160);    // echo rolling away
     this.hiss(t + 0.55, 0.1, 1.9, 'lowpass', 700, 130);      // echo coming back from the hills
   }
-  // The Spark: a sharp electric snap
-  zap() {
-    if (!this.ready) return;
-    const t = this.ctx.currentTime;
-    this.tone(t, 0.32, 0.16, 1900, 210, 'sawtooth');
-    this.tone(t, 0.5, 0.14, 420, 70);
-    this.hiss(t, 0.55, 0.09, 'highpass', 2600, 1400);
-    this.hiss(t + 0.03, 0.12, 0.7, 'lowpass', 1500, 220);
+  // The Spark: a recording of a real pistol, and never the same one twice
+  pistol() {
+    const versions = this.ready && this.foley['spark-fire'];
+    if (!versions?.length) return;
+    this.lastPistol = ((this.lastPistol ?? -1) + 1) % versions.length;
+    const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+    source.buffer = versions[this.lastPistol];
+    source.playbackRate.value = 0.98 + Math.random() * 0.04;
+    gain.gain.value = 0.95;
+    source.connect(gain).connect(this.master);
+    source.start();
   }
   // The Pulse carbine: short and snappy, because it comes many times a second. It gets rougher when hot.
   pulse(heat = 0) {
@@ -260,6 +263,43 @@ export class Sound {
     const t = this.ctx.currentTime;
     this.hiss(t, open ? 0.08 : 0.05, open ? 0.16 : 0.1, 'bandpass', 1800, 2400);
     this.tone(t, 0.05, 0.05, open ? 1250 : 900, open ? 1250 : 900, 'square');
+  }
+  // A roller or a bridge lock blowing up: deep, with rocks rolling off afterward
+  blast(distance, pan, big) {
+    if (!this.ready) return;
+    const t = this.later(distance), loud = (big ? 1.5 : 1.15) / (1 + distance / 260), long = big ? 1.9 : 1;
+    this.hiss(t, loud * 0.7, 0.05, 'highpass', 1500, 700, pan);
+    this.hiss(t, loud * 1.2, 0.8 * long, 'lowpass', 1500, 70, pan);
+    this.tone(t, loud * 1.1, 0.6 * long, 95, 26, 'sine', pan);
+    this.hiss(t + 0.12, loud * 0.3, 2.2 * long, 'lowpass', 600, 90, pan);
+    for (let i = 0; i < 6; i++) this.hiss(t + 0.25 + Math.random() * 0.8 * long, loud * 0.1, 0.06, 'bandpass', 700 + Math.random() * 900, 400, pan);
+  }
+  // The rollers' fuse. near: 0 far away, 1 almost there
+  beep(distance, pan, near) {
+    if (!this.ready) return;
+    this.tone(this.later(distance), (0.1 + near * 0.12) / (1 + distance / 90), 0.07, 880 + near * 500, 860 + near * 500, 'square', pan);
+  }
+  // The haulers say hi: three friendly horns, one after another
+  honk() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    for (const [wait, pitch, long] of [[0, 196, 0.35], [0.45, 247, 0.3], [0.85, 147, 0.75]]) {
+      for (const [ratio, share] of [[1, 0.2], [1.5, 0.12], [2.01, 0.06]]) this.tone(t + wait, share, long, pitch * ratio, pitch * ratio * 0.985, 'sawtooth');
+    }
+  }
+  // Heavy metal: a lock coming off, or the bridge landing
+  clunk(distance, pan) {
+    if (!this.ready) return;
+    const t = this.later(distance), loud = 0.9 / (1 + distance / 240);
+    this.hiss(t, loud * 0.6, 0.05, 'bandpass', 1900, 900, pan);
+    for (const [pitch, share, long] of [[118, 1, 0.5], [203, 0.6, 0.7], [331, 0.4, 0.5], [547, 0.2, 0.35]]) this.tone(t, loud * share, long, pitch, pitch * 0.97, 'triangle', pan);
+  }
+  // The old bridge groaning while it comes down
+  creak() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime, pitch = 70 + Math.random() * 45;
+    this.tone(t, 0.05, 0.6, pitch, pitch * 1.25, 'sawtooth', -0.3);
+    this.hiss(t, 0.05, 0.5, 'bandpass', 420, 640, -0.3);
   }
   chime() {
     if (!this.ready) return;

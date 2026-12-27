@@ -9,21 +9,24 @@ import { GRAPHICS, MAX_PIXELS } from '../data/graphics.js';
 export class Graphics {
   constructor(canvas, world, camera) {
     this.world = world;
-    this.scene = world.scene;
     this.camera = camera;
-    this.sun = world.sun;
     this.renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.composer = null;
     this.scoped = false;
-    world.addReflections(this.renderer);
     addEventListener('resize', () => this.resize());
   }
 
-  apply(name) {
+  get scene() { return this.world.scene; }
+
+  // Also needed after going to another place
+  apply(name = this.name) {
+    this.name = name;
     this.preset = GRAPHICS[name];
+    this.sun = this.world.sun;
+    if (!this.scene.environment) this.world.addReflections(this.renderer);
     const { shadowSize, shadowBlur, smoothing, bloom } = this.preset;
 
     this.sun.castShadow = shadowSize > 0;

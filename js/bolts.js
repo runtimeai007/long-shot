@@ -8,7 +8,7 @@ const FORWARD = new THREE.Vector3(0, 0, 1);
 export class Bolts {
   constructor(scene, world) {
     this.world = world;
-    this.on = { wren() {}, beacon() {}, wall() {}, near() {} };
+    this.on = { wren() {}, friend() {}, wall() {}, near() {} };
     const shape = new THREE.CapsuleGeometry(0.09, 1.1, 4, 8).rotateX(Math.PI / 2);
     const look = new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 1.7, 0.3) });
     this.pool = Array.from({ length: COUNT }, () => {
@@ -44,7 +44,7 @@ export class Bolts {
         bolt.mesh.visible = false;
         at.lerp(next, hit.part);
         if (hit.kind === 'wren') this.on.wren(bolt.data.boltDamage, bolt.from);
-        else if (hit.kind === 'beacon') this.on.beacon(bolt.data.objectDamage, at);
+        else if (hit.friend) this.on.friend(bolt.data.objectDamage, at, hit.friend);
         else this.on.wall(at);
         continue;
       }
@@ -57,9 +57,9 @@ export class Bolts {
 
   firstHit(a, b, player) {
     let best = null;
-    const offer = (part, kind) => { if (part !== null && (!best || part < best.part)) best = { part, kind }; };
+    const offer = (part, kind, friend) => { if (part !== null && (!best || part < best.part)) best = { part, kind, friend }; };
     offer(this.world.groundHit(a, b), 'wall');
-    for (const box of this.world.solids) offer(crossBox(a, b, box), box === this.world.beaconBox ? 'beacon' : 'wall');
+    for (const box of this.world.solids) offer(crossBox(a, b, box), 'wall', box.friend);   // the beacon, or a hauler
     const { x, y, z } = player.pos, r = 0.38;
     offer(crossBox(a, b, { min: { x: x - r, y, z: z - r }, max: { x: x + r, y: y + player.height, z: z + r } }), 'wren');
     return best;

@@ -14,7 +14,7 @@ function length(meters) {
 // Turns a miss into advice the player can act on.
 export function describeMiss({ aimedAt, passed, distance }) {
   if (!aimedAt || aimedAt.dead) return '';
-  if (!passed) return aimedAt.isDrone ? '' : `${Math.round(aimedAt.distance - distance)} m short`;
+  if (!passed) return !aimedAt.plate ? '' : `${Math.round(aimedAt.distance - distance)} m short`;
   if (Math.hypot(passed.up, passed.right) > 8) return '';
   const parts = [];
   if (Math.abs(passed.up) > 0.05) parts.push(length(passed.up) + (passed.up > 0 ? ' high' : ' low'));
@@ -94,8 +94,11 @@ export class Hud {
     $('toast').classList.toggle('gone', this.timer <= 0);
   }
 
-  robotHit({ area, broke, distance, weak }) {
-    if (broke) this.toast(area === 'sensor' ? `Eye shot! ${Math.round(distance)} m` : `Scout down! ${Math.round(distance)} m`, true);
+  robotHit({ area, broke, distance, weak, target }) {
+    const far = `${Math.round(distance)} m`;
+    if (target.kind === 'lock') this.toast(`Lock off! ${far}`, true);
+    else if (target.isRoller) this.toast(broke ? `Boom! ${far}` : weak ? 'Too far. Get closer!' : target.big ? 'Keep going!' : 'Hit it again!', broke || target.big);
+    else if (broke) this.toast(area === 'sensor' ? `Eye shot! ${far}` : `Scout down! ${far}`, true);
     else this.toast(weak ? 'Too far. Get closer!' : 'Armor. Aim for the eye', false);
   }
 

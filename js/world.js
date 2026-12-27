@@ -1,12 +1,15 @@
-// Puts the place together: sky, ground, outpost, rocks, dust and light.
+// The places in the game. Each has its own land, sky, buildings and light.
+// The world always shows one of them, and everything else asks the world where the ground and walls are.
 import * as THREE from 'three';
-import { SUNRISE } from '../data/looks.js';
+import { GOLDEN, SUNRISE } from '../data/looks.js';
 import { FIRING_LINE } from '../data/range.js';
 import { useAir } from './atmosphere.js';
 import { makeSky } from './sky.js';
-import { makeTerrain } from './terrain.js';
+import { flatness, makeTerrain, outpostMap, canyonMap } from './terrain.js';
 import { makeOutpost } from './outpost.js';
+import { makeCanyon } from './canyon.js';
 import { makeRocks, makeDust } from './scenery.js';
+import { backEdge, frontEdge, roadZ, START, WALK, ledgeHeight, CHASM } from '../data/canyon.js';
 
 function loadTexture(file, isColor) {
   const map = new THREE.TextureLoader().load(file);
@@ -15,43 +18,37 @@ function loadTexture(file, isColor) {
   if (isColor) map.colorSpace = THREE.SRGBColorSpace;
   return map;
 }
+let textures = null;
 
-export function makeWorld() {
-  const look = SUNRISE;
-  useAir(look);                                      // must run before any material is made
+// The parts every place has: sky, ground, sun, stones and dust.
+// light: what the sun's shadows cover. build(scene, terrain) adds the buildings and returns what is special here.
+function makePlace({ look, map, light, stones, build }) {
+  textures ||= { ground: loadTexture('assets/textures/ground.jpg', true), groundNormal: loadTexture('assets/textures/ground_normal.jpg', false) };
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0xffffff, 0.001);    // turns fog on; its color comes from atmosphere.js
-
-  const textures = { ground: loadTexture('assets/textures/ground.jpg', true), groundNormal: loadTexture('assets/textures/ground_normal.jpg', false) };
   const sky = makeSky(look);
-  const terrain = makeTerrain(look, textures);
+  const terrain = makeTerrain(look, textures, map);
   scene.add(sky.group, terrain.group);
 
-  const toSun = new THREE.Vector3(...look.sun).normalize();
   const sun = new THREE.DirectionalLight(new THREE.Color(...look.sunColor), look.sunPower);
-  sun.target.position.set(8, 0, 2);
-  sun.position.copy(toSun).multiplyScalar(170).add(sun.target.position);
-  Object.assign(sun.shadow.camera, { left: -88, right: 88, top: 62, bottom: -40, near: 1, far: 400 });
+  sun.target.position.set(...light.at);
+  sun.position.set(...look.sun).normalize().multiplyScalar(light.far || 170).add(sun.target.position);
+  Object.assign(sun.shadow.camera, { near: 1, far: 400, ...light.box });
   sun.shadow.bias = -0.0008;
   sun.shadow.normalBias = 0.08;
   // Nothing big moves here, so shadows are drawn once and kept. This saves a lot of work every frame.
   sun.shadow.autoUpdate = false;
   scene.add(sun, sun.target, new THREE.HemisphereLight(new THREE.Color(...look.skyFill), new THREE.Color(...look.groundFill), look.fillPower));
 
-  const outpost = makeOutpost(scene, terrain.groundAt);
-  const { rocks, material: rockLook } = makeRocks(scene, terrain, textures, outpost.solids);
-  const dust = makeDust(scene);
-
+  const built = build(scene, terrain);
+  const { rocks, material: rockLook } = makeRocks(scene, terrain, textures, built.solids, { color: look.boulder, ...stones });
+  const dust = makeDust(scene, look.dust);
   return {
+    move() {},                                       // things that move while playing
+    ...built,
     scene, sun, rocks, look, sky,
-    solids: outpost.solids,
-    beaconBox: outpost.beaconBox,
-    setBeacon: outpost.setBeacon,
     groundAt: terrain.groundAt,
     groundHit: terrain.groundHit,
-    edge: 85,                                        // Wren can walk this far from the middle
-    spawn: { ...FIRING_LINE },
-    spawnTurn: -Math.PI / 2,                         // facing down the range
 
     // Metal and white panels reflect a small, blurry copy of the sky.
     addReflections(renderer) {
@@ -72,8 +69,101 @@ export function makeWorld() {
     },
     update(dt, camera, wind, pixelsHigh) {
       sky.update(dt, camera);
-      outpost.update(dt);
+      built.update(dt);
       dust.update(dt, wind, pixelsHigh);
     },
   };
+}
+
+const clamp = THREE.MathUtils.clamp;
+const PLACES = {
+  outpost: { look: SUNRISE, map: outpostMap, light: { at: [8, 0, 2], box: { left: -88, right: 88, top: 62, bottom: -40 } },
+    stones: {
+      near: (x, z) => Math.hypot(x, z) < 150,
+      // Small stones near the player and down the lane, too small to hide a target
+      pebble(random, solids) {
+        for (;;) {
+          const down = random() < 0.55;
+          const x = down ? 52 + random() ** 1.6 * 330 : -70 + random() * 150, z = down ? FIRING_LINE.z + (random() - 0.5) * (50 + x * 0.3) : -75 + random() * 150;
+          if (solids.some((s) => x > s.min.x - 0.6 && x < s.max.x + 0.6 && z > s.min.z - 0.6 && z < s.max.z + 0.6)) continue;
+          return { x, z, size: 0.06 + random() ** 4 * 0.42 };
+        }
+      },
+      // Boulders only where the ground is no longer flat
+      boulder(random) {
+        for (;;) {
+          const angle = random() * Math.PI * 2, away = 60 + random() ** 1.5 * 640, x = 60 + Math.cos(angle) * away, z = Math.sin(angle) * away;
+          if (flatness(x, z) > 0.75) continue;
+          return { x, z, size: 1 + random() ** 3 * 7 };
+        }
+      },
+    },
+    build(scene, terrain) {
+      const outpost = makeOutpost(scene, terrain.groundAt);
+      return { ...outpost, reset() { outpost.setBeacon(1); },
+        spawn: { ...FIRING_LINE }, spawnTurn: -Math.PI / 2,        // facing down the range
+        // Wren can walk this far from the middle
+        keep(pos) { pos.x = clamp(pos.x, -85, 85); pos.z = clamp(pos.z, -85, 85); },
+        // Behind the menus: a slow look over the base, with the ringed planet above it
+        scenic(seconds, camera) {
+          const drift = Math.sin(seconds * 0.05);
+          camera.position.set(-34 + drift * 3, 7, 44 + drift * 2);
+          camera.lookAt(60, 17, -16);
+        } };
+    } },
+
+  canyon: { look: GOLDEN, map: canyonMap, light: { at: [20, 20, 30], far: 260, box: { left: -120, right: 120, top: 130, bottom: -130, far: 520 } },
+    stones: {
+      near: (x, z) => x > -170 && x < 200 && z < 75 && z > -40,
+      pebble(random) {
+        for (;;) {
+          const x = -128 + random() * 300, ledge = random() < 0.6, z = ledge ? frontEdge(x) + 1 + random() * (backEdge(x) - frontEdge(x) + 5) : roadZ(x) + (random() - 0.5) * 90;
+          if (!ledge && Math.abs(z - roadZ(x)) < 6.5) continue;
+          return { x, z, size: 0.06 + random() ** 3 * (ledge ? 0.3 : 0.8) };
+        }
+      },
+      // Boulders lie along the bottom of the walls and up on the plateaus, never on the road or the ledge.
+      boulder(random) {
+        for (;;) {
+          const x = -420 + random() * 1000, place = random();
+          const z = place < 0.3 ? roadZ(x) - 30 - random() * 34 : place < 0.5 ? roadZ(x) + 20 + random() * 26 : place < 0.75 ? 84 + random() ** 2 * 300 : -125 - random() ** 2 * 300;
+          if (Math.abs(x - CHASM.x) < CHASM.half + 9 || (x < -95 && x > -135 && z > -20 && z < 70)) continue;
+          return { x, z, size: place < 0.5 ? 0.9 + random() ** 3 * 4.5 : 1.5 + random() ** 3 * 8 };
+        }
+      },
+    },
+    build(scene, terrain) {
+      return { ...makeCanyon(scene, terrain.groundAt),
+        spawn: { x: START.x, y: ledgeHeight(START.x), z: START.z }, spawnTurn: Math.PI / 2,
+        keep(pos, old) {
+          pos.x = clamp(pos.x, WALK.from, WALK.to);
+          let z = clamp(pos.z, frontEdge(pos.x), backEdge(pos.x));
+          if (Math.abs(z - pos.z) > 0.6) { pos.x = old.x; z = clamp(pos.z, frontEdge(pos.x), backEdge(pos.x)); }   // walked into the end of the wall
+          pos.z = z;
+        },
+        scenic(seconds, camera) {
+          const drift = Math.sin(seconds * 0.05);
+          camera.position.set(-78 + drift * 3, 21, 40 + drift * 2);
+          camera.lookAt(-124, 13, -16);
+        } };
+    } },
+};
+
+export class World {
+  constructor() {
+    this.places = {};
+    this.stage = new THREE.Group();                  // Wren, robots, bullets and smoke: they move along to the next place
+    this.go('outpost');
+  }
+
+  // Building a place takes a moment, so it is only done the first time Wren goes there.
+  has(name) { return !!this.places[name]; }
+  go(name) {
+    const { look, map, ...rest } = PLACES[name];
+    useAir(look);                                    // must run before any material is made
+    this.places[name] ||= makePlace({ look, map: map(look), ...rest });
+    for (const key of Object.keys(this.places[this.name] || {})) delete this[key];
+    Object.assign(this, this.places[name], { name });
+    this.scene.add(this.stage);
+  }
 }

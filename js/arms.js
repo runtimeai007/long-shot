@@ -53,6 +53,14 @@ export class Arms {
     this.onSwap(this.swap.to);
   }
 
+  // Straight to one gun, for example a new one
+  take(id) {
+    if (id === this.held) return;
+    if (this.weapon.job?.kind === 'reload') this.weapon.job = null;
+    this.swap = { to: id, time: 0 };
+    this.onSwap(id);
+  }
+
   update(dt, actions, player) {
     if (actions.swap) this.next(actions.swap);
     let { swap } = this;

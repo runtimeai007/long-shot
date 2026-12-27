@@ -21,3 +21,4 @@ Reload sounds mixed from these recordings, all CC0 (cut and mixed for the game):
 - Equipment clicks III by LFA [CC0] https://opengameart.org/content/equipment-clicks-iii
 - Gun Reload Sound Effects by BMacZero [CC0] https://opengameart.org/content/gun-reload-sound-effects
 - Cloth and hand sounds from RPG Audio and Impact Sounds by Kenney [CC0] https://kenney.nl (copies from the npm package game-sound-effects)
+Pistol shots from The Free Firearm Sound Library by Ben Jaszczak and others [CC0] https://opengameart.org/content/the-free-firearm-sound-library (cut and mixed for the game)

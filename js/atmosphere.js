@@ -19,8 +19,14 @@ export function skyCode(look) {
     }`;
 }
 
-// Replaces the plain fog in Three.js for every material.
+// Replaces the plain fog in Three.js for every material. Each place has its own air, so a material that
+// is used in two places needs two versions. The key below tells Three.js to keep them apart.
+let air = 0;
+const keys = new Map();
+THREE.Material.prototype.customProgramCacheKey = function key() { return air + this.onBeforeCompile.toString(); };
 export function useAir(look) {
+  if (!keys.has(look)) keys.set(look, keys.size + 1);
+  air = keys.get(look);
   THREE.ShaderChunk.fog_pars_vertex = `
     #ifdef USE_FOG
       varying vec3 vAir;

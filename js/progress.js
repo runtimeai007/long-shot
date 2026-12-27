@@ -24,9 +24,10 @@ function clean(saved) {
   }
   const { checkpoint: c } = saved;
   if (isObject(c) && typeof c.mission === 'string' && LEVEL_NAMES.includes(c.level) && isObject(c.saved) && isObject(c.saved.score)
-    && ['x', 'y', 'z', 'turn'].every((key) => Number.isFinite(c.saved.at?.[key]))
+    && ['x', 'z', 'turn'].every((key) => Number.isFinite(c.saved.at?.[key]))
     && ['index', 'objective', 'zero', 'zoomStep'].every((key) => Number.isFinite(c.saved[key]))
-    && Object.values(c.saved.score).every(Number.isFinite)) good.checkpoint = c;
+    && Object.values(c.saved.score).every(Number.isFinite)
+    && (c.saved.guns === undefined || Array.isArray(c.saved.guns))) good.checkpoint = c;
   return good;
 }
 
@@ -55,7 +56,7 @@ export class Progress {
   }
 
   // ---------- Stars ----------
-  // Three for each mission: finish it, miss nothing, and finish on hard.
+  // Three for each mission: finish it, its own bonus, and finish on hard.
   get starsEarned() { return Object.values(this.data.missions).reduce((sum, m) => sum + m.done + m.star + m.hard, 0); }
   get stars() { return this.starsEarned - this.data.owned.reduce((sum, key) => sum + findMod(...key.split('.')).stars, 0); }
 
@@ -64,8 +65,8 @@ export class Progress {
   finishMission(id, level, result) {
     const before = { rank: this.rank, stars: this.starsEarned }, old = this.mission(id);
     // Where the points come from, line by line, for the result page
-    const tally = [['Finished', POINTS.finish], ['No misses', result.star ? POINTS.star : 0], [`${result.scouts} scouts`, result.scouts * POINTS.scout],
-      [`${result.eyes} eye shots`, result.eyes * POINTS.eye], ['Accuracy', result.accuracy * POINTS.accuracy]].filter(([, n]) => n > 0);
+    const tally = [['Finished', POINTS.finish], ['Bonus star', result.star ? POINTS.star : 0], [`${result.scouts} scouts`, result.scouts * POINTS.scout],
+      [`${result.eyes} eye shots`, result.eyes * POINTS.eye], [`${result.rollers} rollers`, result.rollers * POINTS.roller], ['Accuracy', result.accuracy * POINTS.accuracy]].filter(([, n]) => n > 0);
     const share = POINTS.level[level], points = Math.round(share * tally.reduce((sum, [, n]) => sum + n, 0));
     this.data.points += points;
     this.data.missions[id] = {

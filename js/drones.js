@@ -14,7 +14,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const between = ([low, high]) => low + Math.random() * (high - low);
 
 // Where a line from a to b enters a ball (0 to 1), or null.
-function crossBall(a, b, center, radius) {
+export function crossBall(a, b, center, radius) {
   const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, fx = a.x - center.x, fy = a.y - center.y, fz = a.z - center.z;
   const A = dx * dx + dy * dy + dz * dz, B = fx * dx + fy * dy + fz * dz, C = fx * fx + fy * fy + fz * fz - radius * radius;
   if (C <= 0) return 0;
@@ -98,8 +98,12 @@ class Drone {
     this.isDrone = true;
     this.owner = owner;
     this.data = owner.data;
-    this.label = 'scout';
-    this.center = owner.above(...def.from);
+    this.label = 'Scout';
+    // Scouts that chase the convoy keep their place beside it while it drives.
+    this.leader = def.with === 'convoy' ? owner.world.convoy.middle : null;
+    this.anchor = new THREE.Vector3();
+    if (this.leader) this.anchor.copy(this.leader).setY(0);
+    this.center = this.spot(...def.from);
     this.sensor = new THREE.Vector3();
     this.vel = new THREE.Vector3();
     this.goal = new THREE.Vector3();
@@ -124,12 +128,21 @@ class Drone {
     this.face(this.goal, 1);
   }
 
+  spot(x, y, z) { return this.owner.above(x + this.anchor.x, y, z + this.anchor.z); }
+  // Moves along with the convoy
+  follow() {
+    const { leader, anchor, goal, center } = this, x = leader.x - anchor.x, z = leader.z - anchor.z;
+    anchor.set(leader.x, 0, leader.z);
+    goal.x += x; goal.z += z;
+    if (this.arrived) { center.x += x; center.z += z; }
+  }
+
   // The next place to stop. Paths that cross a building are not used.
   pickGoal() {
     const [x, y, z] = this.around, [rx, ry, rz] = this.roam;
     for (let i = 0; i < 12; i++) {
       const off = () => Math.random() * 2 - 1;
-      this.goal.copy(this.owner.above(x + off() * rx, y + off() * ry, z + off() * rz));
+      this.goal.copy(this.spot(x + off() * rx, y + off() * ry, z + off() * rz));
       if (this.goal.distanceTo(this.center) > Math.min(rx, rz) * 0.6 && this.owner.isClear(this.center, this.goal)) break;
     }
     this.wait = 0;
@@ -146,6 +159,7 @@ class Drone {
     const { data, owner } = this;
     this.time += dt;
     this.flinch = Math.max(0, this.flinch - dt);
+    if (this.leader) this.follow();
     const gap = this.goal.clone().sub(this.center), distance = gap.length();
     this.darting = Math.max(0, this.darting - dt);
     const top = !this.arrived ? data.rushSpeed : this.darting > 0 ? data.dodgeSpeed : data.speed;

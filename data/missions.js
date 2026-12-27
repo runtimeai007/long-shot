@@ -6,22 +6,35 @@
 // plates      steel targets to hit, by distance. limit: seconds to hit them all, for each level
 // scouts      robots to disable. If the alarm time runs out, the backup flies in too.
 // go          a place to walk to. ambush: scouts that attack on the way
-// use         hold a button at a place
-// defend      protect the beacon while its power fills up. waves arrive at the given second.
+// use         hold a button at a place. opens: true opens the crate
+// give        Wren gets a new gun
+// defend      protect something for this many seconds, while the beacon gets power or the bridge comes down
 // beam        the beacon lights up
+// drive       the convoy starts driving: [where to (x), how fast]. It keeps going during the next steps.
+// arrive      wait until the convoy has passed this x. clear: true also waits until every robot is gone
+// locks       shoot the locks off the bridge
+// rollers     bombs that roll down the road from x = from[0], or start somewhere else: [x, z]
+// honk        the haulers say hi
+//
+// Any step with a task can have waves of robots and lines on the radio. They come at a second (at), or when
+// the convoy gets to a place (x). guard shows the health of what Wren protects. sign and high: the marker at a place.
+// checkpoint's set says how the canyon is at that moment (see reset in js/canyon.js).
 //
 // Scouts: from is where they fly in, around is the middle of their patrol and roam is how far
-// they wander from it. The middle number is always height above the ground. only: 'hard' means they
+// they wander from it. with: 'convoy' means both are measured from the middle hauler, and the scout flies along.
+// prey is what they shoot at: 'beacon' or 'convoy'. Without it, that is Wren. The middle number is always height above the ground. only: 'hard' means they
 // stay away on the other levels.
 // After changing what somebody says, run tools/make-voices.py to record it again.
 // Hints: words in [brackets] are drawn as buttons.
 import { FIRING_LINE } from './range.js';
+import { BRIDGE_VIEW, CLIFF, CRATE, LAST_STOP, START, WINCH } from './canyon.js';
 
 const line = { ...FIRING_LINE, turn: -Math.PI / 2 };
 const BEACON = { x: 0, z: -16 };
+const WEST = Math.PI / 2, EAST = -Math.PI / 2;     // which way Wren looks at a checkpoint
 
 // The next mission on the list, which is not made yet.
-export const COMING = { number: 2, title: '???', note: 'Still digging out the map for this one.' };
+export const COMING = { number: 3, title: '???', note: 'Bring soft shoes for this one. That is all I can say.' };
 
 export const MISSIONS = [{
   id: 'first-light',
@@ -30,6 +43,8 @@ export const MISSIONS = [{
   briefing: 'Wren, let\'s see if that dusty old Surveyor still shoots straight. Quiet morning. What could go wrong?',
   objectives: ['Warm up', 'Drop the scouts', 'Save the beacon'],
   bonus: 'Miss nothing',
+  star: 'misses',                // what the bonus star needs: no 'misses', or a 'convoy' that never drops below the number in keep
+  place: 'outpost',
   ending: 'The beacon is shining over the whole moon. Now, who on earth is the Foreman?',
   guns: ['surveyor', 'spark'],   // what Wren carries
   wind: 0.6,                     // gentle, because this is where the player learns
@@ -87,12 +102,12 @@ export const MISSIONS = [{
     { beacon: 'off' },
     { say: [['Juno', 'The beacon just went dark! Without it, nobody out there can hear us.'],
             ['Juno', 'It\'s on the landing pad behind you. Run!']] },
-    { go: BEACON, within: 9, task: 'Run to the beacon', pad: 'Click [L] Sprint', keys: '[Shift] Sprint',
+    { go: BEACON, within: 9, sign: 'Beacon', high: 4.4, task: 'Run to the beacon', pad: 'Click [L] Sprint', keys: '[Shift] Sprint',
       ambush: [{ from: [330, 60, 60], around: [92, 16, 20], roam: [9, 3, 10], armed: true }] },
-    { use: BEACON, within: 3.6, seconds: 4, task: 'Restart the beacon', pad: 'Hold [X] at the beacon', keys: 'Hold [E] at the beacon' },
+    { use: BEACON, within: 3.6, seconds: 4, sign: 'Beacon', high: 4.4, busy: 'Restarting', task: 'Restart the beacon', pad: 'Hold [X] at the beacon', keys: 'Hold [E] at the beacon' },
     { say: [['Juno', 'It\'s waking up! Give it two minutes.'],
             ['Juno', 'Every scout around just turned to look at you. Keep them off it!']] },
-    { defend: 120, task: 'Protect the beacon', pad: 'Duck behind the low walls', keys: 'Duck behind the low walls',
+    { defend: 120, guard: 'Beacon', task: 'Protect the beacon', pad: 'Duck behind the low walls', keys: 'Duck behind the low walls',
       waves: [
         { at: 4, scouts: [
           { from: [380, 60, 20], around: [60, 15, 0], roam: [9, 3, 10], armed: true, prey: 'beacon' },
@@ -119,5 +134,128 @@ export const MISSIONS = [{
             ['Foreman', 'Marksman. Detected. I am learning.'],
             ['Juno', 'Um. Wren? That wasn\'t me.'],
             ['Foreman', 'I am the Foreman. Work will resume.']], wait: true },
+  ],
+}, {
+  id: 'lifeline',
+  number: 2,
+  title: 'Lifeline',
+  briefing: 'Three haulers are bringing us air and batteries through Rust Canyon. The Foreman knows. Be their guardian angel. With a rifle.',
+  objectives: ['Reach the cliff', 'Guard the convoy', 'Open the bridge'],
+  bonus: 'Convoy above 70%',
+  star: 'convoy',
+  keep: 70,
+  place: 'canyon',
+  boltShare: 0.45,               // how much of a bolt's damage gets through to the convoy
+  ending: 'Air, batteries and three very proud haulers. But the Foreman says it is building something, just for you.',
+  guns: ['surveyor', 'spark'],
+  gives: 'carbine',
+  wind: 0.8,
+  steps: [
+    { objective: 0 },
+    { checkpoint: true, at: { ...START, turn: WEST }, set: { convoy: 420 } },
+    { say: [['Juno', 'Welcome to Rust Canyon! Best view on the moon, worst road.'],
+            ['Juno', 'I left you a present. Look in the orange crate.']] },
+    { use: CRATE, within: 3.4, seconds: 1, opens: true, sign: 'Crate', busy: 'Opening', task: 'Open the crate', pad: 'Hold [X] at the crate', keys: 'Hold [E] at the crate' },
+    { give: 'carbine' },
+    { say: [['Juno', 'A pulse carbine! Hold the trigger down. When it glows, let it cool.'],
+            ['Juno', 'And look, two sleepy scouts. How thoughtful of them.']] },
+    { scouts: [
+        { from: [60, 40, 0], around: [106, 34, 30], roam: [10, 3, 8] },
+        { from: [90, 50, -40], around: [118, 37, 18], roam: [10, 3, 10] }],
+      task: 'Try the carbine', pad: 'Hold [RT] to keep firing', keys: 'Hold [Left mouse] to keep firing' },
+    { say: [['Juno', 'Oh, I like that sound.'],
+            ['Juno', 'The convoy\'s on its way. Follow the ledge to the cliff, and be there first!']] },
+    { go: { x: 112, z: 57 }, within: 9, sign: 'Ledge', task: 'Follow the ledge', pad: 'Click [L] Sprint', keys: '[Shift] Sprint' },
+    { scouts: [
+        { from: [-20, 40, 10], around: [66, 36, 32], roam: [10, 3, 6], armed: true },
+        { from: [0, 60, -60], around: [80, 38, 14], roam: [12, 4, 10], armed: true },
+        { from: [160, 50, -60], around: [104, 35, 6], roam: [12, 3, 8], armed: true },
+        { from: [40, 60, -80], around: [56, 39, 20], roam: [10, 3, 8], armed: true, only: 'hard' }],
+      task: 'Clear the ledge', pad: '[RB] Switch gun  [B] Duck', keys: '[Q] Switch gun  [C] Duck' },
+    { checkpoint: true, at: { x: 108, z: 56, turn: WEST }, set: { convoy: 420, crate: 1 } },
+    { say: [['Juno', 'Go, go! I can hear their engines already.']] },
+    { go: CLIFF, within: 5, sign: 'Cliff', task: 'Run to the cliff', pad: 'Click [L] Sprint', keys: '[Shift] Sprint',
+      ambush: [{ from: [-40, 40, 0], around: [18, 33, 30], roam: [8, 3, 6], armed: true }, { from: [20, 60, -90], around: [36, 36, 6], roam: [10, 3, 8], armed: true }] },
+    { scouts: [], task: 'Clear the cliff', pad: 'Short bursts keep it cool', keys: 'Short bursts keep it cool' },
+
+    { objective: 1 },
+    { checkpoint: true, at: { ...CLIFF, turn: EAST + 0.35 }, set: { convoy: 400, crate: 1 } },
+    { drive: [165, 6] },
+    { say: [['Juno', 'There they are! Biscuit, Waffles and Gus. They\'re a bit shy.']] },
+    { honk: true },
+    { arrive: 170, clear: true, guard: 'Convoy', task: 'Guard the convoy', pad: 'Use the rifle. Aim ahead of them', keys: 'Use the rifle. Aim ahead of them',
+      waves: [
+        { at: 2, say: [['Juno', 'Scouts, all over them! They move with the trucks, so aim ahead.']], scouts: [
+          { with: 'convoy', from: [60, 60, -70], around: [6, 13, -20], roam: [9, 3, 8], armed: true, prey: 'convoy' },
+          { with: 'convoy', from: [90, 60, -60], around: [22, 16, -14], roam: [8, 3, 8], armed: true, prey: 'convoy' }] },
+        { at: 15, scouts: [
+          { with: 'convoy', from: [40, 70, -90], around: [-12, 14, -18], roam: [8, 3, 8], armed: true, prey: 'convoy' },
+          { from: [170, 60, -100], around: [118, 32, -10], roam: [12, 3, 12], armed: true }] },
+        { at: 28, scouts: [
+          { with: 'convoy', from: [90, 60, -60], around: [18, 15, -12], roam: [9, 3, 8], armed: true, prey: 'convoy' },
+          { with: 'convoy', from: [70, 60, 60], around: [0, 18, 14], roam: [8, 3, 6], armed: true, prey: 'convoy' },
+          { from: [170, 60, -100], around: [100, 34, 0], roam: [12, 3, 12], armed: true, only: 'hard' }] }],
+      lines: [] },
+    { say: [['Juno', 'Lovely shooting! Now, why did Gus stop?'],
+            ['Juno', 'A flat wheel. Oh, Gus.'],
+            ['Juno', 'What\'s that noise? Something\'s rolling down the road!']], wait: true },
+
+    { checkpoint: true, at: { ...CLIFF, turn: EAST + 0.3 }, set: { convoy: 165, crate: 1 } },
+    { drive: [40, 2] },
+    { arrive: 41, clear: true, guard: 'Convoy', task: 'Stop the rollers', pad: 'One hit. Aim in front of them', keys: 'One hit. Aim in front of them',
+      waves: [
+        { at: 1, say: [['Juno', 'Rollers! They\'re bombs with a temper. One hit, and boom!']], rollers: [{ from: [430] }] },
+        { at: 12, rollers: [{ from: [430] }, { from: [450] }] },
+        { at: 24, say: [['Juno', 'Shoot one, and it takes its friends along.']], rollers: [{ from: [420] }, { from: [428] }, { from: [436] }],
+          scouts: [{ with: 'convoy', from: [40, 60, -90], around: [0, 15, -22], roam: [9, 3, 8], armed: true, prey: 'convoy' }] },
+        { at: 37, rollers: [{ from: [420] }, { from: [445] }, { from: [470], only: 'hard' }, { from: [170, -92] }],
+          scouts: [{ from: [90, 60, -100], around: [70, 33, -6], roam: [10, 3, 10], armed: true }] },
+        { at: 49, say: [['Juno', 'They come down the walls now? That\'s cheating!']], rollers: [{ from: [120, -100] }, { from: [400] }, { from: [408] }, { from: [416] }, { from: [90, -100], only: 'hard' }] }],
+    },
+    { say: [['Juno', 'Ha! Good as new, and they\'re off again!'],
+            ['Juno', 'Quick, get to the next ledge. Run along with them!']] },
+    { drive: [LAST_STOP, 5] },
+    { go: BRIDGE_VIEW, within: 5, guard: 'Convoy', sign: 'Ledge', task: 'Run to the next ledge', pad: 'Click [L] Sprint  [RB] Switch gun', keys: '[Shift] Sprint  [Q] Switch gun',
+      ambush: [{ from: [-120, 40, 0], around: [-28, 27, 28], roam: [8, 3, 6], armed: true }, { from: [-60, 60, -80], around: [-10, 31, 12], roam: [9, 3, 8], armed: true },
+        { from: [-120, 60, -60], around: [-52, 28, 18], roam: [8, 3, 8], armed: true, only: 'hard' }] },
+    { arrive: LAST_STOP + 1, clear: true, guard: 'Convoy', task: 'Clear the ledge', pad: 'Short bursts keep it cool', keys: 'Short bursts keep it cool' },
+
+    { objective: 2 },
+    { checkpoint: true, at: { ...BRIDGE_VIEW, turn: WEST - 0.75 }, set: { convoy: LAST_STOP, crate: 1 } },
+    { say: [['Juno', 'Well, that\'s bad. The bridge is up, and the Foreman locked it.'],
+            ['Juno', 'Shoot the four orange locks. Two of them swing, so wait for it.']] },
+    { locks: true, guard: 'Convoy', task: 'Shoot the locks', pad: 'Aim where the lock will be', keys: 'Aim where the lock will be',
+      waves: [
+        { at: 14, scouts: [{ from: [-200, 60, 40], around: [-88, 26, 10], roam: [10, 3, 10], armed: true }] },
+        { at: 30, scouts: [{ from: [-60, 70, -120], around: [-84, 17, -20], roam: [10, 3, 8], armed: true, prey: 'convoy' }, { from: [60, 60, 0], around: [-8, 28, 16], roam: [9, 3, 9], armed: true }] }] },
+    { say: [['Juno', 'Clunk! Music to my ears. Now go down and start the winch.']] },
+    { go: { x: -112, z: 6 }, within: 7, sign: 'Winch', task: 'Run down to the bridge', pad: 'Click [L] Sprint', keys: '[Shift] Sprint',
+      ambush: [{ from: [20, 60, -40], around: [-78, 11, -6], roam: [9, 3, 9], armed: true }, { from: [-60, 60, -110], around: [-92, 14, -44], roam: [9, 3, 6], armed: true }] },
+    { checkpoint: true, at: { x: -113, z: 8, turn: 0 }, set: { convoy: LAST_STOP, crate: 1, locks: false } },
+    { use: WINCH, within: 3, seconds: 3, sign: 'Winch', busy: 'Starting', task: 'Start the winch', pad: 'Hold [X] at the winch', keys: 'Hold [E] at the winch' },
+    { say: [['Juno', 'It\'s coming down! Slowly. It\'s older than my grandma.'],
+            ['Juno', 'Rollers, straight for you! Get the carbine out!']] },
+    { defend: 75, bridge: true, guard: 'Convoy', task: 'Hold the bridge', pad: '[RB] Carbine. Stop them far away', keys: '[Q] Carbine. Stop them far away',
+      waves: [
+        { at: 4, rollers: [{ from: [60], prey: 'wren' }] },
+        { at: 12, rollers: [{ from: [70] }, { from: [90], prey: 'wren' }], scouts: [{ from: [60, 60, -40], around: [-66, 12, -20], roam: [9, 3, 9], armed: true }] },
+        { at: 25, rollers: [{ from: [60], prey: 'wren' }, { from: [70], prey: 'wren' }, { from: [80] }] },
+        { at: 37, rollers: [{ from: [-50, -112] }, { from: [90], prey: 'wren' }], scouts: [{ from: [60, 60, -60], around: [-72, 15, -40], roam: [9, 3, 9], armed: true, prey: 'convoy' }, { from: [80, 60, 20], around: [-70, 12, 0], roam: [9, 3, 9], armed: true }] },
+        { at: 52, rollers: [{ from: [60] }, { from: [68], prey: 'wren' }, { from: [76] }, { from: [84], prey: 'wren', only: 'hard' }] },
+        { at: 62, rollers: [{ from: [70], prey: 'wren' }, { from: [-40, -114], prey: 'wren' }], scouts: [{ from: [60, 60, -40], around: [-66, 12, -14], roam: [9, 3, 9], armed: true }] }],
+      lines: [{ at: 34, say: [['Juno', 'Halfway! Biscuit says you\'re doing great.']] }] },
+    { say: [['Juno', 'It\'s down! Go, go, go!']] },
+    { checkpoint: true, at: { x: -117, z: -24, turn: EAST + 0.15 }, set: { convoy: LAST_STOP, bridge: 1, crate: 1, locks: false } },
+    { drive: [-230, 2.6] },
+    { say: [['Juno', 'Um, Wren? Why is the ground shaking?']], wait: true },
+    { rollers: [{ from: [330], big: true }], guard: 'Convoy', task: 'Break the big one!', pad: 'Everything you have. Do not stop!', keys: 'Everything you have. Do not stop!',
+      lines: [{ at: 1.5, say: [['Juno', 'That\'s the biggest one I ever built. I mean, saw!']] }],
+      waves: [{ at: 11, rollers: [{ from: [60], prey: 'wren' }] }] },
+    { arrive: -200, task: 'Wave goodbye', guard: 'Convoy', pad: '', keys: '' },
+    { honk: true },
+    { say: [['Juno', 'All three made it across! Did you hear that? Gus honked at you!'],
+            ['Foreman', 'Convoy lost. Marksman studied.'],
+            ['Foreman', 'You hide on high places. I will send something that climbs.'],
+            ['Juno', 'Okay. Nobody told me it could plan ahead.']], wait: true },
   ],
 }];

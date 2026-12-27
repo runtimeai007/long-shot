@@ -1,10 +1,11 @@
-// The sounds of handling a gun: short recordings of real guns, in assets/guns.
+// The sounds of handling a gun, and the shot of the Spark: short recordings of real guns, in assets/guns.
 // Each gun has its own, and each step has two versions, so it does not always sound the same.
-// tools/make-gun-sounds.py mixes them.
+// tools/make-gun-sounds.py and tools/make-shot-sounds.py mix them.
 const VERSIONS = 2;
+const MORE = { 'spark-fire': 3 };
 const STEPS = {
   surveyor: ['boltUp', 'boltBack', 'boltForward', 'boltDown', 'magOut', 'pouch', 'magIn', 'magTap'],
-  spark: ['magOut', 'pouch', 'magIn', 'magTap'],
+  spark: ['fire', 'magOut', 'pouch', 'magIn', 'magTap'],
   carbine: ['magOut', 'pouch', 'magIn', 'magTap', 'chargeBack', 'chargeFront', 'ventOpen', 'ventShut'],
   scatter: ['shellIn', 'pumpBack', 'pumpFront'],
   any: ['swap'],
@@ -22,6 +23,6 @@ export function loadFoley(ctx) {
   };
   const names = Object.entries(STEPS).flatMap(([gun, steps]) => steps.map((step) => `${gun}-${step}`));
   for (const name of names) made[name] = [];
-  made.ready = Promise.all(names.flatMap((name) => Array.from({ length: VERSIONS }, (_, n) => load(name, n + 1))));
+  made.ready = Promise.all(names.flatMap((name) => Array.from({ length: MORE[name] || VERSIONS }, (_, n) => load(name, n + 1))));
   return made;
 }
