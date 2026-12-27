@@ -19,7 +19,7 @@ export class CarbineModel extends GunModel {
     super(camera, {
       hip: [0.155, -0.165, -0.43], eye: [0, -0.0815, -0.27], drop: 0.36, kick: [0.024, 0.02], calm: 22,
       left: LEFT_AT, right: RIGHT_AT, leftArm: armTo(-0.5, -0.6, 0.62), rightArm: armTo(0.42, -0.62, 0.66),
-      flash: [0, 0.012, -0.535, 0.036, [1, 1, 1]],
+      flash: [0, 0.012, -0.535, 0.036, [1, 1, 1]], flashDim: 0.8,   // much smaller while aiming, so it never hides the target
     });
     this.right.arm.position.set(0.034, -0.012, 0.012);   // the wrist is behind the palm on a pistol grip
     this.jolts = {

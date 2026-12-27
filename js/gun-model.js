@@ -17,8 +17,8 @@ export const RIGHT_TURN = turnTo([0, 0, 1], [-1, 0, 0], [0, -1, 0]), LEFT_TURN =
 export class GunModel {
   // hip, eye: where the gun is held. drop: how far it goes down when it is put away.
   // left, right: the poses of the hands at rest. kick: how far a shot pushes it back and turns it up.
-  constructor(camera, { hip, eye, drop, left, right, leftArm, rightArm, kick, calm, flash }) {
-    Object.assign(this, { hip: new THREE.Vector3(...hip), eye: new THREE.Vector3(...eye), drop, kick, calm, leftHome: left, rightHome: right, leftArm, rightArm });
+  constructor(camera, { hip, eye, drop, left, right, leftArm, rightArm, kick, calm, flash, flashDim = 0 }) {
+    Object.assign(this, { hip: new THREE.Vector3(...hip), eye: new THREE.Vector3(...eye), drop, kick, calm, flashDim, leftHome: left, rightHome: right, leftArm, rightArm });
     this.holder = new THREE.Group();
     this.gun = new THREE.Group();
     this.holder.add(this.gun);
@@ -100,7 +100,7 @@ export class GunModel {
     this.aimArm(this.right, this.rightArm, this.rightHome);
     this.flashTime -= dt;
     this.flash.visible = this.flashTime > 0;
-    if (this.flash.visible) { this.flash.rotation.z = Math.random() * 6; this.flash.scale.setScalar(0.7 + Math.random() * 0.8); }
+    if (this.flash.visible) { this.flash.rotation.z = Math.random() * 6; this.flash.scale.setScalar((0.7 + Math.random() * 0.8) * (1 - up * this.flashDim)); }
   }
 
   // The gun and hands at rest. shape() starts from here.

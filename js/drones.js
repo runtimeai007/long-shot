@@ -234,12 +234,13 @@ class Drone {
   }
 
   // Returns true when this hit breaks the drone. A hit on the sensor counts as many body hits.
-  takeHit(area, point, power = 1) {
+  // steady: a hit that holds it in place, so the next one can follow
+  takeHit(area, point, power = 1, steady = false) {
     this.hits += power * (area === 'sensor' ? this.data.bodyHits : 1);
     this.flinch = 0.7;
     this.aim = 0;
-    this.vel.addScaledVector(this.center.clone().sub(point).normalize(), 5 * Math.min(1, power * 1.6));
-    if (this.hits < this.data.bodyHits) { this.dodge(); return false; }
+    if (steady) { this.vel.multiplyScalar(0.55); this.darting = 0; } else this.vel.addScaledVector(this.center.clone().sub(point).normalize(), 5 * Math.min(1, power * 1.6));
+    if (this.hits < this.data.bodyHits) { if (!steady) this.dodge(); return false; }
     this.break();
     return true;
   }

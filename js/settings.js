@@ -20,6 +20,7 @@ export const SETTINGS = [
     show: (v) => v.toFixed(1) },
   { key: 'deadZone', label: 'Stick dead zone', type: 'range', start: 0.12, min: 0, max: 0.4, step: 0.01,
     show: (v) => Math.round(v * 100) + '%', help: 'Raise it if the view drifts on its own.' },
+  { key: 'aimHelp', label: 'Aim help', type: 'toggle', start: true, help: 'For the Pulse carbine with a controller.' },
   { key: 'invertY', label: 'Flip up and down', type: 'toggle', start: false },
   { key: 'music', label: 'Music', type: 'range', start: 0.5, min: 0, max: 1, step: 0.1,
     show: (v) => (v === 0 ? 'Off' : Math.round(v * 100) + '%') },
