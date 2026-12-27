@@ -79,6 +79,14 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - Seven checkpoints, all three levels, and 30 new radio lines.
 - **Spark shot:** recordings of a real pistol, three versions that take turns.
 
+**Models for Mission 3.** Made on 2026-12-27 and not used in the game yet. The player has not judged them.
+
+- `walker.glb`: a two-legged robot, 2.4 m tall, with a round orange eye and two glowing power cells on its back, its weak spot. Animations: Walk and Guard (stands and looks around).
+- `radio-tower.glb`: 24.5 m tall, with a relay box at its foot to hack.
+- `guard-hut.glb` (its door has an Open animation), `fence.glb` with `fence-post.glb` for the end, and `control-panel.glb`.
+- `rock-large`, `rock-medium`, `rock-small`, `dead-tree-tall` and `dead-tree-short`.
+- Still missing: the Longbow rifle, the gun Mission 3 gives out.
+
 ## Not confirmed yet
 
 - Everything in Mission 2: how it feels, how hard it is, and the frame rate on the target PC. It draws up to about 250,000 triangles, and the outpost stays under 300,000.
@@ -122,4 +130,8 @@ Later: the night scope (with the first night mission), choosing Wren's look and 
 - The workbench is its own small 3D scene (`js/bench.js`). It borrows the gun from Wren's hands and gives it back.
 - Hints use the normal button names in [brackets]. `js/buttons.js` swaps in the player's own buttons.
 - Places are in `js/world.js`. Each has its own scene, and `world.stage` (Wren, robots, bullets) moves along to the place she is in. The canyon's numbers are in `data/canyon.js`.
+- The Mission 3 models are in `assets/mission3`, in meters, standing at height 0 with their front toward +z. All of them together are about 13,000 triangles. `node tests/models.mjs models SHOTS` checks them and takes pictures of them at the outpost.
+- In `walker.glb`, move the walker 1 m for each Walk cycle (1.2 seconds, so 0.83 m/s), or its feet slide. To go faster, speed up the animation by the same amount. Parts to use by name: `head`, `eye`, `power_left`, `power_right`. Copy it with `SkeletonUtils.clone` or `clone()`; it has no bones, only parts that turn.
+- A fence section is 3 m long and starts at its post, so put the next one 3 m further and end with `fence-post.glb`. The dead trees have roots that go up to 0.25 m into the ground.
+- These models come from the player's 3D Builds design "Mission 3 set" and are turned into game files by `tools/make-mission3-models.mjs`, which explains what it needs.
 - A new mission is a list of steps in `data/missions.js`. The kinds of steps are explained at the top of that file. After changing a radio line, run `tools/make-voices.py`.

@@ -9,6 +9,8 @@ Scifi Crate by Nick Slough [CC-BY] via Poly Pizza https://poly.pizza/m/l6YIg14bt
 Sci Fi Crate by Dipper98
 Ground texture rocks_ground_02, probably from Poly Haven [CC0], source not confirmed (colors changed for the game)
 
+Mission 3 models in assets/mission3 made for this game with Claude Code
+
 Three.js 0.188.0 by the Three.js authors [MIT] https://threejs.org (license in vendor/three/LICENSE)
 
 Font Saira Stencil One by The Saira Project Authors [OFL 1.1] https://github.com/Omnibus-Type/Saira (license in assets/fonts)
