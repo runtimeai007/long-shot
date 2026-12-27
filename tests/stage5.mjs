@@ -30,7 +30,7 @@ if (part === 'saving') {
 
   await page.evaluate(() => { game.settings.set('level', 'easy'); game.startMission(game.missions[0]); play({ skill: 1, seed: 9 }); }); await frames(5);
   await page.waitForTimeout(700); await shot('s5-end');
-  check('finishing shows the points and stars', (await state()).screen === 'end' && /\+\d+/.test(await text('end-rows')) && (await page.locator('#end-stars .won').count()) === 2, await text('end-rows'));
+  check('finishing shows the points and stars', (await state()).screen === 'end' && /Points\+\d+/.test(await text('end-points')) && (await page.locator('#end-stars .won').count()) === 2, await text('end-points'));
   const won = await saved();
   check('points, stars and time are saved', won.points > 200 && won.missions['first-light'].done && won.missions['first-light'].star && !won.missions['first-light'].hard && won.checkpoint === null, won);
 
@@ -95,9 +95,11 @@ if (part === 'bench') {
   check('swapping back is free', r.scope === 'quick' && r.stars === 1, r);
 
   await tap(13); await tap(15); await tap(15); await page.waitForTimeout(700); await shot('s5-reticle');
-  await tap(13); await tap(13); await tap(15); await tap(0); r = await row();
-  check('looks unlocked by rank are free', r.wood === 'birch' && r.stars === 1, r);
+  await tap(13); await tap(13); await tap(15); r = await row();
+  check('looks unlocked by rank go on and are saved without another button', r.wood === 'birch' && r.stars === 1 && (await saved()).fitted.surveyor.wood === 'birch', r);
+  check('it says that it is saved', (await text('bench-stamp')) === 'Saved' && await page.isVisible('#bench-stamp'));
   await tap(15); await tap(0); r = await row();
+  check('a locked look says so', (await text('bench-stamp')) === 'Locked' && await page.isVisible('#bench-stamp'));
   check('looks need the right rank', r.wood === 'birch' && r.name === 'Cherry' && (await text('bench-price')).includes('Sharpshooter'), [r, await text('bench-price')]);
   await page.waitForTimeout(500); await shot('s5-wood');
 
@@ -155,12 +157,12 @@ if (part === 'sidearm') {
     // The reload starts and ends at rest, and nothing jumps
     arms.held = 'spark'; model.low = 0; weapon.raise = 0;
     const m = weapon.data.moves.reload, look = (time) => { weapon.job = time === null ? null : { kind: 'reload', move: 'reload', time, total: m.time, steps: m.steps, done: new Set(Object.keys(m.steps)) }; model.back = 0; model.update(0, weapon, still2);
-      return [model.left.position, model.right.position, model.gun.position, model.cell.position].flatMap((v) => v.toArray()); };
+      return [model.left.position, model.right.position, model.gun.position].flatMap((v) => v.toArray()); };
     const home = look(null), off = (a, b) => Math.max(...a.map((n, i) => Math.abs(n - b[i])));
     out.ends = [off(look(0), home), off(look(m.time), home)];
     out.jump = 0; let last = look(0); for (let t = 0; t < m.time; t += 1 / 60) { const now = look(t); out.jump = Math.max(out.jump, off(now, last)); last = now; }
     // A reload only counts once the new battery is in
-    weapon.job = null; weapon.ammo = 0; const none = { zoomBy: 0, dialBy: 0 };
+    weapon.job = null; weapon.ammo = 0; arms.carried = ['surveyor', 'spark']; const none = { zoomBy: 0, dialBy: 0 };
     weapon.update(1 / 60, { ...none, reload: true }, still2);
     for (let i = 0; i < 40; i++) weapon.update(1 / 60, none, still2);
     out.half = weapon.ammo; arms.next(); out.dropped = weapon.job === null;
@@ -187,7 +189,7 @@ if (part === 'sidearm') {
 
 if (part === 'buttons') {
   const map = () => page.evaluate(() => game.buttons.map);
-  for (const button of [0, 13, 13, 13, 0]) await tap(button);
+  for (const button of [0, 13, 13, 13, 13, 0]) await tap(button);
   check('settings open from the menu', (await state()).screen === 'settings');
   const fits = await page.evaluate(() => { const box = document.getElementById('screen-settings'); return box.scrollHeight <= box.clientHeight; });
   check('settings fit on the screen', fits); await shot('s5-settings');

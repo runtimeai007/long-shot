@@ -38,8 +38,8 @@ export class Progress {
   }
 
   save() {
-    // Private browsing can block saving. The progress still works until the page closes.
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); } catch { /* not saved */ }
+    // Private browsing can block saving. The progress still works until the page closes, and the workbench says so.
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); this.blocked = false; } catch { this.blocked = true; }
   }
   erase() { this.data = blank(); this.save(); }
 
@@ -51,7 +51,7 @@ export class Progress {
   // The rank name, and how far it is to the next one (0 to 1)
   get rankView() {
     const now = RANKS[this.rank], next = RANKS[this.rank + 1];
-    return { name: now.name, next: next?.name, points: this.data.points, share: next ? (this.data.points - now.at) / (next.at - now.at) : 1 };
+    return { name: now.name, next: next?.name, at: next?.at, points: this.data.points, share: next ? (this.data.points - now.at) / (next.at - now.at) : 1 };
   }
 
   // ---------- Stars ----------
@@ -63,7 +63,10 @@ export class Progress {
   // Adds up a finished mission. Returns what changed, for the result page.
   finishMission(id, level, result) {
     const before = { rank: this.rank, stars: this.starsEarned }, old = this.mission(id);
-    const points = Math.round(POINTS.level[level] * (POINTS.finish + (result.star ? POINTS.star : 0) + result.scouts * POINTS.scout + result.eyes * POINTS.eye + result.accuracy * POINTS.accuracy));
+    // Where the points come from, line by line, for the result page
+    const tally = [['Finished', POINTS.finish], ['No misses', result.star ? POINTS.star : 0], [`${result.scouts} scouts`, result.scouts * POINTS.scout],
+      [`${result.eyes} eye shots`, result.eyes * POINTS.eye], ['Accuracy', result.accuracy * POINTS.accuracy]].filter(([, n]) => n > 0);
+    const share = POINTS.level[level], points = Math.round(share * tally.reduce((sum, [, n]) => sum + n, 0));
     this.data.points += points;
     this.data.missions[id] = {
       done: true, star: old.star || result.star, hard: old.hard || level === 'hard',
@@ -71,7 +74,7 @@ export class Progress {
     };
     this.data.checkpoint = null;
     this.save();
-    return { points, stars: this.starsEarned - before.stars, newRank: this.rank > before.rank ? RANKS[this.rank].name : '' };
+    return { points, tally, share, stars: this.starsEarned - before.stars, newRank: this.rank > before.rank ? RANKS[this.rank].name : '' };
   }
   // The first hit on each practice plate gives points. Returns how many.
   hitPlate(distance) {

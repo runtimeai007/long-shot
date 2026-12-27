@@ -124,9 +124,9 @@ if (part === 'reload') {
     return log.join(' ');
   }, [ammo, action]);
   let log = await run(2, 'reload');
-  check('rounds left: magazine out, in, tap', log === 'magOut:2 magIn:5 magTap:5', log);
+  check('rounds left: magazine out, in, tap', log === 'magOut:2 pouch:2 magIn:5 magTap:5', log);
   log = await run(0, 'reload');
-  check('empty: opens the bolt first, closes it last', log === 'boltUp:0 boltBack:0 magOut:0 magIn:0 magTap:0 boltForward:0 boltDown:5', log);
+  check('empty: opens the bolt first, closes it last', log === 'boltUp:0 boltBack:0 magOut:0 pouch:0 magIn:0 magTap:0 boltForward:0 boltDown:5', log);
   log = await run(5, 'fire');
   check('between shots: works the bolt once', log === 'boltUp:4 boltBack:4 boltForward:4 boltDown:4', log);
   log = await run(1, 'fire');
@@ -195,10 +195,10 @@ if (part === 'extras') {
   await page.keyboard.up('Shift'); await page.mouse.up({ button: 'right' }); await page.waitForTimeout(500);
   check('releasing lowers the scope', !(await gun()).scoped);
 
-  // Six quick shots must not pile up or throw errors, even aimed at the sky.
-  await page.evaluate(() => { game.player.tilt = 1.2; for (let i = 0; i < 9; i++) { game.weapon.ammo = 5; game.weapon.job = null; game.weapon.fire(); } });
+  // Many quick shots must not pile up or throw errors, even aimed at the sky.
+  await page.evaluate(() => { game.player.tilt = 1.2; for (let i = 0; i < 40; i++) { game.weapon.ammo = 5; game.weapon.job = null; game.weapon.fire(); } });
   await frames(4);
-  check('bullets are limited', await page.evaluate(() => game.bullets.live.length <= 6));
+  check('bullets are limited', await page.evaluate(() => game.bullets.live.length <= 28));
 }
 
 await finish();

@@ -26,10 +26,19 @@ export class Hints {
     this.step = 0;
     this.time = 0;
     this.shown = '';
+    this.news = null;
   }
+
+  // Something important once. It goes before the other hints.
+  tell(text, seconds) { this.news = { text, seconds }; }
 
   // On the practice range: one hint after another
   update(dt, now, device) {
+    if (this.news) {
+      this.show(this.news.text);
+      if ((this.news.seconds -= dt) <= 0) this.news = null;
+      return;
+    }
     const hint = HINTS[this.step];
     if (!hint) { this.show(''); return; }
     this.time += dt;

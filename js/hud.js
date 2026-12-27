@@ -46,12 +46,28 @@ export class Hud {
       box.dataset.round = round;
       this.shells = Array.from({ length: magazine }, () => icon(round));
       box.replaceChildren(...this.shells);
-      box.removeAttribute('aria-label');
+      this.shown = '';
     }
-    const words = weapon.job?.kind === 'reload' ? 'Reloading' : `${weapon.ammo} of ${magazine} rounds`;
-    if (box.getAttribute('aria-label') === words) return;
+    const words = weapon.job?.kind === 'reload' ? 'Reloading' : `${weapon.ammo} of ${magazine} rounds`, key = words + weapon.ammo;
+    if (this.shown === key) return;
+    this.shown = key;
     box.setAttribute('aria-label', words);
     this.shells.forEach((shell, i) => shell.classList.toggle('used', i < magazine - weapon.ammo));
+  }
+
+  // The carbine's heat. The red end means: let go.
+  heat({ data, heat, job, aiming }) {
+    const box = $('hud-heat');
+    box.hidden = !data.heat;
+    if (data.heat) {
+      const venting = job?.kind === 'vent';
+      put('hud-heat-word', venting ? 'Cooling' : 'Heat');
+      box.lastElementChild.firstChild.style.transform = `scaleX(${heat.toFixed(3)})`;
+      box.classList.toggle('hot', heat > 0.7 || venting);
+    }
+    // Pellets spread, so the dot becomes a ring that shows where they go.
+    const ring = data.pelletMils ? `${(data.pelletMils * 0.0714 * (aiming ? data.zooms[0] : 1) * 2).toFixed(2)}vh` : '';
+    if (this.ring !== ring) { this.ring = ring; $('aim-dot').style.setProperty('--ring', ring || '0'); $('aim-dot').classList.toggle('wide', !!ring); }
   }
 
   update(dt, { weapon, wind, player, range }) {
@@ -61,10 +77,11 @@ export class Hud {
     $('wind-arrow').style.transform = `rotate(${Math.round((Math.atan2(right, away) * 180) / Math.PI)}deg)`;
     put('wind-speed', wind.speed.toFixed(1));
     this.ammo(weapon);
+    this.heat(weapon);
     $('hud').classList.toggle('scoped', weapon.scoped);
 
     $('scope-info').hidden = !weapon.scoped;
-    $('aim-dot').hidden = weapon.raise > 0.3;
+    $('aim-dot').hidden = weapon.raise > 0.3 && !weapon.data.pelletMils;
     if (weapon.scoped) {
       put('info-range', range ? Math.round(range) : '---');
       put('info-zero', String(weapon.zero));
@@ -77,9 +94,9 @@ export class Hud {
     $('toast').classList.toggle('gone', this.timer <= 0);
   }
 
-  robotHit({ area, broke, distance }) {
+  robotHit({ area, broke, distance, weak }) {
     if (broke) this.toast(area === 'sensor' ? `Eye shot! ${Math.round(distance)} m` : `Scout down! ${Math.round(distance)} m`, true);
-    else this.toast('Armor. Aim for the eye', false);
+    else this.toast(weak ? 'Too far. Get closer!' : 'Armor. Aim for the eye', false);
   }
 
   // The taped note: the task and its bars. Hidden on the practice range.

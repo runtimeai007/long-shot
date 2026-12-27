@@ -2,15 +2,14 @@
 // like an old field relic: wood grain, scratched dark metal and cloth wraps.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { makeHand } from './hands.js';
+import { GunModel, armTo } from './gun-model.js';
+import { ease, Path, pose, shift } from './motion.js';
 import { makeScope } from './scopes.js';
 import { paint } from './paint.js';
 
 const FILE = 'assets/Sniper Rifle by Zsky - ZkwSIy3JOV.glb';
 const SHIFT = 0.12;
 const SCALE = 0.13;                                // makes the model about 1.2 meters long
-const HIP = new THREE.Vector3(0.16, -0.185, -0.46);
-const EYE = new THREE.Vector3(0, -0.105, -0.3);
 
 // Lays a texture along the length of the gun, because the model's own layout is for plain colors.
 function layAlong(shape) {
@@ -53,32 +52,28 @@ function pullOut(shape, pick) {
   return pulled;
 }
 
-// Eases from 0 to 1 between two times.
-const ease = (t, from, to) => THREE.MathUtils.smoothstep(t, from, to);
-
 // Places on the gun, in meters
 const BOLT_AXIS = new THREE.Vector3(-0.005, 0.08, 0);          // in the model's own units
 const BOLT_TRAVEL = 0.72, BOLT_LIFT = 1.05;
-const FRONT_GRIP = new THREE.Vector3(0, -0.055, -0.045);       // left hand, holding the wood
-const REAR_GRIP = new THREE.Vector3(0.006, -0.075, 0.29);      // right hand, by the trigger
-const MAG_HOLD = new THREE.Vector3(0, -0.098, 0.112);          // left hand, holding the magazine
-const MAG_BELOW = new THREE.Vector3(-0.01, -0.12, 0.015);      // just clear of the rifle
-const MAG_POUCH = new THREE.Vector3(-0.22, -0.42, 0.2);        // at Wren's belt, out of sight
+const FRONT_GRIP = pose([0, -0.055, -0.045]);                  // left hand, holding the wood
+const REAR_GRIP = pose([0.006, -0.075, 0.29]);                 // right hand, by the trigger
+const MAG_HOLD = pose([0, -0.098, 0.112]);                     // left hand, holding the magazine
+const MAG_HOME = pose([0, 0, 0.112]);
+const POUCH = pose([-0.24, -0.46, 0.27], [0.1, 0.3, 0.55]);    // at Wren's belt, out of sight
+const REST = pose([0, 0, 0]);
+const ON_KNOB = new THREE.Quaternion();
 
-// Which way each arm runs from the hand: down, back and out to its own side
-const armTo = (x, y, z) => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(x, y, z).normalize());
-const LEFT_ARM = armTo(-0.5, -0.62, 0.6), RIGHT_ARM = armTo(0.5, -0.75, 0.5);
-
-export class RifleModel {
+export class RifleModel extends GunModel {
   constructor(camera) {
-    this.holder = new THREE.Group();
-    this.holder.position.copy(HIP);
-    this.gun = new THREE.Group();
-    this.holder.add(this.gun);
-    camera.add(this.holder);
-    this.walk = 0;
-    this.back = 0;
-    this.low = 0;                                    // 1 is put away, 0 is ready
+    super(camera, {
+      hip: [0.16, -0.185, -0.46], eye: [0, -0.105, -0.3], drop: 0.42, kick: [0.09, 0.09], calm: 9,
+      left: FRONT_GRIP, right: REAR_GRIP, leftArm: armTo(-0.5, -0.62, 0.6), rightArm: armTo(0.5, -0.75, 0.5),
+      flash: [0, 0, -0.68, 0.05, [8, 4.5, 1.8]],
+    });
+    this.jolts = {
+      boltUp: [0, 0, 0, 0, 0, 1.5], boltBack: [0, 0, 0.75, 1.5, 0, 0.3], boltForward: [0, 0, -0.75, -1.1, 0, 0], boltDown: [0, -0.22, 0, 0, 0, -1.8],
+      magOut: [0, -0.3, 0.1, -0.9, 0, 0.5], magIn: [0.05, 0.55, -0.15, 1.9, 0, -0.8], magTap: [0, 0.6, 0, 1.6, 0, 0.5],
+    };
 
     this.metal = new THREE.MeshStandardMaterial({ map: paint('metal', '#33383e'), roughness: 0.5, metalness: 0.35 });
     this.brass = new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.3, metalness: 0.5 });
@@ -94,10 +89,7 @@ export class RifleModel {
     this.bolt = new THREE.Group();
     this.knob = new THREE.Object3D();                // follows the bolt handle, for the right hand
     this.magazine = this.makeMagazine();
-    this.left = makeHand('left');
-    this.right = makeHand('right');
-    this.hands = [this.left, this.right];
-    this.gun.add(...this.hands, this.magazine, this.wraps, ...Object.values(this.scopes));
+    this.gun.add(this.magazine, this.wraps, ...Object.values(this.scopes));
     this.addWraps();
 
     new GLTFLoader().load(encodeURI(FILE), ({ scene }) => {
@@ -134,12 +126,6 @@ export class RifleModel {
       this.gun.add(plain);
     });
 
-    this.flash = new THREE.Mesh(new THREE.IcosahedronGeometry(0.05, 0),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(8, 4.5, 1.8), transparent: true }));
-    this.flash.position.set(0, 0, -0.68);
-    this.flash.visible = false;
-    this.flashTime = 0;
-    this.gun.add(this.flash);
     this.port = new THREE.Object3D();                // where empty cases fly out
     this.port.position.set(0.02, 0.018, 0.105);
     this.gun.add(this.port);
@@ -169,8 +155,7 @@ export class RifleModel {
       this.rounds.add(shell, tip);
     }
     group.add(this.rounds);
-    this.magHome = new THREE.Vector3(0, 0, 0.112);
-    group.position.copy(this.magHome);
+    group.position.fromArray(MAG_HOME.at);
     return group;
   }
 
@@ -193,107 +178,89 @@ export class RifleModel {
     if (wrap.paint) this.cloth.map = paint('cloth', wrap.paint);
   }
 
-  // For the workbench: the gun alone, lying still
   rest() {
-    this.gun.position.set(0, 0, 0);
-    this.gun.rotation.set(0, 0, 0);
+    super.rest();
     this.bolt.rotation.z = this.bolt.position.z = 0;
-    this.magazine.position.copy(this.magHome);
-    this.magazine.rotation.set(0, 0, 0);
+    this.magazine.position.fromArray(MAG_HOME.at);
+    this.magazine.quaternion.identity();
     this.rounds.visible = true;
-    this.flash.visible = false;
   }
 
-  fire() { this.back = 1; this.flashTime = 0.05; }
-
-  // Where the empty case starts, and how fast it leaves: out to the right, up and a little back.
-  casingPath() {
-    this.holder.updateWorldMatrix(true, true);
-    const turn = this.holder.getWorldQuaternion(new THREE.Quaternion());
+  // The left hand takes the magazine out, puts it away, and brings a full one.
+  moves(name, s, total) {
+    if (!s.magOut) return null;
+    const { magOut: out, pouch, magIn, magTap: tap } = s, hold = MAG_HOLD;
+    const tilted = pose([-0.075, 0.11, -0.12], [0.34, -0.12, -0.85]);
+    const hooked = shift(hold, [0, -0.034, -0.016], [0.24, 0, 0]);   // the front edge goes in first, then it swings up
     return {
-      from: this.port.getWorldPosition(new THREE.Vector3()),
-      vel: new THREE.Vector3(1.5 + Math.random() * 0.5, 1.5 + Math.random() * 0.4, 0.3).applyQuaternion(turn),
+      left: new Path([
+        [out - 0.52, FRONT_GRIP], [out - 0.4, shift(FRONT_GRIP, [-0.012, -0.03, 0.02], [0, 0, 0.1], 0.35)],
+        [out - 0.24, shift(hold, [-0.02, -0.045, -0.04], [0, 0, 0.15], 0.25)], [out - 0.1, { ...hold, grip: 0.8 }], [out, hold],
+        [out + 0.13, hooked], [out + 0.3, shift(hold, [-0.035, -0.13, 0.01], [0.3, 0, 0.12])],
+        [pouch - 0.07, POUCH], [pouch + 0.07, POUCH],
+        [magIn - 0.36, shift(hold, [-0.06, -0.17, 0.03], [0.34, 0, 0.16])], [magIn - 0.17, shift(hold, [-0.004, -0.052, -0.022], [0.26, 0, 0])],
+        [magIn - 0.1, hooked], [magIn, hold],
+        [magIn + 0.06, hold], [tap - 0.1, shift(hold, [0, -0.055, 0], [0, 0, 0], 0.15)], [tap, shift(hold, [0, -0.014, 0], [0, 0, 0], 0.2)],
+        [tap + 0.07, shift(hold, [-0.004, -0.034, -0.01], [0, 0, 0], 0.25)], [tap + 0.25, shift(FRONT_GRIP, [-0.012, -0.045, 0.03], [0, 0, 0.1], 0.3)],
+        [Math.min(tap + 0.46, total), FRONT_GRIP],
+      ]),
+      // One hand cannot hold a heavy rifle quite still: it sinks, then gets lifted to meet the magazine.
+      gun: new Path([
+        [out - 0.52, REST], [out - 0.1, tilted], [out + 0.12, shift(tilted, [0, 0.006, 0], [0, 0, 0.03])], [pouch + 0.1, shift(tilted, [0.006, -0.028, 0.01], [-0.07, 0.03, 0.1])],
+        [magIn - 0.12, shift(tilted, [0, 0.008, 0], [0.04, 0, -0.03])], [tap, tilted], [tap + 0.1, tilted], [Math.min(tap + 0.52, total), REST],
+      ]),
+      held: [out, magIn], swap: pouch,
     };
   }
 
-  // Turns an arm to come from the shoulder, however the hand and rifle are turned.
-  aimArm(hand, direction) {
-    const turned = this.gun.quaternion.clone().multiply(hand.quaternion).invert();
-    hand.arm.quaternion.copy(turned.multiply(direction));
+  // How far the bolt is lifted and pulled, and how much the right hand is on it, from 0 to 1
+  boltWork(job) {
+    const s = job?.steps;
+    if (!s?.boltUp) return { lift: 0, slide: 0, on: 0 };
+    const t = job.time;
+    let on = ease(t, s.boltUp - 0.3, s.boltUp - 0.1) - ease(t, s.boltDown + 0.03, s.boltDown + 0.25);
+    // During a reload the hand leaves the open bolt, then comes back to close it.
+    if (s.magOut) on -= ease(t, s.boltBack + 0.05, s.boltBack + 0.32) - ease(t, s.boltForward - 0.48, s.boltForward - 0.18);
+    return {
+      lift: ease(t, s.boltUp - 0.12, s.boltUp) - ease(t, s.boltDown - 0.12, s.boltDown),
+      slide: ease(t, s.boltBack - 0.14, s.boltBack) - ease(t, s.boltForward - 0.13, s.boltForward), on,
+    };
   }
 
-  // How far along each part of the hand work is, from 0 to 1, worked out from the step times.
-  pose(job) {
-    const p = { lift: 0, slide: 0, onBolt: 0, magOpen: 0, magFar: 0, onMag: 0, tilt: 0, tap: 0, fresh: true };
-    if (!job) return p;
-    const t = job.time, s = job.steps;
-    if (s.boltUp) {
-      p.lift = ease(t, s.boltUp - 0.12, s.boltUp) - ease(t, s.boltDown - 0.12, s.boltDown);
-      p.slide = ease(t, s.boltBack - 0.14, s.boltBack) - ease(t, s.boltForward - 0.13, s.boltForward);
-      p.onBolt = ease(t, s.boltUp - 0.3, s.boltUp - 0.1) - ease(t, s.boltDown + 0.03, s.boltDown + 0.25);
-      // During a reload the hand leaves the open bolt, then comes back to close it.
-      if (s.magOut) p.onBolt -= ease(t, s.boltBack + 0.05, s.boltBack + 0.3) - ease(t, s.boltForward - 0.45, s.boltForward - 0.18);
+  shape(weapon, up) {
+    const { job } = weapon, path = job && this.path(job), t = job?.time, { gun, magazine } = this;
+    this.settle();
+    magazine.position.fromArray(MAG_HOME.at);
+    magazine.quaternion.identity();
+    this.rounds.visible = true;
+    if (path) {
+      path.gun.place(t, gun);
+      this.left.close(path.left.place(t, this.left));
+      if (t > path.held[0] && t < path.held[1]) GunModel.carry(this.left, magazine, MAG_HOLD, MAG_HOME);
+      this.rounds.visible = job.move === 'reload' || t > path.swap;
     }
-    if (s.magOut) {
-      p.tilt = ease(t, s.magOut - 0.5, s.magOut - 0.1) - ease(t, s.magTap + 0.05, s.magTap + 0.45);
-      p.onMag = ease(t, s.magOut - 0.4, s.magOut - 0.1) - ease(t, s.magTap + 0.08, s.magTap + 0.45);
-      p.magOpen = ease(t, s.magOut - 0.03, s.magOut + 0.2) - ease(t, s.magIn - 0.17, s.magIn);
-      p.magFar = ease(t, s.magOut + 0.14, s.magOut + 0.5) - ease(t, s.magIn - 0.65, s.magIn - 0.17);
-      p.tap = ease(t, s.magIn + 0.04, s.magTap - 0.1) - ease(t, s.magTap - 0.08, s.magTap);
-      p.fresh = job.move === 'reload' || t > (s.magOut + s.magIn) / 2;
+
+    // Working the bolt: the rifle leans over and comes back a little
+    const { lift, slide, on } = this.boltWork(job), low = on * (1 - up);
+    this.bolt.rotation.z = lift * BOLT_LIFT;
+    this.bolt.position.z = slide * BOLT_TRAVEL;
+    gun.position.x -= low * 0.03;
+    gun.position.y += low * 0.075;
+    gun.position.z -= low * 0.13;
+    gun.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(low * -0.05, 0, low * 0.3)));
+
+    // The right hand swings out around the stock to the bolt handle, and moves with it.
+    if (on > 0) {
+      this.holder.updateWorldMatrix(true, true);
+      const knob = gun.worldToLocal(this.knob.getWorldPosition(new THREE.Vector3())), between = 4 * on * (1 - on);
+      knob.x += 0.012 + lift * 0.006;
+      knob.y -= 0.004;
+      ON_KNOB.setFromEuler(new THREE.Euler(-0.2, 0.25, 0.9 + lift * 0.7));
+      this.right.position.lerp(knob, on);
+      this.right.position.x += between * 0.028;
+      this.right.position.y += between * 0.012;
+      this.right.quaternion.slerp(ON_KNOB, on);
+      this.right.close(1 - between * 0.65 - slide * 0.12);
     }
-    return p;
-  }
-
-  update(dt, weapon, player) {
-    this.holder.visible = !weapon.scoped && this.low < 1;
-    const up = weapon.raise * weapon.raise * (3 - 2 * weapon.raise);
-    this.holder.position.lerpVectors(HIP, EYE, up);
-
-    const pace = player.onGround ? Math.hypot(player.speed.x, player.speed.z) : 0;
-    this.walk += pace * dt * 1.7;
-    const bob = Math.min(1, pace / 4) * (1 - up);
-    this.holder.position.x += Math.sin(this.walk) * 0.008 * bob;
-    this.holder.position.y -= Math.abs(Math.cos(this.walk)) * 0.01 * bob;
-    const away = this.low * this.low;
-    this.holder.position.y -= away * 0.42;
-    this.back *= Math.exp(-dt * 9);
-
-    const p = this.pose(weapon.job), low = 1 - up;
-    const jolt = p.slide * 0.012 - p.tap * 0.004;    // the rifle rocks a little as parts move
-    this.gun.position.set(
-      p.onBolt * -0.03 * low + p.tilt * -0.075,
-      p.onBolt * 0.075 * low + p.tilt * 0.11 + p.tap * -0.004,
-      this.back * 0.09 - p.onBolt * 0.13 * low - p.tilt * 0.12 + jolt);
-    this.gun.rotation.set(
-      away * -0.7 + this.back * 0.09 + p.tilt * 0.34 - p.onBolt * 0.05 * low,
-      p.tilt * -0.12,
-      p.onBolt * 0.3 * low - p.tilt * 0.85);
-
-    this.bolt.rotation.z = p.lift * BOLT_LIFT;
-    this.bolt.position.z = p.slide * BOLT_TRAVEL;
-
-    const gone = new THREE.Vector3().addScaledVector(MAG_BELOW, p.magOpen - p.magFar).addScaledVector(MAG_POUCH, p.magFar);
-    this.magazine.position.copy(this.magHome).add(gone);
-    this.magazine.rotation.set(p.magOpen * 0.2, 0, p.magFar * 0.5);
-    this.rounds.visible = p.fresh;
-
-    // Left hand: from the wood to the magazine, and along with it
-    this.left.position.lerpVectors(FRONT_GRIP, MAG_HOLD, p.onMag).addScaledVector(gone, p.onMag);
-    this.left.position.y -= p.tap * 0.035;
-    this.left.rotation.set(p.onMag * 0.15, 0, p.magFar * 0.4);
-
-    // Right hand: from the grip to the bolt handle, following it as it moves
-    const knob = this.gun.worldToLocal(this.knob.getWorldPosition(new THREE.Vector3()));
-    knob.x += 0.012; knob.y -= 0.004;
-    this.right.position.lerpVectors(REAR_GRIP, knob, p.onBolt);
-    this.right.rotation.set(-p.onBolt * 0.2, p.onBolt * 0.25, p.onBolt * (0.9 + p.lift * 0.7));
-
-    this.aimArm(this.left, LEFT_ARM);
-    this.aimArm(this.right, RIGHT_ARM);
-
-    this.flashTime -= dt;
-    this.flash.visible = this.flashTime > 0;
-    if (this.flash.visible) { this.flash.rotation.z = Math.random() * 6; this.flash.scale.setScalar(0.7 + Math.random() * 0.8); }
   }
 }

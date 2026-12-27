@@ -21,16 +21,31 @@ export function makeHand(side) {
   const palm = add(new THREE.SphereGeometry(1, 14, 10), glove, 0, -0.012, 0.004);
   palm.scale.set(0.038, 0.02, 0.05);
   add(new THREE.BoxGeometry(0.05, 0.008, 0.03), pad, -0.004, -0.031, 0.002, 0, 0, 0.06);
-  // Four fingers: each has one part going out and one curling up and over.
+  // Four fingers and a thumb. Each has two joints, so the hand can open and close.
+  const joints = [];
+  const joint = (parent, x, y, z, open) => {
+    const at = new THREE.Group();
+    at.position.set(x, y, z);
+    parent.add(at);
+    joints.push([at, open]);
+    return at;
+  };
+  const piece = (parent, shape, x, y, z, rx, rz) => {
+    const mesh = new THREE.Mesh(shape, glove);
+    mesh.position.set(x, y, z);
+    mesh.rotation.set(rx, 0, rz);
+    parent.add(mesh);
+  };
   for (let i = 0; i < 4; i++) {
-    const z = -0.036 + i * 0.0205, long = [0.024, 0.029, 0.028, 0.021][i];
-    add(bone(0.0098, 0.026), glove, 0.034, -0.004, z, 0, 0, -0.75);
-    add(bone(0.0092, long), glove, 0.043, 0.022, z, 0, 0, 0.12);
-    add(bone(0.0085, 0.012), glove, 0.036, 0.045, z, 0, 0, 0.75);
+    const long = [0.024, 0.029, 0.028, 0.021][i];
+    const knuckle = joint(hand, 0.024, -0.012, -0.036 + i * 0.0205, -0.75 - i * 0.06), middle = joint(knuckle, 0.02, 0.018, 0, -0.85);
+    piece(knuckle, bone(0.0098, 0.026), 0.01, 0.008, 0, 0, -0.75);
+    piece(middle, bone(0.0092, long), -0.001, 0.016, 0, 0, 0.12);
+    piece(middle, bone(0.0085, 0.012), -0.008, 0.039, 0, 0, 0.75);
   }
-  // Thumb on the other side
-  add(bone(0.0115, 0.026), glove, -0.034, 0.002, -0.004, -0.35, 0, 0.6);
-  add(bone(0.0102, 0.024), glove, -0.043, 0.026, -0.018, -0.45, 0, -0.1);
+  const base = joint(hand, -0.026, -0.008, 0.002, 0.7), tip = joint(base, -0.016, 0.022, -0.014, 0.5);
+  piece(base, bone(0.0115, 0.026), -0.008, 0.01, -0.006, -0.35, 0.6);
+  piece(tip, bone(0.0102, 0.024), -0.001, 0.012, -0.006, -0.45, -0.1);
 
   const arm = new THREE.Group();
   const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.034, 0.035, 14), pad);
@@ -43,6 +58,8 @@ export function makeHand(side) {
   arm.position.set(0, -0.014, 0.026);
   whole.add(arm);
   whole.arm = arm;
+  // closed: 0 is a flat open hand, 1 holds on
+  whole.close = (closed) => { for (const [at, open] of joints) at.rotation.z = open * (1 - closed); };
 
   hand.scale.x = side === 'left' ? 1 : -1;
   if (side === 'right') hand.traverse((m) => { if (m.material) m.material.side = THREE.DoubleSide; });

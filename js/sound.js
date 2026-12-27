@@ -1,4 +1,6 @@
 // All sounds are made by code for now, so there are no sound files to load or license.
+import { makeFoley } from './foley.js';
+
 const SPEED_OF_SOUND = 343;
 
 export class Sound {
@@ -21,6 +23,7 @@ export class Sound {
       this.master.connect(limiter).connect(this.ctx.destination);
       this.applyVolume();
       this.makeNoise();
+      this.foley = makeFoley(this.ctx);
       this.startWind();
       this.startHum();
     }
@@ -95,21 +98,64 @@ export class Sound {
     this.hiss(t, 0.55, 0.09, 'highpass', 2600, 1400);
     this.hiss(t + 0.03, 0.12, 0.7, 'lowpass', 1500, 220);
   }
-  // One sound for each thing the hands do, named like the steps in data/weapons.js.
-  handle(step) {
+  // The Pulse carbine: short and snappy, because it comes many times a second. It gets rougher when hot.
+  pulse(heat = 0) {
     if (!this.ready) return;
-    const t = this.ctx.currentTime;
-    if (step === 'boltUp') this.click(t, 2300, 0.2);
-    if (step === 'boltBack') { this.hiss(t, 0.1, 0.1, 'bandpass', 2600, 1500); this.click(t + 0.07, 1300, 0.28); }
-    if (step === 'boltForward') { this.hiss(t, 0.12, 0.1, 'bandpass', 1500, 2800); this.click(t + 0.07, 1700, 0.24); }
-    if (step === 'boltDown') { this.click(t, 1900, 0.3); this.tone(t, 0.16, 0.08, 240, 130); }
-    if (step === 'magOut') { this.click(t, 1500, 0.22); this.hiss(t + 0.03, 0.1, 0.16, 'bandpass', 900, 500); }
-    if (step === 'magIn') { this.hiss(t, 0.09, 0.08, 'bandpass', 600, 1100); this.tone(t + 0.05, 0.4, 0.11, 190, 85); this.click(t + 0.06, 1200, 0.32); }
-    if (step === 'magTap') { this.tone(t, 0.35, 0.09, 160, 80); this.click(t, 900, 0.18); }
+    const t = this.ctx.currentTime, off = 0.96 + Math.random() * 0.08 + heat * 0.12;
+    this.hiss(t, 0.5, 0.035, 'highpass', 2600, 1700);
+    this.tone(t, 0.3, 0.075, 1250 * off, 190, 'sawtooth');
+    this.tone(t, 0.8, 0.1, 210 * off, 62);
+    this.hiss(t, 0.42 + heat * 0.2, 0.09, 'bandpass', 1300, 420);
+    this.hiss(t + 0.02, 0.07, 0.5, 'lowpass', 1400, 220);
   }
-  casing() {
+  // The Scatter blaster: a very big door being kicked in
+  boom() {
     if (!this.ready) return;
     const t = this.ctx.currentTime;
+    this.hiss(t, 1, 0.06, 'highpass', 1200, 600);
+    this.hiss(t, 1.2, 0.3, 'lowpass', 2300, 150);
+    this.tone(t, 1.3, 0.38, 118, 33);
+    this.tone(t, 0.4, 0.16, 300, 60, 'sawtooth');
+    for (let i = 0; i < 5; i++) this.hiss(t + 0.03 + Math.random() * 0.22, 0.12, 0.05, 'bandpass', 2200 + Math.random() * 2600);   // crackle
+    this.hiss(t + 0.06, 0.26, 1.7, 'lowpass', 800, 120);
+    this.hiss(t + 0.5, 0.08, 1.4, 'lowpass', 520, 110);
+  }
+  // Steam from the hot carbine
+  steam() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.hiss(t, 0.4, 1.3, 'highpass', 5200, 1900);
+    this.hiss(t, 0.16, 0.7, 'bandpass', 2400, 900);
+  }
+  // Too hot soon: a ticking that the player can hear without looking
+  tick() { if (this.ready) { const t = this.ctx.currentTime; this.tone(t, 0.09, 0.05, 2400, 2300, 'square'); } }
+
+  // One sound for each thing the hands do, named like the steps in data/weapons.js.
+  // size: a small gun sounds higher than a big one.
+  handle(step, size = 1) {
+    const versions = this.ready && this.foley[step];
+    if (!versions) return;
+    const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+    source.buffer = versions[Math.floor(Math.random() * versions.length)];
+    source.playbackRate.value = (0.96 + Math.random() * 0.08) / size;
+    gain.gain.value = 0.62;
+    source.connect(gain).connect(this.master);
+    source.start();
+  }
+  // A battery waking up
+  wake() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.tone(t, 0.07, 0.24, 420, 1500, 'triangle');
+    this.tone(t + 0.13, 0.08, 0.3, 1500, 1520, 'sine');
+  }
+  casing(round) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    if (round === 'scatter') {                       // a card shell only makes a hollow tap
+      for (const [wait, loud] of [[0, 0.12], [0.12, 0.07], [0.2, 0.04]]) { this.tone(t + wait, loud, 0.05, 620, 380, 'triangle', 0.35); this.hiss(t + wait, loud * 0.6, 0.03, 'bandpass', 1500, 1500, 0.35); }
+      return;
+    }
     for (const [wait, pitch, loud] of [[0, 4300, 0.09], [0.11, 4900, 0.05], [0.18, 4600, 0.03]]) {
       this.tone(t + wait, loud, 0.16, pitch, pitch, 'sine', 0.35);
       this.tone(t + wait, loud * 0.5, 0.1, pitch * 1.62, pitch * 1.62, 'sine', 0.35);

@@ -6,6 +6,8 @@ const TABLE = -0.24;
 // Where to look for each slot: [along the gun, height, distance]
 const VIEWS = {
   surveyor: { all: [-0.04, 0, 1.75], scope: [0.06, 0.05, 0.95], reticle: [0.12, 0.06, 0.85], wrap: [-0.13, 0, 0.85], wood: [0.18, -0.03, 1.2], metal: [-0.12, 0, 1.5] },
+  carbine: { all: [-0.1, -0.01, 1.2], glow: [-0.2, 0.03, 0.75], wrap: [-0.12, -0.01, 0.95], wood: [0.02, -0.02, 1.05], metal: [-0.1, 0, 1] },
+  scatter: { all: [-0.09, -0.01, 1.2], glow: [-0.2, 0.02, 0.85], wrap: [-0.2, -0.01, 0.8], wood: [0.02, -0.02, 1.05], metal: [-0.1, 0, 1] },
   spark: { all: [-0.06, -0.02, 0.62], glow: [-0.08, 0.01, 0.5], wrap: [0.02, -0.04, 0.46], metal: [-0.05, 0, 0.5] },
 };
 const START_TURN = 0.42, START_TIP = 0.16;

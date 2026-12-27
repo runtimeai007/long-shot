@@ -63,10 +63,10 @@ export class Input {
     addEventListener('mousedown', (e) => {
       this.device = 'keys';
       if (!this.playing || !this.mouseLocked) return;      // the click that captures the mouse is not a shot
-      if (e.button === 0) this.tapped.add('MouseFire');
+      if (e.button === 0) { this.tapped.add('MouseFire'); this.keys.add('MouseHold'); }
       if (e.button === 2) this.keys.add('MouseScope');
     });
-    addEventListener('mouseup', (e) => { if (e.button === 2) this.keys.delete('MouseScope'); });
+    addEventListener('mouseup', (e) => { if (e.button === 2) this.keys.delete('MouseScope'); if (e.button === 0) this.keys.delete('MouseHold'); });
     addEventListener('contextmenu', (e) => { if (this.playing) e.preventDefault(); });
     addEventListener('wheel', (e) => { if (this.playing) this.tapped.add(e.deltaY < 0 ? 'WheelUp' : 'WheelDown'); }, { passive: true });
   }
@@ -172,9 +172,10 @@ export class Input {
       scope,
       holdBreath: scope && (this.held(map.breath) || shift),
       fire: tap(map.fire, 'MouseFire'),
+      trigger: this.held(map.fire) || this.keys.has('MouseHold'),   // for guns that keep firing
       reload: tap(map.reload, 'KeyR'),
       use: this.held(map.reload) || this.keys.has('KeyE'),
-      swap: tap(map.swap, 'KeyQ') || tap(map.swapBack),
+      swap: tap(map.swap, 'KeyQ') - tap(map.swapBack),       // 1 is the next gun, -1 the last one
       zoomBy: tap(map.zoomIn, 'WheelUp', 'ArrowRight') - tap(map.zoomOut, 'WheelDown', 'ArrowLeft'),
       dialBy: tap(map.zeroUp, 'ArrowUp') - tap(map.zeroDown, 'ArrowDown'),
     };

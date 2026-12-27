@@ -1,8 +1,10 @@
-// What Wren carries: the rifle and the sidearm, switching between them, and the mods on each.
+// Wren's guns: which ones are carried, switching between them, and the mods on each.
 import { WEAPONS } from '../data/weapons.js';
 import { Weapon } from './weapon.js';
 import { RifleModel } from './rifle-model.js';
 import { SidearmModel } from './sidearm-model.js';
+import { CarbineModel } from './carbine-model.js';
+import { ScatterModel } from './scatter-model.js';
 import { withMods } from './progress.js';
 
 const AWAY = 0.2, READY = 0.42;                    // seconds until the old gun is gone, and the new one is up
@@ -11,10 +13,9 @@ export class Arms {
   constructor(camera, progress) {
     this.progress = progress;
     this.onSwap = () => {};
-    this.list = {
-      surveyor: { weapon: new Weapon(WEAPONS.surveyor, camera), model: new RifleModel(camera) },
-      spark: { weapon: new Weapon(WEAPONS.spark, camera), model: new SidearmModel(camera) },
-    };
+    const MODELS = { surveyor: RifleModel, spark: SidearmModel, carbine: CarbineModel, scatter: ScatterModel };
+    this.list = Object.fromEntries(Object.entries(MODELS).map(([id, Model]) => [id, { weapon: new Weapon(WEAPONS[id], camera), model: new Model(camera) }]));
+    this.carried = Object.keys(this.list);         // on the practice range Wren has them all
     this.held = 'surveyor';
     this.swap = null;
     this.setups = {};                              // what is on each gun now
@@ -39,21 +40,21 @@ export class Arms {
   reset(zero, zoomStep) {
     this.held = 'surveyor';
     this.swap = null;
-    this.list.surveyor.weapon.reset(zero, zoomStep);
-    this.list.spark.weapon.reset();
+    for (const { weapon } of Object.values(this.list)) weapon.reset();
+    this.rifle.weapon.reset(zero, zoomStep);
   }
 
-  // One step to the next weapon. A reload that was not finished has to start again.
-  next() {
-    if (this.swap) return;
-    const ids = Object.keys(this.list), { weapon } = this;
+  // One step to the next weapon, or back. A reload that was not finished has to start again.
+  next(by = 1) {
+    if (this.swap || this.carried.length < 2) return;
+    const ids = this.carried, { weapon } = this;
     if (weapon.job?.kind === 'reload') weapon.job = null;
-    this.swap = { to: ids[(ids.indexOf(this.held) + 1) % ids.length], time: 0 };
-    this.onSwap();
+    this.swap = { to: ids[(ids.indexOf(this.held) + by + ids.length) % ids.length], time: 0 };
+    this.onSwap(this.swap.to);
   }
 
   update(dt, actions, player) {
-    if (actions.swap) this.next();
+    if (actions.swap) this.next(actions.swap);
     let { swap } = this;
     if (swap) {
       swap.time += dt;
@@ -63,7 +64,7 @@ export class Arms {
       }
       if (swap.time >= READY) this.swap = swap = null;
     }
-    this.weapon.update(dt, swap ? { ...actions, fire: false, scope: false, reload: false } : actions, player);
+    this.weapon.update(dt, swap ? { ...actions, fire: false, trigger: false, scope: false, reload: false } : actions, player);
   }
 
   hide() { for (const { model } of Object.values(this.list)) model.holder.visible = false; }
