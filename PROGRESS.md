@@ -2,7 +2,7 @@
 
 ## Now
 
-Stage 5 (saving, menus, ranks, unlocks, the sidearm and the start of the workbench) is built and waiting for the player's test. Fix what he finds, then start stage 6. Still ask him what the next gun should do.
+Stage 5 is merged and the player has tried it. Nothing is being built right now. He is done for the night. When he says "continue", do the list under Next, from the top.
 
 ## Done
 
@@ -45,7 +45,7 @@ What the mission has:
 - Shield and health. The shield comes back after a few safe seconds, health at checkpoints.
 - Signs show where targets and scouts are, with arrows at the edge when they are out of view
 
-**Stage 5: Game systems.** Waiting for the player's test.
+**Stage 5: Game systems.** Tried by the player. The menu music is not great. He could not judge ranks and prices, because the game never shows how to rank up. The reloads of the rifle and the Spark are only OK. He wants an assault rifle and a shotgun.
 
 - **Saving:** points, stars, mods, best results and the last checkpoint are kept in the browser. Continue goes back to that checkpoint. New game asks before it erases anything. A damaged save is cleaned up, never a crash.
 - **Menus:** Continue, New game, Missions, Workbench and Settings. The mission list shows three stars for each mission: finish it, miss nothing, beat it on hard. Mission 2 is on the list but locked, because it is not made yet.
@@ -57,8 +57,8 @@ What the mission has:
 
 ## Not confirmed yet
 
-- How the menu music sounds to a person. Claude cannot hear it.
-- Whether stars, ranks and prices feel fair, and how the Spark feels.
+- Whether stars, ranks and prices feel fair. Ask again once the game shows how to rank up.
+- Whether saving works for him: he has not said.
 - How hard each level is for a real player. Pretend players in `tests/balance.mjs`: a decent one fails Normal once or twice and needs 7 to 10 minutes. A beginner finishes Easy in about 7 minutes but cannot finish Normal. An expert fails Hard several times.
 - Frame rate with more scouts on screen, and at the workbench
 
@@ -70,10 +70,15 @@ What the mission has:
 
 ## Next
 
-1. The player tests stage 5. Fix what he finds.
-2. Stage 6 in `PLAN.md`.
-3. Left for later from stage 5: the night scope (with the first night mission), choosing Wren's look and a call sign, and more workbench slots.
-4. Later: more natural voices, the reload again, and the stage 1 things the player wants to bring up.
+When the player says "continue":
+
+1. **Menu music:** replace it. Offer two or three short samples in different moods and let him pick, or none at all.
+2. **Ranking up:** show how it works, with few words. Points needed for the next rank and what it unlocks, where points come from on the result page, and a short hint the first time.
+3. **Reloads:** make both better. Rifle and Spark: smoother and more natural hands, more weight, better sounds. He first asked for this in stage 2.
+4. **New guns:** an assault rifle and a shotgun. In `PLAN.md` these are the Pulse carbine (Mission 2) and the Scatter blaster (Mission 4). Build and test one at a time. Suggestion: both can be tried on the practice range as soon as they are built, so he does not have to wait for Mission 4.
+5. Then stage 6 in `PLAN.md`, starting with Mission 2.
+
+Later: the night scope (with the first night mission), choosing Wren's look and a call sign, more workbench slots, more natural voices, and the stage 1 things the player wants to bring up.
 
 ## Notes for Claude Code
 
