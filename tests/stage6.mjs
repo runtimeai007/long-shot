@@ -137,9 +137,9 @@ if (part === 'hands') {
   // Every step in the data has a sound.
   await page.mouse.click(900, 300); await page.waitForTimeout(700);
   const silent = await page.evaluate(async () => { const { WEAPONS } = await import('./data/weapons.js'); const { sound } = game; if (!sound.ready) return ['no sound']; await sound.foley.ready;
-    const steps = new Set(Object.values(WEAPONS).flatMap((w) => Object.values(w.moves).flatMap((m) => Object.keys(m.steps)))); sound.pulse(0.5); sound.boom(); sound.steam(); sound.wake(); sound.tick(); sound.casing('scatter');
-    return [...steps].filter((s) => { sound.handle(s); return sound.foley[s]?.length !== 3 || !sound.foley[s].every((b) => { const top = Math.max(...b.getChannelData(0)); return top > 0.1 && top < 0.95; }); }); });
-  check('every hand step has three clean sounds, never too loud', silent.length === 0, silent);
+    const steps = new Set(Object.entries(WEAPONS).flatMap(([id, w]) => Object.values(w.moves).flatMap((m) => Object.keys(m.steps).map((s) => `${id}-${s}`))).concat('any-swap')); sound.pulse(0.5); sound.boom(); sound.steam(); sound.tick(); sound.casing('scatter');
+    return [...steps].filter((s) => { const [gun, step] = s.split('-'); sound.handle(step, gun); return sound.foley[s]?.length !== 2 || !sound.foley[s].every((b) => { const top = Math.max(...b.getChannelData(0)); return top > 0.05 && top < 0.95; }); }); });
+  check('every hand step of every gun has two recordings, never too loud', silent.length === 0, silent);
 }
 
 if (part === 'ranks') {

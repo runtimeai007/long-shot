@@ -111,14 +111,13 @@ function aimedAt(from, dir) {
 }
 const farFrom = (point) => point.distanceTo(camera.position);
 
-// How each gun sounds when it fires, and how big it is, which changes the pitch of its clicks
+// How each gun sounds when it fires
 const GUN_SOUNDS = {
-  surveyor: { fire: () => sound.shot(), size: 1.06 }, spark: { fire: () => sound.zap(), size: 0.74 },
-  carbine: { fire: (weapon) => sound.pulse(weapon.heat), size: 0.9 }, scatter: { fire: () => sound.boom(), size: 1.16 },
+  surveyor: () => sound.shot(), spark: () => sound.zap(), carbine: (weapon) => sound.pulse(weapon.heat), scatter: () => sound.boom(),
 };
 const puff = new Vector3();
 for (const [id, { weapon, model }] of Object.entries(arms.list)) {
-  const { fire, size } = GUN_SOUNDS[id];
+  const fire = GUN_SOUNDS[id];
   weapon.on.fire = (from, dir) => {
     bullets.fire(from, dir, weapon.data, aimedAt(from, dir));
     mission?.shotFired();
@@ -130,11 +129,10 @@ for (const [id, { weapon, model }] of Object.entries(arms.list)) {
     learned.shots++;
   };
   weapon.on.step = (step, job) => {
-    sound.handle(step, size);
+    sound.handle(step, id);
     model.step(step);
     if (['magIn', 'boltDown', 'shellIn', 'chargeFront', 'pumpFront'].includes(step)) rumble.play(0.12, 0.3, 45);
     if (step === 'pumpBack') rumble.play(0.25, 0.2, 60);
-    if (step === 'magTap' && weapon.data.glow) sound.wake();
     if (step === 'ventOpen') sound.steam();
     if (step === 'boltBack' || step === 'pumpBack') {
       const { from, vel } = model.casingPath();
@@ -151,7 +149,7 @@ function steam(dt) {
   const { from, vel } = model.casingPath(), side = Math.random() < 0.5 ? -0.55 : 0.55;
   effects.steam(from, vel.set(side + Math.random() * 0.2 - 0.1, 0.7 + Math.random() * 0.4, 0).applyQuaternion(camera.quaternion).add(puff.set(player.speed.x, 0, player.speed.z)));
 }
-arms.onSwap = (to) => { sound.handle('swap'); hud.toast(WEAPONS[to].name, false); learned.swapped = true; };
+arms.onSwap = (to) => { sound.handle('swap', 'any'); hud.toast(WEAPONS[to].name, false); learned.swapped = true; };
 casings.onLand = (round) => sound.casing(round);
 
 bullets.onHit = ({ target, point, distance, first }) => {

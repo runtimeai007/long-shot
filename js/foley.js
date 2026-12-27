@@ -1,19 +1,27 @@
-// The sounds of handling a gun: short recordings of real latches, levers and gun parts, in assets/guns.
-// Each step of the hands has three versions, so no two sound exactly the same.
+// The sounds of handling a gun: short recordings of real guns, in assets/guns.
+// Each gun has its own, and each step has two versions, so it does not always sound the same.
 // tools/make-gun-sounds.py mixes them.
-const VERSIONS = 3;
-const STEPS = ['boltUp', 'boltBack', 'boltForward', 'boltDown', 'magOut', 'pouch', 'magIn', 'magTap', 'chargeBack', 'chargeFront',
-  'pumpBack', 'pumpFront', 'shellIn', 'ventOpen', 'ventShut', 'swap'];
+const VERSIONS = 2;
+const STEPS = {
+  surveyor: ['boltUp', 'boltBack', 'boltForward', 'boltDown', 'magOut', 'pouch', 'magIn', 'magTap'],
+  spark: ['magOut', 'pouch', 'magIn', 'magTap'],
+  carbine: ['magOut', 'pouch', 'magIn', 'magTap', 'chargeBack', 'chargeFront', 'ventOpen', 'ventShut'],
+  scatter: ['shellIn', 'pumpBack', 'pumpFront'],
+  any: ['swap'],
+};
 
-// Fills in as the files arrive. A file that is missing only leaves that version out.
+// Gives a list of sounds for names like "spark-magIn". It fills in as the files arrive.
+// A file that is missing only leaves that version out.
 export function loadFoley(ctx) {
-  const made = Object.fromEntries(STEPS.map((step) => [step, []]));
-  const load = async (step, n) => {
+  const made = {};
+  const load = async (name, n) => {
     try {
-      const reply = await fetch(`assets/guns/${step}-${n}.ogg`);
-      if (reply.ok) made[step].push(await ctx.decodeAudioData(await reply.arrayBuffer()));
+      const reply = await fetch(`assets/guns/${name}-${n}.ogg`);
+      if (reply.ok) made[name].push(await ctx.decodeAudioData(await reply.arrayBuffer()));
     } catch { /* the game goes on without it */ }
   };
-  made.ready = Promise.all(STEPS.flatMap((step) => Array.from({ length: VERSIONS }, (_, n) => load(step, n + 1))));
+  const names = Object.entries(STEPS).flatMap(([gun, steps]) => steps.map((step) => `${gun}-${step}`));
+  for (const name of names) made[name] = [];
+  made.ready = Promise.all(names.flatMap((name) => Array.from({ length: VERSIONS }, (_, n) => load(name, n + 1))));
   return made;
 }
