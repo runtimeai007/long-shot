@@ -8,11 +8,14 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 // Which way an arm runs from the hand: down, back and out to its own side
 export const armTo = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
 
-// How each hand turns to close around a pistol grip that leans back
+// How a hand turns when its palm lies on the side of something, with the fingers around the front of it.
+// lean: how far that thing leans back. around: how much of the palm is behind it. lift: the wrist is lower than the fingers
 export const LEAN = -0.28;
-const turnTo = (x, y, z) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), LEAN)
-  .multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...x), new THREE.Vector3(...y), new THREE.Vector3(...z))));
-export const RIGHT_TURN = turnTo([0, 0, 1], [-1, 0, 0], [0, -1, 0]), LEFT_TURN = turnTo([0, 0, -1], [1, 0, 0], [0, -1, 0]);
+export function sideGrip(side, lean = LEAN, around = 0.3, lift = 0.15) {
+  const s = side === 'left' ? 1 : -1, axes = [[0, 0, -s], [s, 0, 0], [0, -1, 0]].map((n) => new THREE.Vector3(...n));
+  return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), lean).multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(...axes)))
+    .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, s * lift, s * -around, 'ZYX')));
+}
 
 export class GunModel {
   // hip, eye: where the gun is held. drop: how far it goes down when it is put away.
@@ -61,14 +64,14 @@ export class GunModel {
     thing.quaternion.copy(turn).multiply(home.turn);
   }
 
-  setHand(hand, { at, turn, grip }) { hand.position.fromArray(at); hand.quaternion.copy(turn); hand.close(grip); }
+  setHand(hand, { at, turn, grip, hold }) { hand.position.fromArray(at); hand.quaternion.copy(turn); hand.hold(hold); hand.close(grip); }
 
   // Turns an arm to come from the shoulder. The elbow follows the hand, but moves less.
   aimArm(hand, direction, home) {
     const moved = new THREE.Vector3().fromArray(home.at).sub(hand.position.clone().applyQuaternion(this.gun.quaternion)).sub(this.gun.position);
     const along = direction.clone().multiplyScalar(0.42).addScaledVector(moved, 0.45).normalize();
     const turned = this.gun.quaternion.clone().multiply(hand.quaternion).invert();
-    hand.arm.quaternion.copy(turned.multiply(new THREE.Quaternion().setFromUnitVectors(DOWN, along)));
+    hand.arm.quaternion.setFromUnitVectors(hand.armLine, along.applyQuaternion(turned)).multiply(hand.armHome);
   }
 
   update(dt, weapon, player) {

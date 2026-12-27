@@ -1,15 +1,15 @@
 // The Pulse carbine: a fast energy rifle made from old parts. The glowing tube on top turns red
 // as it gets hot, and flaps beside it open to let the steam out.
 import * as THREE from 'three';
-import { GunModel, armTo, LEAN, RIGHT_TURN } from './gun-model.js';
+import { GunModel, armTo, LEAN, sideGrip } from './gun-model.js';
 import { Kit, makeLooks } from './gun-kit.js';
 import { ease, Path, pose, shift } from './motion.js';
 import { paint } from './paint.js';
 
-const RIGHT_AT = pose([0.023, -0.074, 0.089], RIGHT_TURN), LEFT_AT = pose([0, -0.05, -0.235]);
-const PACK_HOME = pose([0, -0.03, -0.047]), ON_PACK = pose([0, -0.135, -0.037], [0.12, 0, 0]);
+const RIGHT_AT = pose([0.0239, -0.0612, 0.0908], sideGrip('right'), 1, 'carbineGrip'), LEFT_AT = pose([-0.0043, -0.0412, -0.2512], [0, 0.6, 0.25], 1, 'carbineFront');
+const PACK_HOME = pose([0, -0.03, -0.047]), ON_PACK = pose([-0.0297, -0.107, -0.0482], sideGrip('left', 0.25, 0.25, 0.15), 1, 'carbinePack');
 const LOW_POUCH = pose([-0.22, -0.47, 0.16], [0.1, 0.3, 0.5]);
-const ON_HANDLE = pose([-0.052, 0.012, -0.075], [0.2, 0.5, -0.5], 0.75);
+const ON_HANDLE = pose([-0.075, 0.006, -0.044], sideGrip('left', 0, 0, 0.3), 1, 'carbineHandle');
 const PULL = 0.07;                                 // how far the handle on the side moves
 const REST = pose([0, 0, 0]);
 const HOT = new THREE.Color(7, 1.1, 0.12), FLAPS = [-1, 1];
@@ -21,7 +21,6 @@ export class CarbineModel extends GunModel {
       left: LEFT_AT, right: RIGHT_AT, leftArm: armTo(-0.5, -0.6, 0.62), rightArm: armTo(0.42, -0.62, 0.66),
       flash: [0, 0.012, -0.535, 0.036, [1, 1, 1]], flashDim: 0.8,   // much smaller while aiming, so it never hides the target
     });
-    this.right.arm.position.set(0.034, -0.012, 0.012);   // the wrist is behind the palm on a pistol grip
     this.jolts = {
       magOut: [0.05, 0.3, 0, 1.3, 0, 2.2], magIn: [0, 0.7, -0.1, 2.4, 0, -1.4], magTap: [0, 0.5, 0, 1.7, 0, 0.6],
       chargeBack: [0, 0, 0.7, 1.2, 0.5, 0.6], chargeFront: [0, 0, -0.75, -1.2, 0, -0.5], ventOpen: [0, 0.2, 0, 1, 0, 1.2], ventShut: [0, -0.3, 0, -1, 0, -1.2],
@@ -30,6 +29,12 @@ export class CarbineModel extends GunModel {
     this.looks.tube = new THREE.MeshBasicMaterial();     // shows the heat
     this.cold = new THREE.Color();
     this.build();
+    // For tools/fit-hands.mjs. grabs: more things a hand holds. tips: where the thumb and the trigger finger go
+    this.grabs = [['left', ON_PACK], ['left', ON_HANDLE]];
+    this.tips = {
+      carbineGrip: { index: [-0.002, -0.034, 0.016], thumb: [-0.021, -0.032, 0.035] }, carbineFront: { thumb: [-0.032, 0.0, -0.29] },
+      carbinePack: { thumb: [-0.012, -0.07, -0.01] }, carbineHandle: { thumb: [-0.052, 0.018, -0.07], press: false },
+    };
   }
 
   build() {

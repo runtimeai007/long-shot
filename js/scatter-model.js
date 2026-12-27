@@ -1,13 +1,16 @@
 // The Scatter blaster: a short pump gun that throws eight burning pellets. Shells go in one by one.
 import * as THREE from 'three';
-import { GunModel, armTo, LEAN, RIGHT_TURN } from './gun-model.js';
+import { GunModel, armTo, LEAN, sideGrip } from './gun-model.js';
 import { Kit, makeLooks } from './gun-kit.js';
 import { ease, Path, pose, shift } from './motion.js';
 import { paint } from './paint.js';
 
-const RIGHT_AT = pose([0.023, -0.076, 0.103], RIGHT_TURN), ON_PUMP = pose([0, -0.058, -0.215]);
+const RIGHT_AT = pose([0.0254, -0.0652, 0.1049], sideGrip('right'), 1, 'scatterGrip'), ON_PUMP = pose([-0.0037, -0.0479, -0.2166], [0, 0.6, 0.25], 1, 'scatterPump');
 const BELT = pose([-0.2, -0.43, 0.14], [0.2, 0.3, 0.45]);
-const AT_PORT = pose([-0.004, -0.088, 0.032], [0.3, 0, 0.1], 0.8), PUSHED = pose([0, -0.066, -0.026], [0.1, 0, 0], 0.55);
+// Loading: the shell under its slot, pinched between the thumb and two fingers that come from the left
+const SHELL_AT = new THREE.Vector3(0, -0.056, 0.036), SHELL_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -1.35), SHELL_IN_HAND = new THREE.Vector3(0.078, 0.027, -0.014);
+const PINCH = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.6).multiply(sideGrip('left', 0.1, -0.6, 0.1));
+const AT_PORT = pose(SHELL_AT.clone().sub(SHELL_IN_HAND.clone().applyQuaternion(PINCH)), PINCH, 1, 'shell'), PUSHED = shift(AT_PORT, [0, 0.022, -0.045], [0.12, 0, 0]);
 const TILTED = pose([-0.055, 0.095, -0.05], [0.36, 0.1, -0.7]);
 const REST = pose([0, 0, 0]);
 const PULL = 0.078;                                // how far the pump moves
@@ -19,7 +22,6 @@ export class ScatterModel extends GunModel {
       left: ON_PUMP, right: RIGHT_AT, leftArm: armTo(-0.5, -0.6, 0.62), rightArm: armTo(0.42, -0.62, 0.66),
       flash: [0, 0.026, -0.52, 0.075, [1, 1, 1]],
     });
-    this.right.arm.position.set(0.034, -0.012, 0.012);
     this.jolts = {
       pumpBack: [0, 0, 1, 1.9, 0, 0.5], pumpFront: [0, 0.1, -1.05, -1.7, 0, -0.4], shellIn: [0, 0.32, -0.25, 1.1, 0, -0.5],
     };
@@ -27,6 +29,12 @@ export class ScatterModel extends GunModel {
     this.looks.shell = new THREE.MeshStandardMaterial({ color: 0xa8281a, roughness: 0.55 });
     this.looks.brass = new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.3, metalness: 0.5 });
     this.build();
+    // For tools/fit-hands.mjs. grabs: more things a hand holds. tips: where the thumb and the trigger finger go
+    this.grabs = [['left', AT_PORT, () => { this.shell.visible = true; }]];
+    this.tips = {
+      scatterGrip: { index: [-0.002, -0.038, 0.028], thumb: [-0.021, -0.036, 0.05] }, scatterPump: { thumb: [-0.034, -0.006, -0.255] },
+      shell: { held: () => this.shell, alone: true, press: false, thumbInHand: [0.076, 0.041, -0.018] },
+    };
   }
 
   addShell(kit, x, y, z, rx = 0) {
@@ -75,7 +83,9 @@ export class ScatterModel extends GunModel {
     this.wraps = cloth.build();
     this.pump.add(this.wraps);
     this.pump.position.z = -0.215;
-    this.shell = this.addShell(new Kit(this.looks), 0, 0.02, -0.03, -Math.PI / 2).build();   // the one in Wren's hand
+    this.shell = this.addShell(new Kit(this.looks), 0, 0, 0).build();   // the one in Wren's hand
+    this.shell.position.copy(SHELL_IN_HAND);
+    this.shell.quaternion.copy(PINCH).invert().multiply(SHELL_TURN);
     this.left.add(this.shell);
     this.port = new THREE.Object3D();
     this.port.position.set(0.03, 0.028, 0.005);

@@ -157,6 +157,18 @@ if (part === 'hands') {
     return out;
   });
   for (const [name, r] of Object.entries(all)) check(`${name}: smooth, and ends at rest`, r.jump < 0.075 && r.leap < 0.075 && r.end < 0.001, r);
+  // Real hands: every way to hold something is known, and every fingertip is close to what it holds.
+  const hands = await page.evaluate(async () => {
+    const { GRIPS } = await import('./data/grips.js'), out = { ready: true, unknown: [], far: [] }, V = game.camera.position.constructor;
+    for (const [id, { weapon, model }] of Object.entries(game.arms.list)) {
+      out.ready &&= model.left.ready && model.right.ready;
+      out.unknown.push(...Object.keys(model.tips).filter((name) => !GRIPS[name]), ...[model.leftHome, model.rightHome].map((p) => p.hold).filter((name) => !model.tips[name]));
+      Object.assign(weapon, { job: null, raise: 0 }); model.low = 0; model.spring.still(); model.update(0, weapon, calm); model.holder.updateMatrixWorld(true);
+      for (const hand of [model.left, model.right]) hand.joints.forEach((finger, f) => { const tip = hand.worldToLocal(finger.at(-1).bone.getWorldPosition(new V())); if (f && tip.length() > 0.125) out.far.push(`${id} ${f} ${tip.length().toFixed(3)}`); });
+    }
+    return out;
+  });
+  check('the hands are there, and every finger holds on', hands.ready && !hands.unknown.length && !hands.far.length, hands);
   // A push makes a gun move, then it comes to rest by itself.
   const spring = await page.evaluate(() => { const { model, weapon } = game.arms.list.surveyor; weapon.job = null; model.low = 0; model.spring.still(); model.step('magIn'); let most = 0;
     for (let i = 0; i < 90; i++) { model.update(1 / 60, weapon, calm); most = Math.max(most, Math.abs(model.spring.at[1])); } return { most, end: Math.max(...model.spring.at.map(Math.abs)) }; });

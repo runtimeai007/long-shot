@@ -1,12 +1,12 @@
 // The Spark: a small energy pistol made from scrap. A steel frame, a glowing tube wound with
 // copper wire, a wooden grip wrapped in cloth, and a battery that slides into the grip.
 import * as THREE from 'three';
-import { GunModel, armTo, LEAN, LEFT_TURN, RIGHT_TURN } from './gun-model.js';
+import { GunModel, armTo, LEAN, sideGrip } from './gun-model.js';
 import { Path, pose, shift } from './motion.js';
 import { paint } from './paint.js';
 
-const RIGHT_AT = pose([0.023, -0.05, 0.068], RIGHT_TURN), LEFT_AT = pose([-0.036, -0.062, 0.044], LEFT_TURN);
-const ON_CELL = pose([0, -0.128, 0.07]), CELL_HOME = pose([0, -0.002, 0.042], [LEAN, 0, 0]);
+const RIGHT_AT = pose([0.0239, -0.0453, 0.0745], sideGrip('right'), 1, 'sparkGrip'), LEFT_AT = pose([-0.0373, -0.061, 0.0594], sideGrip('left', LEAN, 0.45, 0.3), 1, 'sparkSupport');
+const ON_CELL = pose([0.0003, -0.1162, 0.0738], [LEAN, 0.5, 0.1], 1, 'sparkCell'), CELL_HOME = pose([0, -0.002, 0.042], [LEAN, 0, 0]);
 const POUCH = pose([-0.2, -0.45, 0.2], [0.2, 0.3, 0.4]);
 const OUT = [0, -Math.cos(LEAN), -Math.sin(LEAN)];     // the way the battery slides out of the grip
 const REST = pose([0, 0, 0]);
@@ -23,7 +23,12 @@ export class SidearmModel extends GunModel {
     this.cloth = new THREE.MeshStandardMaterial({ map: paint('cloth', '#8c7c5e'), roughness: 1 });
     this.glow = new THREE.MeshBasicMaterial();
     this.build();
-    for (const hand of this.hands) hand.arm.position.set(hand === this.left ? -0.034 : 0.034, -0.012, 0.012);   // the wrist is behind the palm here
+    // For tools/fit-hands.mjs. grabs: more things a hand holds. tips: where the thumb and the trigger finger go
+    this.grabs = [['left', ON_CELL]];
+    this.tips = {
+      sparkGrip: { index: [-0.002, -0.013, -0.017], thumb: [-0.022, -0.012, 0.022] }, sparkSupport: { over: 'sparkGrip', thumb: [-0.022, -0.012, -0.012] },
+      sparkCell: { thumb: [-0.026, -0.1, 0.045], most: [0.5, 0.7, 0.5] },
+    };
   }
 
   build() {
