@@ -3,47 +3,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makeHand } from './hands.js';
+import { makeScope } from './scopes.js';
+import { paint } from './paint.js';
 
 const FILE = 'assets/Sniper Rifle by Zsky - ZkwSIy3JOV.glb';
 const SHIFT = 0.12;
 const SCALE = 0.13;                                // makes the model about 1.2 meters long
 const HIP = new THREE.Vector3(0.16, -0.185, -0.46);
 const EYE = new THREE.Vector3(0, -0.105, -0.3);
-
-function paint(base, strokes) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512; canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = base;
-  ctx.fillRect(0, 0, 512, 128);
-  strokes(ctx);
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 4;
-  return map;
-}
-
-const wood = () => paint('#6e4325', (ctx) => {
-  for (let i = 0; i < 90; i++) {
-    ctx.strokeStyle = i % 3 ? `rgba(38,18,8,${0.12 + Math.random() * 0.25})` : `rgba(190,125,70,${0.1 + Math.random() * 0.2})`;
-    ctx.lineWidth = 0.6 + Math.random() * 2;
-    const y = Math.random() * 128, bend = (Math.random() - 0.5) * 12;
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.bezierCurveTo(170, y + bend, 340, y - bend, 512, y); ctx.stroke();
-  }
-});
-const metal = () => paint('#33383e', (ctx) => {
-  for (let i = 0; i < 120; i++) {
-    ctx.strokeStyle = Math.random() > 0.35 ? `rgba(175,185,195,${Math.random() * 0.3})` : `rgba(110,65,35,${Math.random() * 0.4})`;
-    ctx.lineWidth = 0.5 + Math.random();
-    const x = Math.random() * 512, y = Math.random() * 128, long = 4 + Math.random() * 34;
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + long, y + (Math.random() - 0.5) * 8); ctx.stroke();
-  }
-});
-const cloth = () => paint('#8c7c5e', (ctx) => {
-  for (let x = 0; x < 512; x += 4) { ctx.fillStyle = `rgba(40,30,20,${0.08 + Math.random() * 0.18})`; ctx.fillRect(x, 0, 2, 128); }
-  for (let y = 0; y < 128; y += 4) { ctx.fillStyle = `rgba(230,215,180,${Math.random() * 0.18})`; ctx.fillRect(0, y, 512, 2); }
-});
 
 // Lays a texture along the length of the gun, because the model's own layout is for plain colors.
 function layAlong(shape) {
@@ -111,11 +78,16 @@ export class RifleModel {
     camera.add(this.holder);
     this.walk = 0;
     this.back = 0;
+    this.low = 0;                                    // 1 is put away, 0 is ready
 
-    this.metal = new THREE.MeshStandardMaterial({ map: metal(), roughness: 0.5, metalness: 0.35 });
+    this.metal = new THREE.MeshStandardMaterial({ map: paint('metal', '#33383e'), roughness: 0.5, metalness: 0.35 });
     this.brass = new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.3, metalness: 0.5 });
+    this.wood = new THREE.MeshStandardMaterial({ map: paint('wood', '#6e4325'), roughness: 0.65 });
+    this.cloth = new THREE.MeshStandardMaterial({ map: paint('cloth', '#8c7c5e'), roughness: 1 });
+    this.wraps = new THREE.Group();
+    this.scopes = { field: new THREE.Group(), quick: makeScope('quick', this.metal), long: makeScope('long', this.metal) };
     const looks = {
-      Green_Sniper_02: new THREE.MeshStandardMaterial({ map: wood(), roughness: 0.65 }),
+      Green_Sniper_02: this.wood,
       Black_Sniper02: this.metal,
       Silver_Sniper02: new THREE.MeshStandardMaterial({ color: 0xaab2ba, roughness: 0.35, metalness: 0.4 }),
     };
@@ -124,7 +96,9 @@ export class RifleModel {
     this.magazine = this.makeMagazine();
     this.left = makeHand('left');
     this.right = makeHand('right');
-    this.gun.add(this.left, this.right, this.magazine);
+    this.hands = [this.left, this.right];
+    this.gun.add(...this.hands, this.magazine, this.wraps, ...Object.values(this.scopes));
+    this.addWraps();
 
     new GLTFLoader().load(encodeURI(FILE), ({ scene }) => {
       const parts = [];
@@ -137,6 +111,10 @@ export class RifleModel {
         // The bolt handle, its knob and the back end of the bolt
         const bolt = pullOut(part.geometry, (c) => c.z > 0.3 && c.z < 0.85 && c.y > -0.2 && c.y < 0.2);
         pullOut(part.geometry, (c) => c.z > -0.2 && c.z < 0.1 && c.y < -0.4);   // replaced by our own magazine
+        const scope = new THREE.Mesh(pullOut(part.geometry, (c) => c.y > 0.25), this.metal);   // so it can be swapped
+        scope.scale.setScalar(SCALE);
+        scope.position.z = SHIFT;
+        this.scopes.field.add(scope);
         const mesh = new THREE.Mesh(bolt, new THREE.MeshStandardMaterial({ color: 0x9aa3ab, roughness: 0.35, metalness: 0.45 }));
         mesh.position.copy(BOLT_AXIS).negate();
         const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 12).rotateX(Math.PI / 2), mesh.material);
@@ -149,7 +127,6 @@ export class RifleModel {
       scene.scale.setScalar(SCALE);
       scene.position.set(0, 0, SHIFT);
       this.gun.add(scene);
-      this.addWraps();
       this.loaded = true;
     }, undefined, () => {                            // a missing file should not stop the game
       const plain = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 1.1), looks.Green_Sniper_02);
@@ -198,14 +175,33 @@ export class RifleModel {
   }
 
   addWraps() {
-    const look = new THREE.MeshStandardMaterial({ map: cloth(), roughness: 1 });
     const band = new THREE.BoxGeometry(0.047, 0.052, 0.026);
     for (let i = 0; i < 4; i++) {
-      const wrap = new THREE.Mesh(band, look);
+      const wrap = new THREE.Mesh(band, this.cloth);
       wrap.position.set(0, -0.022, -0.115 - i * 0.025);
       wrap.rotation.set(0.12 * (i % 2 ? 1 : -1), 0, (i % 3 - 1) * 0.05);
-      this.gun.add(wrap);
+      this.wraps.add(wrap);
     }
+  }
+
+  // Puts the chosen scope and looks on.
+  fit({ scope, wrap, wood, metal }) {
+    for (const [id, group] of Object.entries(this.scopes)) group.visible = id === scope.id;
+    this.wood.map = paint('wood', wood.paint);
+    this.metal.map = paint('metal', metal.paint);
+    this.wraps.visible = !!wrap.paint;
+    if (wrap.paint) this.cloth.map = paint('cloth', wrap.paint);
+  }
+
+  // For the workbench: the gun alone, lying still
+  rest() {
+    this.gun.position.set(0, 0, 0);
+    this.gun.rotation.set(0, 0, 0);
+    this.bolt.rotation.z = this.bolt.position.z = 0;
+    this.magazine.position.copy(this.magHome);
+    this.magazine.rotation.set(0, 0, 0);
+    this.rounds.visible = true;
+    this.flash.visible = false;
   }
 
   fire() { this.back = 1; this.flashTime = 0.05; }
@@ -250,7 +246,7 @@ export class RifleModel {
   }
 
   update(dt, weapon, player) {
-    this.holder.visible = !weapon.scoped;
+    this.holder.visible = !weapon.scoped && this.low < 1;
     const up = weapon.raise * weapon.raise * (3 - 2 * weapon.raise);
     this.holder.position.lerpVectors(HIP, EYE, up);
 
@@ -259,6 +255,8 @@ export class RifleModel {
     const bob = Math.min(1, pace / 4) * (1 - up);
     this.holder.position.x += Math.sin(this.walk) * 0.008 * bob;
     this.holder.position.y -= Math.abs(Math.cos(this.walk)) * 0.01 * bob;
+    const away = this.low * this.low;
+    this.holder.position.y -= away * 0.42;
     this.back *= Math.exp(-dt * 9);
 
     const p = this.pose(weapon.job), low = 1 - up;
@@ -268,20 +266,20 @@ export class RifleModel {
       p.onBolt * 0.075 * low + p.tilt * 0.11 + p.tap * -0.004,
       this.back * 0.09 - p.onBolt * 0.13 * low - p.tilt * 0.12 + jolt);
     this.gun.rotation.set(
-      this.back * 0.09 + p.tilt * 0.34 - p.onBolt * 0.05 * low,
+      away * -0.7 + this.back * 0.09 + p.tilt * 0.34 - p.onBolt * 0.05 * low,
       p.tilt * -0.12,
       p.onBolt * 0.3 * low - p.tilt * 0.85);
 
     this.bolt.rotation.z = p.lift * BOLT_LIFT;
     this.bolt.position.z = p.slide * BOLT_TRAVEL;
 
-    const away = new THREE.Vector3().addScaledVector(MAG_BELOW, p.magOpen - p.magFar).addScaledVector(MAG_POUCH, p.magFar);
-    this.magazine.position.copy(this.magHome).add(away);
+    const gone = new THREE.Vector3().addScaledVector(MAG_BELOW, p.magOpen - p.magFar).addScaledVector(MAG_POUCH, p.magFar);
+    this.magazine.position.copy(this.magHome).add(gone);
     this.magazine.rotation.set(p.magOpen * 0.2, 0, p.magFar * 0.5);
     this.rounds.visible = p.fresh;
 
     // Left hand: from the wood to the magazine, and along with it
-    this.left.position.lerpVectors(FRONT_GRIP, MAG_HOLD, p.onMag).addScaledVector(away, p.onMag);
+    this.left.position.lerpVectors(FRONT_GRIP, MAG_HOLD, p.onMag).addScaledVector(gone, p.onMag);
     this.left.position.y -= p.tap * 0.035;
     this.left.rotation.set(p.onMag * 0.15, 0, p.magFar * 0.4);
 

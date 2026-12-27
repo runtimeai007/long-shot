@@ -2,7 +2,7 @@
  
 A futuristic 3D shooting game with sniping at its heart, played in the browser with an Xbox controller.
  
-**Status:** in development. Stage 4 of 8 (the first mission) is ready to test.
+**Status:** in development. Stage 5 of 8 (saving, menus, the sidearm and the workbench) is ready to test.
  
 ## Story
  
@@ -21,13 +21,11 @@ In 2150, a corrupted program called the Foreman takes over the mining robots on 
  
 ## How to play
  
-Once the first stage is published:
- 
 1. Connect an Xbox controller.
 2. Open the game's GitHub Pages link in Chrome or Edge.
 3. Press any button on the controller.
  
-## Controls (planned)
+## Controls
  
 | Button | Action |
 | --- | --- |
@@ -40,6 +38,12 @@ Once the first stage is published:
 | D-pad | Left and right: zoom. Up and down: zero distance |
 | A / B / X / Y | Jump / Crouch / Reload, or hold to use / Mark a target (planned) |
 | Menu | Pause and settings |
+ 
+You can change the buttons in Settings, under Controls.
+ 
+## Saving
+ 
+Progress is saved in the browser by itself: rank, stars, guns and the last checkpoint. It stays on that computer and in that browser. Clearing the browser's data erases it.
  
 ## Troubleshooting
  

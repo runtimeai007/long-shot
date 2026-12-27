@@ -5,7 +5,11 @@
 export const WEAPONS = {
   surveyor: {
     name: 'Surveyor',
+    note: 'Your old rifle. Every scratch, I can name.',
+    round: 'shell',              // the drawing used for ammo on screen
     magazine: 5,
+    power: 1,                    // damage. Scouts need 3, and a hit on the eye counts three times.
+    looksThrough: true,          // has a scope. Without one, Wren uses the sights on top.
     // What Wren's hands do, and when. The animation, sounds and rumble all follow these times,
     // so changing a number here keeps them together. Steps must stay in order.
     moves: {
@@ -23,5 +27,26 @@ export const WEAPONS = {
     recoil: { scopedMils: 13, hipMils: 45, sideMils: 4 },
     hipSpreadMils: 14,           // firing without the scope is much less accurate
     rumble: { strong: 1, weak: 0.7, ms: 230 },
+  },
+  spark: {
+    name: 'Spark',
+    note: 'Built it from a kettle and a welder. Good for close trouble.',
+    round: 'cell',
+    magazine: 10,
+    power: 0.5,
+    looksThrough: false,
+    moves: { reload: { time: 1.55, steps: { magOut: 0.4, magIn: 1.05, magTap: 1.2 } } },
+    fireGap: 0.16,               // shortest time between two shots
+    muzzleSpeed: 260,
+    drag: 0.0012,
+    zooms: [1.35],
+    zero: { start: 50, min: 50, max: 50, step: 50 },
+    scopeTime: 0.13,
+    swayMils: 1.2,
+    breathTime: 4.5,
+    recoil: { scopedMils: 11, hipMils: 16, sideMils: 5 },
+    aimSpreadMils: 1.5, hipSpreadMils: 11,
+    rumble: { strong: 0.35, weak: 0.6, ms: 90 },
+    glow: [0.5, 2.2, 5],         // color of the flying spark
   },
 };

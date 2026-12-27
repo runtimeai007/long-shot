@@ -43,7 +43,8 @@ export class Graphics {
     }
     this.composer = new EffectComposer(this.renderer,
       new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: smoothing }));
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.drawing = new RenderPass(this.scene, this.camera);
+    this.composer.addPass(this.drawing);
     this.bloomPass = bloom > 0 ? new UnrealBloomPass(new THREE.Vector2(64, 64), bloom, 0.5, 1) : null;
     if (this.bloomPass) this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
@@ -65,6 +66,9 @@ export class Graphics {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
   }
+
+  // Draws another scene, such as the workbench. Without one, it draws the moon again.
+  show(scene = this.scene, camera = this.camera) { this.drawing.scene = scene; this.drawing.camera = camera; }
 
   describe() {
     const { width, height } = this.renderer.domElement;
@@ -90,9 +94,10 @@ export class Graphics {
   }
 
   // Gets every material in the scene ready now, so nothing stutters the first time it appears.
-  prepare() {
+  prepare(...others) {
     this.renderer.setRenderTarget(this.composer.renderTarget1);
     this.renderer.compile(this.scene, this.camera);
+    for (const { scene, camera } of others) this.renderer.compile(scene, camera);
     this.renderer.setRenderTarget(null);
   }
 

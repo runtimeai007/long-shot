@@ -5,16 +5,23 @@ const HINTS = [
   { pad: '[LT] + [\u25C0] [\u25B6] Zoom', keys: 'While aiming, [Wheel] Zoom', done: (now) => now.zoomed },
   { pad: '[LT] + [\u25B2] Raise zero to match range', keys: 'While aiming, [\u25B2] Raise zero to match range', done: (now) => now.dialed },
   { pad: 'Aim a little into the wind', keys: 'Aim a little into the wind', seconds: 6 },
+  { pad: '[RB] Switch gun', keys: '[Q] Switch gun', done: (now) => now.swapped },
 ];
 
-function drawKey(name) {
+export function drawKey(name) {
   const key = Object.assign(document.createElement('kbd'), { textContent: name });
   key.dataset.key = name;                            // A, B, X and Y get their own colors
   return key;
 }
 
+// Words in [brackets] are drawn as buttons.
+export function writeHint(box, text, rename = (name) => name) {
+  box.replaceChildren(...text.split(/\[|\]/).map((bit, i) => (i % 2 ? drawKey(rename(bit)) : bit)));
+}
+
 export class Hints {
-  constructor() {
+  constructor(buttons) {
+    this.buttons = buttons;
     this.box = document.getElementById('hint');
     this.step = 0;
     this.time = 0;
@@ -32,10 +39,9 @@ export class Hints {
 
   show(text) {
     if (this.box.hidden !== !text) this.box.hidden = !text;
-    if (text === this.shown) return;
-    this.shown = text;
-    // Words in [brackets] are drawn as buttons.
-    this.box.replaceChildren(...text.split(/\[|\]/).map((bit, i) =>
-      i % 2 ? drawKey(bit) : bit));
+    const pad = document.body.dataset.device === 'pad', key = text + pad + this.buttons.changes;   // the buttons may have been changed
+    if (key === this.shown) return;
+    this.shown = key;
+    writeHint(this.box, text, pad ? (name) => this.buttons.rename(name) : undefined);
   }
 }

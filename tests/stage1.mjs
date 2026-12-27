@@ -16,7 +16,7 @@ if (part === 'play') {
   await page.evaluate(() => press(0, 0)); await frames();
   await tap(0);
   check('A opens the menu', (await state()).screen === 'menu');
-  await tap(13); await tap(0);
+  for (const button of [13, 0, 13, 13, 0]) await tap(button);
   let s = await state();
   check('A starts the practice range', s.playing && s.screen === null, s);
   check('starting does not also jump', s.ground);
@@ -137,7 +137,7 @@ if (part === 'devices') {
   await page.reload(); await page.waitForFunction(() => window.gameReady);
   const v = await page.evaluate(() => game.settings.values);
   check('damaged save is repaired, good values kept', v.graphics === 'medium' && v.deadZone === 0.4 && v.mouseSpeed === 1 && v.stickSpeed === 2, v);
-  await page.click('#screen-start'); await page.click('#btn-range'); await frames(5);
+  await page.click('#screen-start'); await page.click('#btn-missions'); await page.click('#btn-range'); await frames(5);
   check('click starts', (await state()).playing);
   check('click captures the mouse', await page.evaluate(() => game.input.mouseLocked));
 }

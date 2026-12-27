@@ -5,6 +5,7 @@ export class Sound {
   constructor(settings) {
     this.settings = settings;
     this.ctx = null;
+    this.quiet = false;                            // true while a menu is open
     settings.onChange((key) => { if (key === 'volume') this.applyVolume(); });
   }
 
@@ -16,6 +17,7 @@ export class Sound {
       this.ctx = new Context();
       this.master = this.ctx.createGain();
       const limiter = this.ctx.createDynamicsCompressor();
+      this.out = limiter;                          // music and voices have their own volume
       this.master.connect(limiter).connect(this.ctx.destination);
       this.applyVolume();
       this.makeNoise();
@@ -24,10 +26,16 @@ export class Sound {
     }
     this.ctx.resume().catch(() => { /* a click will try again */ });
   }
-  pause() { this.ctx?.suspend(); }
+  // In menus the game goes quiet, but music and button sounds still play.
+  hush(on) { this.quiet = on; this.applyVolume(); }
+  sleep(on) { if (on) this.ctx?.suspend(); else this.ctx?.resume().catch(() => { /* a click will try again */ }); }
   get ready() { return this.ctx?.state === 'running'; }
 
-  applyVolume() { if (this.ctx) this.master.gain.value = this.settings.get('volume') ** 1.5; }
+  applyVolume() {
+    if (!this.ctx) return;
+    this.master.gain.setTargetAtTime(this.settings.get('volume') ** 1.5, this.ctx.currentTime, 0.02);
+    for (const gain of [this.windGain, this.humGain]) if (this.quiet) gain?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
+  }
 
   makeNoise() {
     const length = this.ctx.sampleRate * 3;
@@ -77,6 +85,15 @@ export class Sound {
     this.tone(t, 1.0, 0.3, 150, 42);                         // thump in the chest
     this.hiss(t + 0.05, 0.22, 2.4, 'lowpass', 1100, 160);    // echo rolling away
     this.hiss(t + 0.55, 0.1, 1.9, 'lowpass', 700, 130);      // echo coming back from the hills
+  }
+  // The Spark: a sharp electric snap
+  zap() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.tone(t, 0.32, 0.16, 1900, 210, 'sawtooth');
+    this.tone(t, 0.5, 0.14, 420, 70);
+    this.hiss(t, 0.55, 0.09, 'highpass', 2600, 1400);
+    this.hiss(t + 0.03, 0.12, 0.7, 'lowpass', 1500, 220);
   }
   // One sound for each thing the hands do, named like the steps in data/weapons.js.
   handle(step) {
@@ -189,10 +206,10 @@ export class Sound {
     const turn = this.turn, buffer = await this.loadVoice(file);
     if (!buffer || turn !== this.turn) return;       // another line took over while this one loaded
     const gain = this.ctx.createGain();
-    gain.gain.value = loud * 1.5;
+    gain.gain.value = loud * 1.1;
     this.talking = this.ctx.createBufferSource();
     this.talking.buffer = buffer;
-    this.talking.connect(gain).connect(this.master);
+    this.talking.connect(gain).connect(this.out);
     this.talking.start();
   }
   stopVoice() {

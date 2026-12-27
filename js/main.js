@@ -8,9 +8,13 @@ import { Player } from './player.js';
 import { FpsCounter } from './fps.js';
 import { ControllerTest } from './controller-test.js';
 import { Ui } from './ui.js';
-import { WEAPONS } from '../data/weapons.js';
-import { Weapon } from './weapon.js';
-import { RifleModel } from './rifle-model.js';
+import { Buttons } from './buttons.js';
+import { ControlsPage } from './controls-page.js';
+import { Progress } from './progress.js';
+import { Arms } from './arms.js';
+import { Bench } from './bench.js';
+import { BenchPage } from './bench-page.js';
+import { Music } from './music.js';
 import { ScopeView } from './scope-view.js';
 import { Bullets } from './bullets.js';
 import { Casings } from './casings.js';
@@ -27,9 +31,10 @@ import { Vitals } from './vitals.js';
 import { Radio } from './radio.js';
 import { Markers } from './markers.js';
 import { Mission } from './mission.js';
-import { MISSIONS } from '../data/missions.js';
+import { MISSIONS, COMING } from '../data/missions.js';
 import { ENEMIES, LEVELS, WREN } from '../data/enemies.js';
 import { VOICES } from '../data/voices.js';
+import { RANKS } from '../data/ranks.js';
 
 const STEP = 1 / 120;             // physics runs 120 small steps per second
 const LONGEST_FRAME = 0.1;        // after a freeze, do not try to catch up all at once
@@ -37,7 +42,9 @@ const LONGEST_FRAME = 0.1;        // after a freeze, do not try to catch up all 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
 const settings = new Settings();
-const input = new Input(canvas, settings);
+const progress = new Progress();
+const buttons = new Buttons();
+const input = new Input(canvas, settings, buttons);
 const ui = new Ui(settings);
 const world = makeWorld();
 const camera = new PerspectiveCamera(70, 1, 0.05, 6000);
@@ -51,19 +58,19 @@ const bolts = new Bolts(world.scene, world);
 const bullets = new Bullets(world.scene, world, targets, drones);
 const effects = new Effects(world.scene);
 const casings = new Casings(world.scene);
-const weapon = new Weapon(WEAPONS.surveyor, camera);
-const rifle = new RifleModel(camera);
+const arms = new Arms(camera, progress);
 const scopeView = new ScopeView();
 const sound = new Sound(settings);
+const music = new Music(sound, settings);
 const rumble = new Rumble(input, settings);
 const hud = new Hud();
-const hints = new Hints();
+const hints = new Hints(buttons);
 const vitals = new Vitals();
 const radio = new Radio(settings, sound);
 const markers = new Markers(camera);
 let mission = null;               // null on the practice range
 let shaking = 0;                  // seconds of camera shake left
-const learned = { scoped: false, shots: 0, zoomed: false, dialed: false };
+const learned = { scoped: false, shots: 0, zoomed: false, dialed: false, swapped: false };
 
 function makeGraphics() {
   try {
@@ -79,6 +86,10 @@ settings.onChange((key, value) => { if (key === 'graphics') graphics.apply(value
 
 const fps = new FpsCounter(settings, () => graphics.describe());
 const test = new ControllerTest(input, settings, () => ui.show('controls'));
+const controls = new ControlsPage(buttons, input);
+const bench = new Bench(world.scene.environment);
+const benchPage = new BenchPage({ progress, arms, bench, sound });
+benchPage.onChange = () => ui.showRank(progress);
 
 // ---------- What happens when things happen ----------
 // How far left (-1) or right (1) of Wren something is, for stereo sound.
@@ -98,40 +109,45 @@ function aimedAt(from, dir) {
 }
 const farFrom = (point) => point.distanceTo(camera.position);
 
-weapon.on.fire = (from, dir) => {
-  bullets.fire(from, dir, weapon.data, aimedAt(from, dir));
-  mission?.shotFired();
-  rifle.fire();
-  sound.shot();
-  const { strong, weak, ms } = weapon.data.rumble;
-  rumble.play(strong, weak, ms);
-  learned.shots++;
-};
-weapon.on.step = (step) => {
-  sound.handle(step);
-  if (step === 'magIn' || step === 'boltDown') rumble.play(0.12, 0.3, 45);
-  if (step === 'boltBack') {
-    const { from, vel } = rifle.casingPath();
-    casings.throw(from, vel, player.pos.y);
-  }
-};
+for (const { weapon, model } of Object.values(arms.list)) {
+  weapon.on.fire = (from, dir) => {
+    bullets.fire(from, dir, weapon.data, aimedAt(from, dir));
+    mission?.shotFired();
+    model.fire();
+    if (weapon.data.glow) sound.zap(); else sound.shot();
+    const { strong, weak, ms } = weapon.data.rumble;
+    rumble.play(strong, weak, ms);
+    learned.shots++;
+  };
+  weapon.on.step = (step) => {
+    sound.handle(step);
+    if (step === 'magIn' || step === 'boltDown') rumble.play(0.12, 0.3, 45);
+    if (step === 'boltBack') {
+      const { from, vel } = model.casingPath();
+      casings.throw(from, vel, player.pos.y);
+    }
+  };
+  weapon.on.dial = () => sound.dial();
+  weapon.on.heartbeat = () => { sound.heartbeat(); rumble.play(0.28, 0.05, 90); };
+}
+arms.onSwap = () => { sound.handle('magOut'); learned.swapped = true; };
 casings.onLand = () => sound.casing();
-weapon.on.dial = () => sound.dial();
-weapon.on.heartbeat = () => { sound.heartbeat(); rumble.play(0.28, 0.05, 90); };
 
 bullets.onHit = ({ target, point, distance }) => {
   effects.sparks(point, distance);
   sound.ring(distance, target.radius, panOf(point));
   rumble.play(0.1, 0.45, 70);
   mission?.plateHit(target, distance);
-  hud.hit(target);
+  const before = progress.rank, points = mission ? 0 : progress.hitPlate(target.distance);
+  hud.hit(target, points);
+  if (progress.rank > before) hud.toast(`New rank: ${RANKS[progress.rank].name}`, true);
 };
 bullets.onRobotHit = (report) => {
   const { target, point, distance, broke } = report, pan = panOf(point);
   effects.sparks(point, distance);
   if (broke) { effects.burst(target.center, distance); sound.burst(distance, pan); rumble.play(0.45, 0.6, 160); }
   else { sound.clank(distance, pan); rumble.play(0.1, 0.4, 70); }
-  mission?.scoutHit(distance, broke);
+  mission?.scoutHit(distance, broke, report.area);
   hud.robotHit(report);
 };
 bullets.onMiss = (report) => {
@@ -178,6 +194,7 @@ function preyOf(drone) {
 const look = new Vector3(), far = new Vector3();
 let range = 0, rangeWait = 0;
 function measure(dt) {
+  const { weapon } = arms;
   rangeWait -= dt;
   if (!weapon.scoped || rangeWait > 0) return;
   rangeWait = 0.12;
@@ -190,14 +207,16 @@ function measure(dt) {
 // ---------- Playing and pausing ----------
 let ready = false;
 let onRange = false;
+let trying = '';                  // the gun being tried out from the workbench
 
 // Puts everything back to how it was before a mission or practice.
 function clearAll() {
   mission = null;
   onRange = false;
+  trying = '';
   drones.clear(); bolts.clear(); bullets.clear(); radio.clear();
   vitals.refill();
-  weapon.reset();
+  arms.reset();
   shaking = 0;
   wind.strength = 1;
   world.setBeacon(1);
@@ -211,31 +230,83 @@ function clearAll() {
 
 function startRange() { clearAll(); onRange = true; play(); }
 
-function startMission(data) {
+// saved: a checkpoint from an earlier visit, to go on from there
+function startMission(data, level = settings.get('level'), saved = null) {
   clearAll();
-  const level = settings.get('level');
   drones.data = { ...ENEMIES.scout, ...LEVELS[level].scout };
   vitals.data = { ...WREN, ...LEVELS[level].wren };
-  mission = new Mission(data, { level, player, weapon, targets, drones, bolts, bullets, radio, world, wind, vitals, sound,
+  mission = new Mission(data, { level, player, arms, weapon: arms.rifle.weapon, targets, drones, bolts, bullets, radio, world, wind, vitals, sound,
     shake(seconds) { shaking = seconds; rumble.play(0.9, 0.6, seconds * 700); } });
   mission.on.checkpoint = () => hud.toast('Checkpoint', true);
+  mission.on.save = (spot) => progress.keepCheckpoint(data.id, level, data.steps.length, spot);
   mission.on.stepDone = () => sound.chime();
   mission.on.tooSlow = () => { hud.toast('Too slow. Again!', false); sound.shieldBroken(); };
   mission.on.failed = (reason) => finish({ won: false, reason, data });
-  mission.on.done = (result) => finish({ won: true, result, data, level: LEVELS[level].label });
+  mission.on.done = (result) => {
+    const gained = progress.finishMission(data.id, level, result);
+    finish({ won: true, result, data, gained, best: progress.mission(data.id), level: LEVELS[level].label });
+  };
+  if (saved) mission.resume(saved);
   play();
   if (sound.ctx) for (const { file } of Object.values(VOICES)) sound.loadVoice(file);
 }
 
 function finish(outcome) {
   stopPlaying();
-  weapon.raise = 0;                                  // lowers the scope for the picture behind the page
+  arms.weapon.raise = 0;                             // lowers the scope for the picture behind the page
   radio.clear();
+  ui.showRank(progress);
   ui.showEnd(outcome);
+  music.play(true);
 }
 
 function retry() { mission.restart(); hud.clearToast(); play(); }
-function toMenu() { clearAll(); ui.show('menu'); }
+
+function openMenu() {
+  sound.start();
+  sound.hush(true);
+  music.play(true);
+  $('btn-continue').hidden = !progress.started;
+  ui.showRank(progress);
+  ui.show('menu');
+}
+function openMissions() {
+  ui.buildMissions(MISSIONS, COMING, progress, (data) => ui.showBriefing(data));
+  ui.showRank(progress);
+  ui.show('missions');
+}
+function openBench(weapon) {
+  music.play(true);
+  benchPage.open(weapon);
+  ui.showRank(progress);
+  ui.show('bench');
+}
+// Leaving a game: back to the workbench after trying a gun, or to the menu.
+function quit() {
+  const weapon = trying;
+  clearAll();
+  if (weapon) openBench(weapon); else openMenu();
+}
+
+// Goes on where the player stopped: at the last checkpoint, or in the mission list.
+function goOn() {
+  const spot = progress.checkpointIn(MISSIONS);
+  if (spot) startMission(spot.data, spot.level, spot.saved); else openMissions();
+}
+function newGame() {
+  progress.erase();
+  arms.fitAll();
+  ui.showBriefing(MISSIONS[0]);
+}
+// The practice range with the gun as it looks on the bench, even if it is not bought yet
+function tryIt() {
+  const { weapon, showing } = benchPage;
+  benchPage.close();
+  arms.show(weapon, showing);
+  startRange();
+  trying = weapon;
+  arms.held = weapon;
+}
 
 function play() {
   if (!ready) return;
@@ -245,6 +316,9 @@ function play() {
   input.clear();
   $('btn-checkpoint').hidden = !mission;
   sound.start();
+  sound.hush(false);
+  music.play(false);
+  scopeView.reticle = arms.reticle;
   if (input.device === 'keys') input.lockMouse();
 }
 
@@ -252,7 +326,7 @@ function stopPlaying() {
   input.playing = false;
   input.clear();
   input.unlockMouse();
-  sound.pause();
+  sound.hush(true);
 }
 
 function pause(notice = '') {
@@ -267,24 +341,40 @@ function pause(notice = '') {
 function back() {
   if (ui.screen === 'pause') play();
   else if (ui.screen === 'test') ui.show('controls');
-  else if (ui.screen === 'settings' || ui.screen === 'controls') ui.show(mission || onRange ? 'pause' : 'menu');
-  else if (ui.screen === 'brief') ui.show('menu');
+  else if (ui.screen === 'controls') { controls.leave(); ui.show(fromSettings ? 'settings' : 'pause'); }
+  else if (ui.screen === 'settings') ui.show(mission || onRange ? 'pause' : 'menu');
+  else if (ui.screen === 'brief') openMissions();
+  else if (ui.screen === 'bench') { benchPage.close(); openMenu(); }
+  else if (ui.screen === 'new' || ui.screen === 'missions') openMenu();
 }
+let fromSettings = false;                            // which page opened the controls
+function openControls(settingsPage) { fromSettings = settingsPage; ui.show('controls'); }
 
-$('screen-start').addEventListener('click', () => { if (ready) ui.show('menu'); });
-$('btn-mission').addEventListener('click', () => ui.showBriefing(MISSIONS[0]));
+$('screen-start').addEventListener('click', () => { if (ready) openMenu(); });
+$('btn-continue').addEventListener('click', goOn);
+$('btn-new').addEventListener('click', () => { if (progress.started) ui.show('new'); else ui.showBriefing(MISSIONS[0]); });
+$('btn-new-no').addEventListener('click', back);
+$('btn-new-yes').addEventListener('click', newGame);
+$('btn-missions').addEventListener('click', openMissions);
+$('btn-missions-bench').addEventListener('click', () => openBench());
+$('btn-missions-back').addEventListener('click', back);
+$('btn-bench').addEventListener('click', () => openBench());
+$('btn-bench-try').addEventListener('click', tryIt);
+$('btn-bench-back').addEventListener('click', back);
 $('btn-range').addEventListener('click', startRange);
 $('btn-menu-settings').addEventListener('click', () => ui.show('settings'));
-$('btn-menu-controls').addEventListener('click', () => ui.show('controls'));
-$('btn-controls').addEventListener('click', () => ui.show('controls'));
+$('btn-set-controls').addEventListener('click', () => openControls(true));
+$('btn-controls').addEventListener('click', () => openControls(false));
+$('btn-buttons-reset').addEventListener('click', () => controls.reset());
 $('btn-controls-back').addEventListener('click', back);
-$('btn-begin').addEventListener('click', () => startMission(MISSIONS[0]));
+$('btn-begin').addEventListener('click', () => startMission(ui.briefed));
 $('btn-brief-back').addEventListener('click', back);
 $('btn-checkpoint').addEventListener('click', retry);
 $('btn-retry').addEventListener('click', retry);
 $('btn-again').addEventListener('click', () => startMission(mission.data));
-$('btn-end-menu').addEventListener('click', toMenu);
-$('btn-quit').addEventListener('click', toMenu);
+$('btn-end-menu').addEventListener('click', quit);
+$('btn-end-bench').addEventListener('click', () => { clearAll(); openBench(); });
+$('btn-quit').addEventListener('click', quit);
 $('btn-resume').addEventListener('click', play);
 $('btn-settings').addEventListener('click', () => ui.show('settings'));
 $('btn-settings-back').addEventListener('click', back);
@@ -305,7 +395,8 @@ document.addEventListener('pointerlockchange', () => {
   wasLocked = input.mouseLocked;
 });
 addEventListener('blur', () => pause());
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); sound.sleep(document.hidden); });
+addEventListener('mousemove', (e) => { if (ui.screen === 'bench' && e.buttons === 1) bench.rotate(e.movementX * 0.008, e.movementY * 0.006); });
 
 input.onDisconnect = () => pause('Controller disconnected. Plug it back in.');
 input.onConnect = () => ui.setNotice('');
@@ -318,7 +409,8 @@ let leftover = 0;
 function tick(dt, actions) {
   if (mission?.usable) actions.reload = false;       // the same button is used for the beacon
   player.look(actions, dt);
-  weapon.update(dt, actions, player);
+  arms.update(dt, actions, player);
+  const { weapon } = arms;
   leftover += dt;
   while (leftover >= STEP) {
     player.step(actions, STEP);
@@ -363,6 +455,7 @@ let signs = [];
 
 // The gun's sway and kick, plus a shake when something big happens
 function shaken() {
+  const { weapon } = arms;
   if (shaking <= 0) return weapon.offset;
   const size = Math.min(1, shaking) * 0.006, t = performance.now() / 1000;
   return { up: weapon.offset.up + Math.sin(t * 61) * size, side: weapon.offset.side + Math.sin(t * 47 + 1) * size };
@@ -391,17 +484,29 @@ function frame(now) {
     if (input.pressed(BTN.MENU)) pause();
   } else if (ui.screen === 'test') {
     test.update(dt);
+  } else if (ui.screen === 'controls' && controls.update(dt)) {
+    // The next press goes to the action being changed.
   } else {
     const menu = input.readMenu(dt);
     if (menu.step) ui.move(menu.step);
     if (menu.accept) ui.accept();
+    else if (menu.back && ui.screen === 'end') { /* nothing behind this page */ }
     else if (menu.back || (menu.menu && ui.screen === 'pause')) back();
   }
 
+  music.update();
+  if (ui.screen === 'bench') {
+    const [, , x, y] = input.pad.axes, push = (v) => (Math.abs(v) > 0.15 ? v : 0);
+    bench.rotate(push(x) * dt * 2.4, push(y) * dt * 1.6);
+    bench.update(dt, camera.aspect);
+  }
+  graphics.show(...(ui.screen === 'bench' ? [bench.scene, bench.camera] : []));
+
   if (input.playing) {
     $('mouse-hint').hidden = input.device === 'pad' || input.mouseLocked;
-    tick(dt, input.readActions(weapon));
+    tick(dt, input.readActions({ scoped: arms.weapon.aiming, aimScale: arms.weapon.aimScale }));
   }
+  const { weapon } = arms;
   const scenic = ui.screen === 'end' || (!mission && !onRange);
   if (scenic) showBase(now / 1000); else player.placeCamera(leftover / STEP, shaken());
   if (camera.fov !== weapon.fov) {
@@ -410,8 +515,8 @@ function frame(now) {
     camera.updateProjectionMatrix();
   }
   if (input.playing) markers.update(signs, weapon.scoped);
-  rifle.update(input.playing ? dt : 0, weapon, player);
-  if (scenic) rifle.holder.visible = false;
+  if (ui.screen !== 'bench') arms.draw(input.playing ? dt : 0, player);
+  if (scenic) arms.hide();
   scopeView.update(weapon);
   world.update(input.playing ? dt : dt * 0.3, camera, wind, canvas.height);
   graphics.setScoped(weapon.scoped);
@@ -425,11 +530,11 @@ function begin() {
   ready = true;
   world.sun.shadow.needsUpdate = true;               // include the shadows of the loaded models
   drones.add({ from: [150, 14, 12], around: [150, 14, 12], roam: [1, 1, 1] });
-  graphics.prepare();
+  graphics.prepare(bench);
   drones.clear();
   $('btn-start').textContent = 'Start';
   window.gameReady = true;
 }
 DefaultLoadingManager.onLoad = begin;
-window.game = { player, input, settings, graphics, ui, weapon, bullets, targets, wind, sound, rumble, rifle, casings, world, camera, drones, bolts, vitals, radio, tick, startRange, startMission, missions: MISSIONS, get mission() { return mission; } };   // for tests and the browser console
+window.game = { player, input, settings, graphics, ui, bullets, targets, wind, sound, rumble, arms, progress, buttons, bench, benchPage, music, casings, world, camera, drones, bolts, vitals, radio, tick, startRange, startMission, missions: MISSIONS, get mission() { return mission; }, get weapon() { return arms.weapon; }, get rifle() { return arms.rifle.model; } };   // for tests and the browser console
 requestAnimationFrame(frame);

@@ -2,7 +2,9 @@
 import { SETTINGS } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ['start', 'menu', 'brief', 'end', 'pause', 'controls', 'settings', 'test'];
+const SCREENS = ['start', 'menu', 'new', 'missions', 'bench', 'brief', 'end', 'pause', 'controls', 'settings', 'test'];
+// The three stars of a mission: the word beside it, and its name in the saved progress
+const STARS = [['Finish', 'done'], ['Miss nothing', 'star'], ['Beat hard', 'hard']];
 
 // A drawing from the list at the top of index.html
 export function icon(name) {
@@ -23,6 +25,17 @@ function listGoals(box, goals, done, current = -1) {
   }));
 }
 
+// Three stars. won says which ones the player has.
+function listStars(box, won) {
+  box.replaceChildren(...STARS.map(([text, key]) => {
+    const item = document.createElement('li');
+    item.classList.toggle('won', won[key]);
+    item.append(icon('star'), text);
+    return item;
+  }));
+}
+const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+
 export class Ui {
   constructor(settings) {
     this.settings = settings;
@@ -30,8 +43,10 @@ export class Ui {
     this.lastFocus = {};
     this.buildSettings();
     // Pointing at a button with the mouse chooses it, just like the controller does.
-    addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') e.target.closest?.('button[data-nav]')?.focus(); });
-    $('screen-menu').addEventListener('focusin', (e) => this.juno(e.target.dataset.note));
+    // A mouse lying still must not take over while the controller is used.
+    addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse' && document.body.dataset.device !== 'pad') e.target.closest?.('button[data-nav]')?.focus(); });
+    $('screen-menu').addEventListener('focusin', (e) => this.juno('menu-note', e.target.dataset.note));
+    $('screen-missions').addEventListener('focusin', (e) => this.showMission(e.target));
     addEventListener('keydown', (e) => {
       if (!this.screen || this.screen === 'test') return;
       const step = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.code];
@@ -44,7 +59,7 @@ export class Ui {
   // Pass null to hide every screen and show the game.
   show(name) {
     if (this.screen) this.lastFocus[this.screen] = document.activeElement;
-    const deeper = ['settings', 'controls', 'test', 'brief'].includes(this.screen);
+    const deeper = ['settings', 'controls', 'test', 'brief', 'new', 'missions', 'bench'].includes(this.screen);
     this.screen = name;
     for (const s of SCREENS) $('screen-' + s).hidden = s !== name;
     $('hud').hidden = name !== null;
@@ -57,6 +72,7 @@ export class Ui {
   }
 
   items() { return [...$('screen-' + this.screen).querySelectorAll('[data-nav]')].filter((el) => !el.hidden); }
+  onMove() {}
 
   move(step) {
     const items = this.items();
@@ -76,6 +92,8 @@ export class Ui {
     if (el.type === 'range') by > 0 ? el.stepUp() : el.stepDown();
     else if (el.type === 'checkbox') el.checked = by > 0;
     else if (el.tagName === 'SELECT') el.selectedIndex = Math.min(el.options.length - 1, Math.max(0, el.selectedIndex + by));
+    else if (el.className === 'slot') { el.dispatchEvent(new CustomEvent('nudge', { detail: by })); return; }
+    else if (el.parentElement.className === 'across') { (by > 0 ? el.nextElementSibling : el.previousElementSibling)?.focus(); return; }
     else return;
     el.dispatchEvent(new Event('input'));
   }
@@ -91,10 +109,10 @@ export class Ui {
   }
 
   // Juno's note about the chosen menu button
-  juno(note) {
-    if (!note || $('menu-note').textContent === note) return;
-    $('menu-note').textContent = note;
-    const paper = $('menu-note').parentElement;
+  juno(id, note) {
+    if (!note || $(id).textContent === note) return;
+    $(id).textContent = note;
+    const paper = $(id).parentElement;
     paper.classList.remove('new');
     void paper.offsetWidth;                          // lets the little movement play again
     paper.classList.add('new');
@@ -151,8 +169,45 @@ export class Ui {
     this.settings.onChange(() => updaters.forEach((update) => update()));
   }
 
+  // Rank, stars and the bar to the next rank. Several pages show it.
+  showRank(progress) {
+    const { name, share, next } = progress.rankView;
+    for (const box of document.querySelectorAll('.rank')) {
+      const [title, stars, bar] = box.children;
+      title.textContent = name;
+      stars.textContent = `${progress.stars} ★`;
+      bar.firstChild.style.width = `${share * 100}%`;
+      bar.title = next ? `Next: ${next}` : '';
+    }
+  }
+
+  // The mission list. A mission opens once the one before it is finished.
+  buildMissions(missions, coming, progress, start) {
+    this.missionInfo = new Map();
+    const all = [...missions, ...(coming ? [coming] : [])];
+    $('mission-list').replaceChildren(...all.map((m, i) => {
+      const button = document.createElement('button'), open = m.steps && (i === 0 || progress.mission(missions[i - 1].id).done);
+      button.dataset.nav = '';
+      button.id = 'mission-' + m.number;
+      button.textContent = `${m.number}. ${m.title}`;
+      button.classList.toggle('locked', !open);
+      if (open) button.addEventListener('click', () => start(m));
+      this.missionInfo.set(button, { note: open ? m.briefing : m.steps ? `Finish ${missions[i - 1].title} first.` : m.note, best: open && progress.mission(m.id) });
+      return button;
+    }));
+  }
+  showMission(el) {
+    const { note = el.dataset.note, best } = this.missionInfo.get(el) || {};
+    this.juno('missions-note', note);
+    $('missions-stars').hidden = !best;
+    if (best) listStars($('missions-stars'), best);
+    $('missions-best').textContent = best?.done ? `Best ${clock(best.time)}, ${best.accuracy}%` : '';
+  }
+
   // The page before a mission starts
-  showBriefing({ title, briefing, objectives, bonus }) {
+  showBriefing(data) {
+    const { title, briefing, objectives, bonus } = data;
+    this.briefed = data;
     $('brief-title').textContent = title;
     $('brief-text').textContent = briefing;
     $('brief-star').textContent = bonus;
@@ -167,24 +222,26 @@ export class Ui {
   }
 
   // The page after a mission, won or lost
-  showEnd({ won, reason, result, data, level }) {
+  // best: which stars the player has now. gained: points and maybe a new rank.
+  showEnd({ won, reason, result, data, level, best, gained }) {
     $('end-title').textContent = data.title;
     $('end-text').textContent = won ? data.ending : reason;
     $('end-stamp').textContent = won ? 'Complete' : 'Failed';
     $('end-stamp').classList.toggle('lost', !won);
-    $('end-rows').hidden = $('end-star').hidden = !won;
+    $('end-rows').hidden = $('end-stars').hidden = $('btn-end-bench').hidden = !won;
+    $('end-rank').hidden = !gained?.newRank;
     $('btn-retry').hidden = won;
     $('btn-again').textContent = won ? 'Play again' : 'Start over';
     if (won) {
-      const { time, shots, accuracy, longest, misses, star } = result;
-      const rows = { Level: level, Time: `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`, Shots: shots, Accuracy: accuracy + '%', 'Longest hit': Math.round(longest) + ' m' };
+      const { time, accuracy, longest } = result;
+      const rows = { Level: level, Time: clock(time), Accuracy: accuracy + '%', 'Longest hit': Math.round(longest) + ' m', Points: '+' + gained.points };
       $('end-rows').replaceChildren(...Object.entries(rows).map(([name, value]) => {
         const row = document.createElement('div');
         row.append(Object.assign(document.createElement('dt'), { textContent: name }), Object.assign(document.createElement('dd'), { textContent: value }));
         return row;
       }));
-      $('end-star').classList.toggle('won', star);
-      $('end-star-text').textContent = star ? 'Not one miss!' : `${misses} missed. Needs 0`;
+      listStars($('end-stars'), best);
+      $('end-rank').textContent = `New rank: ${gained.newRank}!`;
     }
     this.show('end');
   }

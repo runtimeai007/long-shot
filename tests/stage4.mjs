@@ -18,20 +18,21 @@ if (part === 'mission') {
   await frames(5);
   console.log('      skilled player:', JSON.stringify(run));
   check('a decent player finishes the mission', run.screen === 'end' && (await page.textContent('#end-stamp')) === 'Complete', run);
-  check('missed shots cost the star', run.score.misses > 0 && !(await page.evaluate(() => document.getElementById('end-star').classList.contains('won'))), run);
+  check('missed shots cost the star', run.score.misses > 0 && !(await page.evaluate(() => document.querySelector('#end-stars li:nth-child(2)').classList.contains('won'))), run);
   await page.waitForTimeout(300); await shot('s4-end');
   await tap(0); await frames(3);
   check('play again starts over', (await state()).playing && await page.evaluate(() => game.mission.index < 5 && game.mission.score.shots === 0));
   const best = await page.evaluate(() => play({ skill: 1, seed: 9 })); await frames(5);
   console.log('      perfect player:', JSON.stringify({ ...best, log: 0 }));
-  check('a perfect run earns the star', best.score.misses === 0 && await page.evaluate(() => document.getElementById('end-star').classList.contains('won')), best);
+  check('a perfect run earns the star', best.score.misses === 0 && await page.evaluate(() => document.querySelector('#end-stars li:nth-child(2)').classList.contains('won')), best);
   await shot('s4-star');
   const normal = await page.evaluate(() => { game.settings.set('level', 'normal'); game.startMission(game.missions[0]); return play({ skill: 0.9, seed: 3 }); }); await frames(5);
   console.log('      good player on normal:', JSON.stringify({ ...normal, log: 0 }));
   check('a good player can beat normal', normal.screen === 'end' && (await page.textContent('#end-stamp')) === 'Complete', normal);
-  await tap(13); await tap(0);
+  await tap(13); await tap(13); await tap(0);
   check('back to the menu', (await state()).screen === 'menu');
-  await tap(13); await tap(0); await frames(5);
+  for (const button of [13, 13, 0, 13, 13, 0]) await tap(button);
+  await frames(5);
   check('the practice range still works after a mission', (await state()).playing && await page.isHidden('#objective') && await page.isHidden('#vitals'));
 }
 

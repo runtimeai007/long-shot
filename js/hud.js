@@ -29,6 +29,7 @@ export class Hud {
     this.longest = 0;
     this.timer = 0;
     this.shells = [];
+    this.round = '';
     this.note = null;                                // which step the taped note shows
     const marks = Array.from({ length: 11 }, (_, i) => {
       const a = ((START + (SWEEP * i) / 10) * Math.PI) / 180, x = Math.sin(a), y = -Math.cos(a), inner = i % 5 ? 49 : 43;
@@ -39,10 +40,13 @@ export class Hud {
 
   // One cartridge for each round. Fired ones fly off to the side.
   ammo(weapon) {
-    const { magazine } = weapon.data, box = $('hud-ammo');
-    if (this.shells.length !== magazine) {
-      this.shells = Array.from({ length: magazine }, () => icon('shell'));
+    const { magazine, round } = weapon.data, box = $('hud-ammo');
+    if (this.shells.length !== magazine || this.round !== round) {
+      this.round = round;
+      box.dataset.round = round;
+      this.shells = Array.from({ length: magazine }, () => icon(round));
       box.replaceChildren(...this.shells);
+      box.removeAttribute('aria-label');
     }
     const words = weapon.job?.kind === 'reload' ? 'Reloading' : `${weapon.ammo} of ${magazine} rounds`;
     if (box.getAttribute('aria-label') === words) return;
@@ -121,10 +125,10 @@ export class Hud {
     $('flash').animate([{ opacity: 0.9 }, { opacity: 0 }], 450);
   }
 
-  hit(target) {
+  hit(target, points) {
     const best = target.distance > this.longest;
     this.longest = Math.max(this.longest, target.distance);
-    this.toast(`Hit at ${target.distance} m` + (best ? '. New best!' : ''), true);
+    this.toast(`Hit at ${target.distance} m` + (points ? `  +${points}` : best ? '. New best!' : ''), true);
   }
   miss(report) { const text = describeMiss(report); if (text) this.toast(text, false); }
 
