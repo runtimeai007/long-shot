@@ -230,9 +230,9 @@ if (part === 'buttons') {
   const sound = await page.evaluate(async () => {
     const { sound, music, settings } = game, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), out = { ready: sound.ready, menu: music.on };
     out.playing = music.next > sound.ctx.currentTime;
-    settings.set('volume', 0); await wait(400); out.effects = sound.master.gain.value < 0.01; out.stillMusic = music.gain.gain.value > 0.05;
-    settings.set('music', 0); await wait(800); out.off = music.gain.gain.value < 0.02;
-    settings.set('music', 0.5); game.startRange(); await wait(1200); out.game = !music.on && music.gain.gain.value < 0.03;
+    settings.set('volume', 0); await wait(400); out.effects = sound.master.gain.value < 0.01; out.stillMusic = music.gain.gain.value > 0.03;
+    settings.set('music', 0); await wait(800); out.off = music.gain.gain.value < 0.01;
+    settings.set('music', 0.5); game.startRange(); await wait(1200); out.game = !music.on && music.gain.gain.value < 0.01;
     return out;
   });
   check('music plays in menus and has its own slider', Object.values(sound).every(Boolean), sound);

@@ -2,6 +2,7 @@
 import { TUNES } from './tunes.js';
 
 const pitchOf = (key) => 440 * 2 ** ((key - 69) / 12);   // piano key number to pitch. 69 is the A above middle C.
+const FULL = 0.33;                                        // how loud the slider's 100% is. Music stays well under the voices.
 const AHEAD = 0.6;                                        // seconds of music that are always ready
 
 // The instruments of one tune. "at" is when a note starts, in seconds. "loud" goes from 0 to 1.
@@ -142,7 +143,7 @@ export class Music {
     this.sound = sound;
     this.settings = settings;
     this.on = false;
-    settings.onChange((key) => { if (key === 'music') this.level(0.1); if (key === 'tune') this.change(); });
+    settings.onChange((key) => { if (key === 'music') this.level(0.1); if (key === 'menuTune') this.change(); });
   }
 
   prepare() {
@@ -161,7 +162,7 @@ export class Music {
       old.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
       setTimeout(() => old.gain.disconnect(), 1500);
     }
-    this.tune = TUNES[this.settings.get('tune')];
+    this.tune = TUNES[this.settings.get('menuTune')];
     this.band = new Band(ctx, this.gain, noise, this.room);
     this.bar = 0;
     this.next = ctx.currentTime + 0.15;
@@ -169,7 +170,7 @@ export class Music {
 
   level(seconds) {
     if (!this.gain) return;
-    this.gain.gain.setTargetAtTime(this.on ? this.settings.get('music') ** 1.5 : 0, this.sound.ctx.currentTime, seconds);
+    this.gain.gain.setTargetAtTime(this.on ? this.settings.get('music') ** 1.5 * FULL : 0, this.sound.ctx.currentTime, seconds);
   }
   play(on) { if (on !== this.on) { this.on = on; if (on) this.change(); this.level(on ? 0.5 : 0.25); } }
 

@@ -1,5 +1,5 @@
-// All sounds are made by code for now, so there are no sound files to load or license.
-import { makeFoley } from './foley.js';
+// Shots, hits, wind and robots are made by code. Reloads (js/foley.js) and voices are sound files.
+import { loadFoley } from './foley.js';
 
 const SPEED_OF_SOUND = 343;
 
@@ -23,7 +23,7 @@ export class Sound {
       this.master.connect(limiter).connect(this.ctx.destination);
       this.applyVolume();
       this.makeNoise();
-      this.foley = makeFoley(this.ctx);
+      this.foley = loadFoley(this.ctx);
       this.startWind();
       this.startHum();
     }
@@ -131,23 +131,15 @@ export class Sound {
   tick() { if (this.ready) { const t = this.ctx.currentTime; this.tone(t, 0.09, 0.05, 2400, 2300, 'square'); } }
 
   // One sound for each thing the hands do, named like the steps in data/weapons.js.
-  // size: a small gun sounds higher than a big one.
-  handle(step, size = 1) {
-    const versions = this.ready && this.foley[step];
-    if (!versions) return;
+  handle(step, gun = 'surveyor') {
+    const versions = this.ready && this.foley[`${gun}-${step}`];
+    if (!versions?.length) return;
     const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
     source.buffer = versions[Math.floor(Math.random() * versions.length)];
-    source.playbackRate.value = (0.96 + Math.random() * 0.08) / size;
-    gain.gain.value = 0.62;
+    source.playbackRate.value = 0.98 + Math.random() * 0.04;
+    gain.gain.value = 0.8;
     source.connect(gain).connect(this.master);
     source.start();
-  }
-  // A battery waking up
-  wake() {
-    if (!this.ready) return;
-    const t = this.ctx.currentTime;
-    this.tone(t, 0.07, 0.24, 420, 1500, 'triangle');
-    this.tone(t + 0.13, 0.08, 0.3, 1500, 1520, 'sine');
   }
   casing(round) {
     if (!this.ready) return;
