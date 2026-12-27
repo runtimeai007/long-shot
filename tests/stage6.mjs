@@ -136,10 +136,10 @@ if (part === 'hands') {
   check('a click gives the gun a push that settles', spring.most > 0.005 && spring.most < 0.05 && spring.end < 0.0005, spring);
   // Every step in the data has a sound.
   await page.mouse.click(900, 300); await page.waitForTimeout(700);
-  const silent = await page.evaluate(async () => { const { WEAPONS } = await import('./data/weapons.js'); const { sound } = game; if (!sound.ready) return ['no sound'];
+  const silent = await page.evaluate(async () => { const { WEAPONS } = await import('./data/weapons.js'); const { sound } = game; if (!sound.ready) return ['no sound']; await sound.foley.ready;
     const steps = new Set(Object.values(WEAPONS).flatMap((w) => Object.values(w.moves).flatMap((m) => Object.keys(m.steps)))); sound.pulse(0.5); sound.boom(); sound.steam(); sound.wake(); sound.tick(); sound.casing('scatter');
-    return [...steps].filter((s) => { sound.handle(s); return !sound.foley[s]?.every((b) => Math.max(...b.getChannelData(0)) > 0.05); }); });
-  check('every hand step has a sound', silent.length === 0, silent);
+    return [...steps].filter((s) => { sound.handle(s); return sound.foley[s]?.length !== 3 || !sound.foley[s].every((b) => { const top = Math.max(...b.getChannelData(0)); return top > 0.1 && top < 0.95; }); }); });
+  check('every hand step has three clean sounds, never too loud', silent.length === 0, silent);
 }
 
 if (part === 'ranks') {
@@ -179,10 +179,11 @@ if (part === 'ranks') {
   // Music: each tune plays, changes at once, and stops with the game.
   await page.mouse.click(1000, 200); await page.waitForTimeout(500);
   const music = await page.evaluate(async () => {
-    const { music, settings, sound } = game, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), out = {};
-    for (const tune of ['watch', 'gear', 'sky']) { settings.set('tune', tune); const band = music.band; await wait(900); out[tune] = music.on && music.bar >= 1 && band !== null && music.next > sound.ctx.currentTime; }
-    out.level = music.gain.gain.value > 0.1; return out;
+    const { music, settings, sound } = game, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), out = { first: settings.get('menuTune') };
+    for (const tune of ['watch', 'gear', 'sky']) { settings.set('menuTune', tune); const band = music.band; await wait(900); out[tune] = music.on && music.bar >= 1 && band !== null && music.next > sound.ctx.currentTime; }
+    out.top = music.gain.gain.value; out.level = music.gain.gain.value > 0.03; return out;
   });
+  check('Gear up is the normal tune, and quiet', music.first === 'gear' && music.top < 0.15, music);
   check('all three tunes play', Object.values(music).every(Boolean), music);
 }
 

@@ -1,5 +1,5 @@
-// All sounds are made by code for now, so there are no sound files to load or license.
-import { makeFoley } from './foley.js';
+// Shots, hits, wind and robots are made by code. Reloads (js/foley.js) and voices are sound files.
+import { loadFoley } from './foley.js';
 
 const SPEED_OF_SOUND = 343;
 
@@ -23,7 +23,7 @@ export class Sound {
       this.master.connect(limiter).connect(this.ctx.destination);
       this.applyVolume();
       this.makeNoise();
-      this.foley = makeFoley(this.ctx);
+      this.foley = loadFoley(this.ctx);
       this.startWind();
       this.startHum();
     }
@@ -134,11 +134,11 @@ export class Sound {
   // size: a small gun sounds higher than a big one.
   handle(step, size = 1) {
     const versions = this.ready && this.foley[step];
-    if (!versions) return;
+    if (!versions?.length) return;
     const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
     source.buffer = versions[Math.floor(Math.random() * versions.length)];
     source.playbackRate.value = (0.96 + Math.random() * 0.08) / size;
-    gain.gain.value = 0.62;
+    gain.gain.value = 0.8;
     source.connect(gain).connect(this.master);
     source.start();
   }

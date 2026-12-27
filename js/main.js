@@ -63,7 +63,7 @@ const arms = new Arms(camera, progress);
 const scopeView = new ScopeView();
 const sound = new Sound(settings);
 const music = new Music(sound, settings);
-settings.onChange((key) => { if (key === 'tune' && ui.screen === 'settings') music.play(true); });   // so a new tune can be heard at once
+settings.onChange((key) => { if (key === 'menuTune' && ui.screen === 'settings') music.play(true); });   // so a new tune can be heard at once
 const rumble = new Rumble(input, settings);
 const hud = new Hud();
 const hints = new Hints(buttons);

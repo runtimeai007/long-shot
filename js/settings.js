@@ -23,7 +23,7 @@ export const SETTINGS = [
   { key: 'invertY', label: 'Flip up and down', type: 'toggle', start: false },
   { key: 'music', label: 'Music', type: 'range', start: 0.5, min: 0, max: 1, step: 0.1,
     show: (v) => (v === 0 ? 'Off' : Math.round(v * 100) + '%') },
-  { key: 'tune', label: 'Menu tune', type: 'choice', start: 'sky',
+  { key: 'menuTune', label: 'Menu tune', type: 'choice', start: 'gear',
     options: Object.entries(TUNES).map(([value, t]) => ({ value, label: t.label })) },
   { key: 'volume', label: 'Effects', type: 'range', start: 0.8, min: 0, max: 1, step: 0.1,
     show: (v) => (v === 0 ? 'Off' : Math.round(v * 100) + '%') },

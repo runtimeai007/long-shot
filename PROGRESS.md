@@ -2,7 +2,7 @@
 
 ## Now
 
-The list from his stage 5 feedback is built and waits for the player's test: menu music, ranks, reloads, two new guns, and workbench changes that save by themselves. Mission 2 comes after his answer.
+The player tried the new guns, reloads, ranks and music. Saving works, it runs at a stable 60 FPS, ranks make sense, and the reload movements are OK. He did not like the reload sounds ("scruffy"), picked the tune Gear up, and found the music too loud. The sounds and the music are changed and wait for his test. Mission 2 comes next.
 
 ## Done
 
@@ -54,22 +54,22 @@ What the mission has:
 - **Workbench:** the gun in 3D, turned with the right stick. Slots for scope (three, two bought with stars), reticle, wraps, wood and metal, and glow for the Spark. Looks unlock by rank. Try it takes the gun to the range before buying.
 - **Settings:** music, effects and voices each have a slider. All buttons can be changed, except Menu.
 
-**After stage 5: his feedback.** Not tested by the player yet.
+**After stage 5: his feedback.** Tested by the player: all good, except the reload sounds and the loud music. Both are changed since.
 
 - **Workbench saving:** he said the guns he changed were not saved. A look was only kept after pressing A, and the page did not make that clear. Now every look he has goes on and is saved as soon as it is picked, with a "Saved" stamp. Looks that need a higher rank say "Locked" and are not kept. Scopes that cost stars still need a button.
-- **Menu music:** three new tunes made by code: Big sky (calm), Night watch (tense) and Gear up (a beat). Settings, Menu tune switches them. He picks one, or none.
+- **Menu music:** he picked Gear up, which is now the normal tune. It plays about 10 dB quieter than before, at the same slider setting. Big sky and Night watch are still in Settings, under Menu tune.
 - **Ranks:** the menu shows the points to the next rank. The new Rank page shows where points come from and what each rank unlocks. The result page adds up the points, and the first points on the range explain themselves.
-- **Reloads:** new hand movements for the rifle and the Spark, with fingers that open and close, guns that get pushed by every click, and new sounds for every step.
+- **Reloads:** new hand movements for the rifle and the Spark, with fingers that open and close, and guns that get pushed by every click. The sounds are now short recordings of real latches, levers and gun parts, without the scraping noise of the old ones.
 - **Pulse carbine:** the assault rifle. 30 rounds, keeps firing while the trigger is held, and overheats if held too long.
 - **Scatter blaster:** the shotgun. Eight pellets, a pump, and red shells loaded one by one. Firing stops the loading. Strong up close, weak far away.
 - Both new guns are only on the practice range for now, where three harmless scouts come close to shoot at. Mission 1 still has the rifle and the Spark.
 
 ## Not confirmed yet
 
-- Whether stars, ranks and prices feel fair. Ask again once the game shows how to rank up.
-- Whether his guns and progress now stay saved on his computer. It works in the checks.
+- Whether stars and prices feel fair. He says ranking up makes sense now.
+- Which reload sounds he likes: "real" (in the game now) or "soft". He got a sample of both.
 - How hard each level is for a real player. Pretend players in `tests/balance.mjs`: a decent one fails Normal once or twice and needs 7 to 10 minutes. A beginner finishes Easy in about 7 minutes but cannot finish Normal. An expert fails Hard several times.
-- Frame rate with more scouts on screen, at the workbench, and with the two new guns
+- Frame rate with many more scouts on screen, as in later missions
 
 ## Known problems
 
@@ -79,7 +79,7 @@ What the mission has:
 
 ## Next
 
-1. Fix what he finds in the new guns, reloads, ranks and music. Make the tune he picks the normal one (`tune` in `js/settings.js`), and take out the others if he wants.
+1. Fix the reload sounds if he still does not like them.
 2. Then stage 6 in `PLAN.md`, starting with Mission 2, which gives out the Pulse carbine. Mission 4 gives out the Scatter blaster.
 
 Later: the night scope (with the first night mission), choosing Wren's look and a call sign, more workbench slots, more natural voices, and the stage 1 things the player wants to bring up.
@@ -101,7 +101,7 @@ Later: the night scope (with the first night mission), choosing Wren's look and 
 - Levels are in `data/enemies.js` (`LEVELS`). Enemies marked `only: 'hard'` in a mission stay away on the other levels.
 - The Y button (mark a target) is not built yet. It fits best with Mission 3.
 - `js/arms.js` holds the guns, switches between them and puts mods on. To add a gun: numbers in `data/weapons.js`, slots in `data/mods.js`, a model that extends `GunModel` (`js/gun-model.js`), and one line in `js/arms.js`. A mission's `guns` list says which ones Wren carries.
-- Hand movements are paths through a few poses (`js/motion.js`), timed by the steps in `data/weapons.js`. Every step name needs a sound in `js/foley.js`.
+- Hand movements are paths through a few poses (`js/motion.js`), timed by the steps in `data/weapons.js`. Every step name needs a sound: three files in `assets/guns`, listed in `js/foley.js` and mixed by `tools/make-gun-sounds.py`, which explains what it needs. Its last words `real` or `soft` choose the style.
 - Menu tunes are written out in `js/tunes.js`, played by `js/music.js`.
 - Mods are in `data/mods.js` and ranks and points in `data/ranks.js`. `js/progress.js` saves everything. When a mission's number of steps changes, old checkpoints for it are ignored.
 - The workbench is its own small 3D scene (`js/bench.js`). It borrows the gun from Wren's hands and gives it back.

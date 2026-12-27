@@ -14,3 +14,6 @@ Three.js 0.188.0 by the Three.js authors [MIT] https://threejs.org (license in v
 Font Saira Stencil One by The Saira Project Authors [OFL 1.1] https://github.com/Omnibus-Type/Saira (license in assets/fonts)
 Font Special Elite by Astigmatic [Apache-2.0] (license in assets/fonts)
 Radio voices made with the Kokoro-82M voice model by hexgrad [Apache-2.0] https://huggingface.co/hexgrad/Kokoro-82M (computer voices, changed for the game)
+Reload sounds mixed from CC0 recordings (changed for the game):
+- Impact Sounds and RPG Audio by Kenney [CC0] https://kenney.nl
+- Gun reload and lever recordings by authors on OpenGameArt [CC0], from the npm package game-sound-effects https://www.npmjs.com/package/game-sound-effects (it does not name each author)
