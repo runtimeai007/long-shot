@@ -159,6 +159,7 @@ kbd[data-key="Y"] { background: linear-gradient(#dba63a, #8f6410); border-radius
 
 .marker { position: fixed; left: 0; top: 0; width: 0; height: 0; color: #f2e4c2; }
 .marker[data-kind^="enemy"] { color: #f0672a; }
+.marker[data-kind^="friend"] { color: #58b8f2; }
 .marker i { position: absolute; left: -0.75rem; top: -0.6rem; width: 1.5rem; height: 1.2rem; background: currentColor; clip-path: polygon(50% 0, 100% 72%, 86% 100%, 50% 42%, 14% 100%, 0 72%); }
 .marker span { position: absolute; left: 0; bottom: 1.75rem; transform: translateX(-50%); font: 1.15rem var(--stencil); white-space: nowrap; color: #fff; text-shadow: 0 0 0.25rem #000, 0 0 0.25rem #000, 0 0.1rem 0.2rem #000; }
 #hurt { position: fixed; left: calc(50% - 21vmin); top: calc(50% - 21vmin); width: 42vmin; height: 42vmin; opacity: 0; fill: #ffd08a; }

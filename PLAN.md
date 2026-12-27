@@ -156,7 +156,7 @@ A workbench screen, opened from mission select, shows the weapon in 3D. Rotate i
 | Mission | New skill | Main challenge | Bonus star |
 | --- | --- | --- | --- |
 | First Light | Aiming and breathing | Disable scout drones | No missed shots |
-| Lifeline | Moving targets | Keep the convoy alive | Convoy undamaged |
+| Lifeline | Moving targets | Keep the convoy alive | Convoy above 70% |
 | Quiet Climb | Stealth | Reach the tower | Never spotted |
 | Dust Wall | Reading wind | Hit targets in low visibility | Finish on limited ammo |
 | Night Shift | Night vision | Shut down the factory | No alarms |

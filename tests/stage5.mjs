@@ -38,8 +38,9 @@ if (part === 'saving') {
   check('with no checkpoint, Continue opens the missions', s.screen === 'missions' && s.focus === 'mission-1', s);
   await shot('s5-missions');
   check('progress survives closing the page', JSON.stringify(await saved()) === JSON.stringify(won) && (await page.locator('#missions-stars .won').count()) === 2);
-  await tap(13); await tap(0);
-  check('a mission that is not open does nothing', (await state()).screen === 'missions' && (await text('missions-note')).includes('map'));
+  check('finishing Mission 1 opens Mission 2', await page.evaluate(() => { const b = document.getElementById('mission-2'); return b.textContent.includes('Lifeline') && !b.classList.contains('locked'); }));
+  await tap(13); await tap(13); await tap(0);
+  check('a mission that is not open does nothing', (await state()).screen === 'missions' && (await text('missions-note')).includes('shoes'));
 
   await tap(1); await tap(13); await tap(0); s = await state();
   check('New game asks first, with the safe answer chosen', s.screen === 'new' && s.focus === 'btn-new-no', s);

@@ -74,9 +74,7 @@ export class Player {
     this.slide('z', speed.z * dt);
     this.fall(speed.y * dt);
 
-    const edge = this.world.edge;                  // keeps Wren inside the test area
-    pos.x = MathUtils.clamp(pos.x, -edge, edge);
-    pos.z = MathUtils.clamp(pos.z, -edge, edge);
+    this.world.keep(pos, this.old);                          // Wren cannot leave the mission area
 
     this.eye += (this.height - EYE_BELOW_TOP - this.eye) * (1 - Math.exp(-14 * dt));
   }

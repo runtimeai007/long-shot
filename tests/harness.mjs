@@ -59,7 +59,7 @@ export const openGame = async () => {
   await frames(3);
 };
 // From the start screen of a new player: the menu, then Missions, then the practice range.
-export const enterRange = async () => { for (const button of [0, 13, 0, 13, 13, 0]) await tap(button); };
+export const enterRange = async () => { for (const button of [0, 13, 0, 13, 13, 13, 0]) await tap(button); };
 export const startWithPad = async () => {
   await openGame();
   await page.evaluate(() => plug()); await frames();

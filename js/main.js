@@ -3,7 +3,7 @@ import { DefaultLoadingManager, PerspectiveCamera, Vector3 } from 'three';
 import { Settings } from './settings.js';
 import { Input, BTN } from './input.js';
 import { Graphics } from './graphics.js';
-import { makeWorld } from './world.js';
+import { World } from './world.js';
 import { Player } from './player.js';
 import { FpsCounter } from './fps.js';
 import { ControllerTest } from './controller-test.js';
@@ -26,6 +26,8 @@ import { Rumble } from './rumble.js';
 import { Hud } from './hud.js';
 import { Hints } from './hints.js';
 import { Drones } from './drones.js';
+import { Rollers } from './rollers.js';
+import { Robots } from './robots.js';
 import { Bolts } from './bolts.js';
 import { Vitals } from './vitals.js';
 import { Radio } from './radio.js';
@@ -47,18 +49,20 @@ const progress = new Progress();
 const buttons = new Buttons();
 const input = new Input(canvas, settings, buttons);
 const ui = new Ui(settings);
-const world = makeWorld();
+const world = new World();
 const camera = new PerspectiveCamera(70, 1, 0.05, 6000);
 const player = new Player(camera, world);
-world.scene.add(camera);          // so the rifle, which is attached to the camera, gets drawn
+world.stage.add(camera);          // so the rifle, which is attached to the camera, gets drawn
 
 const wind = new Wind();
-const targets = new Targets(world.scene);
-const drones = new Drones(world.scene, world);
-const bolts = new Bolts(world.scene, world);
-const bullets = new Bullets(world.scene, world, targets, drones);
-const effects = new Effects(world.scene);
-const casings = new Casings(world.scene);
+const targets = new Targets(world.scene);         // these stay at the outpost
+const drones = new Drones(world.stage, world);
+const rollers = new Rollers(world.stage, world);
+const robots = new Robots(drones, rollers, world);
+const bolts = new Bolts(world.stage, world);
+const bullets = new Bullets(world.stage, world, targets, robots);
+const effects = new Effects(world.stage);
+const casings = new Casings(world.stage);
 const arms = new Arms(camera, progress);
 const scopeView = new ScopeView();
 const sound = new Sound(settings);
@@ -102,18 +106,19 @@ function panOf(point) {
 
 // The target or robot closest to where Wren points
 function aimedAt(from, dir) {
-  let best = targets.aimedAt(from, dir), bestAngle = best ? look.copy(best.center).sub(from).angleTo(dir) : 0.06;
-  for (const drone of drones.list) {
-    const angle = look.copy(drone.center).sub(from).angleTo(dir);
-    if (angle < bestAngle) { best = drone; bestAngle = angle; }
+  let best = onOutpost() ? targets.aimedAt(from, dir) : null, bestAngle = best ? look.copy(best.center).sub(from).angleTo(dir) : 0.06;
+  for (const robot of robots.list) {
+    const angle = look.copy(robot.center).sub(from).angleTo(dir);
+    if (angle < bestAngle) { best = robot; bestAngle = angle; }
   }
   return best;
 }
 const farFrom = (point) => point.distanceTo(camera.position);
+const onOutpost = () => world.name === 'outpost';
 
 // How each gun sounds when it fires
 const GUN_SOUNDS = {
-  surveyor: () => sound.shot(), spark: () => sound.zap(), carbine: (weapon) => sound.pulse(weapon.heat), scatter: () => sound.boom(),
+  surveyor: () => sound.shot(), spark: () => sound.pistol(), carbine: (weapon) => sound.pulse(weapon.heat), scatter: () => sound.boom(),
 };
 const puff = new Vector3();
 for (const [id, { weapon, model }] of Object.entries(arms.list)) {
@@ -166,9 +171,11 @@ bullets.onHit = ({ target, point, distance, first }) => {
 bullets.onRobotHit = (report) => {
   const { target, point, distance, broke, first } = report, pan = panOf(point);
   effects.sparks(point, distance);
-  if (broke) { effects.burst(target.center, distance); sound.burst(distance, pan); rumble.play(0.45, 0.6, 160); }
+  if (target.kind === 'lock') { effects.burst(target.center, distance); sound.clunk(distance, pan); sound.clank(distance, pan); rumble.play(0.5, 0.5, 180); }
+  else if (broke && target.isRoller) { /* the blast below takes care of it */ }
+  else if (broke) { effects.burst(target.center, distance); sound.burst(distance, pan); rumble.play(0.45, 0.6, 160); }
   else if (first) { sound.clank(distance, pan); rumble.play(0.1, 0.4, 70); }
-  mission?.scoutHit(distance, broke, report.area);
+  mission?.robotHit(distance, broke, report.area, target);
   if (first || broke) hud.robotHit(report);
 };
 bullets.onDust = ({ point, distance }) => effects.dust(point, distance * 0.4);
@@ -189,8 +196,30 @@ drones.on.fire = (drone, from, dir) => { bolts.fire(from, dir, drone.data); soun
 drones.on.smoke = (point) => effects.smoke(point);
 drones.on.crash = (point) => { effects.dust(point, farFrom(point) * 0.5); sound.crash(farFrom(point), panOf(point)); };
 
+// A roller explodes. Scouts and Wren feel it when they are close.
+function explode({ center, data, big }) {
+  const distance = farFrom(center);
+  effects.blast(center, distance, big);
+  sound.blast(distance, panOf(center), big);
+  const force = Math.max(0, 1 - distance / (big ? 400 : 130));
+  if (force > 0) rumble.play(force, force * 0.7, big ? 1400 : 320);
+  shaking = Math.max(shaking, big ? 2.2 : force * 0.5);
+  if (big) for (const s of [-6, 6]) effects.blast(puff.copy(center).setX(center.x + s), distance, false);
+}
+rollers.on.blast = (roller) => {
+  explode(roller);
+  for (const drone of drones.list) if (!drone.dead && drone.center.distanceTo(roller.center) < roller.data.blast) { drone.break(); effects.burst(drone.center, farFrom(drone.center)); mission?.robotHit(0, true, 'body', drone); }
+  if (farFrom(roller.center) < roller.data.blast * 0.45) vitals.hit(roller.data.wrenDamage * 0.4, roller.center);
+};
+rollers.on.reached = (roller) => {
+  explode(roller);
+  if (roller.prey === 'wren') vitals.hit(roller.data.wrenDamage, roller.center); else mission?.friendHit(roller.data.objectDamage);
+};
+rollers.on.beep = (roller, near) => sound.beep(farFrom(roller.center), panOf(roller.center), near);
+rollers.on.bump = (roller) => { effects.dust(roller.center, 60); sound.crash(farFrom(roller.center), panOf(roller.center)); };
+
 bolts.on.wren = (damage, from) => vitals.hit(damage, from);
-bolts.on.beacon = (damage, point) => { effects.splash(point); sound.splash(farFrom(point), panOf(point)); mission?.beaconHit(damage); };
+bolts.on.friend = (damage, point) => { effects.splash(point); sound.splash(farFrom(point), panOf(point)); mission?.friendHit(damage, true); };
 bolts.on.wall = (point) => { effects.splash(point); sound.splash(farFrom(point), panOf(point)); };
 bolts.on.near = (point) => sound.whoosh(panOf(point));
 
@@ -205,10 +234,15 @@ vitals.on.broken = () => sound.shieldBroken();
 vitals.on.charging = () => sound.shieldCharging();
 vitals.on.down = () => mission?.fail('Shot down. Duck behind a wall and let your shield fill up.');
 
-// Where a robot looks and shoots: Wren's chest, or the thing she protects
-const chest = new Vector3(), beaconAt = new Vector3(0, 2, -16);
-function preyOf(drone) {
-  if (drone.prey === 'beacon') return beaconAt;
+// Where a robot goes or shoots: Wren's chest, or the thing she protects
+const chest = new Vector3();
+function preyOf(robot) {
+  if (robot.prey === 'beacon') return world.beaconAt;
+  if (robot.prey === 'convoy') {                     // the hauler closest to it
+    let best = null, gap = Infinity;
+    for (const { center } of world.convoy.list) { const far = center.distanceToSquared(robot.center); if (far < gap) { gap = far; best = center; } }
+    return best;
+  }
   return chest.set(player.pos.x, player.pos.y + player.height * 0.56, player.pos.z);
 }
 
@@ -232,22 +266,25 @@ let onRange = false;
 let trying = '';                  // the gun being tried out from the workbench
 
 // Puts everything back to how it was before a mission or practice.
-function clearAll() {
+function clearAll(place = 'outpost') {
+  if (world.name !== place) arrive(place);
   mission = null;
   onRange = false;
   trying = '';
-  drones.clear(); bolts.clear(); bullets.clear(); radio.clear();
+  robots.clear(); bolts.clear(); bullets.clear(); radio.clear();
   vitals.refill();
   arms.reset();
   shaking = 0;
   wind.strength = 1;
-  world.setBeacon(1);
+  world.reset();
   player.place(world.spawn.x, world.spawn.y, world.spawn.z, world.spawnTurn);
   hud.mission(null); hud.vitals(null); hud.clearToast();
   ui.showProgress(null);
   markers.update([], false);
   hints.show('');
   drones.data = ENEMIES.scout;
+  rollers.data = ENEMIES.roller;
+  rollers.bigData = ENEMIES.bigRoller;
   trainWait = 0;
   sound.setHum(0);
 }
@@ -269,17 +306,46 @@ function train(dt) {
   drones.add({ from: [x + 130, 30, z + side], around: [x + (near + far) / 2, 4, z], roam: [(far - near) / 2, 3, near * 0.7], trainee: true });
 }
 
+// ---------- Going to another place ----------
+function arrive(place) {
+  world.go(place);
+  graphics.apply();                                  // light, shadows and detail for this place
+}
+// The first visit takes a few seconds, because the land has to be made and its models loaded.
+async function travel(place) {
+  if (world.has(place)) return;
+  $('travel').hidden = false;
+  await new Promise((ok) => { requestAnimationFrame(() => requestAnimationFrame(ok)); });
+  const loaded = new Promise((ok) => { whenLoaded = ok; setTimeout(ok, 15000); });
+  arrive(place);
+  await loaded;
+  whenLoaded = null;
+  world.sun.shadow.needsUpdate = true;
+  warmUp();
+  $('travel').hidden = true;
+}
+let whenLoaded = null;
+
 // saved: a checkpoint from an earlier visit, to go on from there
 function startMission(data, level = settings.get('level'), saved = null) {
-  clearAll();
-  arms.carried = data.guns;
+  if (!world.has(data.place)) return travel(data.place).then(() => startMission(data, level, saved));
+  clearAll(data.place);
+  arms.carried = [...data.guns];
   drones.data = { ...ENEMIES.scout, ...LEVELS[level].scout };
+  rollers.data = { ...ENEMIES.roller, ...LEVELS[level].roller };
+  rollers.bigData = { ...ENEMIES.bigRoller, ...LEVELS[level].bigRoller };
   vitals.data = { ...WREN, ...LEVELS[level].wren };
-  mission = new Mission(data, { level, player, arms, weapon: arms.rifle.weapon, targets, drones, bolts, bullets, radio, world, wind, vitals, sound,
+  mission = new Mission(data, { level, player, arms, weapon: arms.rifle.weapon, targets, robots, bolts, bullets, radio, world, wind, vitals, sound,
     shake(seconds) { shaking = seconds; rumble.play(0.9, 0.6, seconds * 700); } });
   mission.on.checkpoint = () => hud.toast('Checkpoint', true);
   mission.on.save = (spot) => progress.keepCheckpoint(data.id, level, data.steps.length, spot);
   mission.on.stepDone = () => sound.chime();
+  mission.on.give = (id) => {
+    if (!arms.carried.includes(id)) arms.carried.push(id);
+    arms.take(id);
+    sound.chime();
+    hud.toast(`New gun: ${WEAPONS[id].name}`, true);
+  };
   mission.on.tooSlow = () => { hud.toast('Too slow. Again!', false); sound.shieldBroken(); };
   mission.on.failed = (reason) => finish({ won: false, reason, data });
   mission.on.done = (result) => {
@@ -288,7 +354,7 @@ function startMission(data, level = settings.get('level'), saved = null) {
   };
   if (saved) mission.resume(saved);
   play();
-  if (sound.ctx) for (const { file } of Object.values(VOICES)) sound.loadVoice(file);
+  if (sound.ctx) for (const text of linesOf(data)) if (VOICES[text]) sound.loadVoice(VOICES[text].file);
 }
 
 function finish(outcome) {
@@ -298,6 +364,12 @@ function finish(outcome) {
   ui.showRank(progress);
   ui.showEnd(outcome);
   music.play(true);
+}
+
+// Everything that is said in a mission
+function linesOf(part) {
+  if (!part || typeof part !== 'object') return [];
+  return Object.entries(part).flatMap(([key, value]) => (key === 'say' || key === 'backupSay' ? value.map((line) => line[1]) : linesOf(value)));
 }
 
 function retry() { mission.restart(); hud.clearToast(); play(); }
@@ -469,8 +541,10 @@ function tick(dt, actions) {
   }
   wind.update(dt);
   sound.setWind(wind.speed);
-  targets.update(dt, wind);
+  if (onOutpost()) targets.update(dt, wind);
+  world.move(dt);
   drones.update(dt, preyOf);
+  rollers.update(dt, preyOf);
   bolts.update(dt, player);
   effects.update(dt, wind);
   bullets.fadeTrails(dt);
@@ -478,6 +552,9 @@ function tick(dt, actions) {
   measure(dt);
   steam(dt);
   hud.update(dt, { weapon, wind, player, range });
+
+  // The bridge groans while it comes down.
+  if (mission?.step?.bridge && Math.random() < dt * 1.3) sound.creak();
 
   let nearest = 1000;
   for (const drone of drones.list) nearest = Math.min(nearest, farFrom(drone.center));
@@ -510,13 +587,6 @@ function shaken() {
   if (shaking <= 0) return weapon.offset;
   const size = Math.min(1, shaking) * 0.006, t = performance.now() / 1000;
   return { up: weapon.offset.up + Math.sin(t * 61) * size, side: weapon.offset.side + Math.sin(t * 47 + 1) * size };
-}
-
-// Behind the menus: a slow look over the base, with the ringed planet above it
-function showBase(seconds) {
-  const drift = Math.sin(seconds * 0.05);
-  camera.position.set(-34 + drift * 3, 7, 44 + drift * 2);
-  camera.lookAt(60, 17, -16);
 }
 
 function frame(now) {
@@ -559,7 +629,7 @@ function frame(now) {
   }
   const { weapon } = arms;
   const scenic = ui.screen === 'end' || (!mission && !onRange);
-  if (scenic) showBase(now / 1000); else player.placeCamera(leftover / STEP, shaken());
+  if (scenic) world.scenic(now / 1000, camera); else player.placeCamera(leftover / STEP, shaken());
   if (camera.fov !== weapon.fov) {
     camera.fov = weapon.fov;
     camera.near = weapon.scoped ? 1 : 0.05;          // sharper sorting of far things through the scope
@@ -577,15 +647,22 @@ function frame(now) {
 ui.show('start');
 // Models and textures arrive a moment later. A missing one still counts as finished.
 function begin() {
+  whenLoaded?.();
   if (ready) return;
   ready = true;
   world.sun.shadow.needsUpdate = true;               // include the shadows of the loaded models
-  drones.add({ from: [150, 14, 12], around: [150, 14, 12], roam: [1, 1, 1] });
-  graphics.prepare(bench);
-  drones.clear();
+  warmUp();
   $('btn-start').textContent = 'Start';
   window.gameReady = true;
 }
+// Draws one of everything out of sight, so nothing stutters the first time it appears.
+function warmUp() {
+  const { x, y, z } = world.spawn, only = { from: [x, y + 14, z], around: [x, y + 14, z], roam: [1, 1, 1] };
+  drones.add(only);
+  if (!onOutpost()) rollers.add({ from: [x, z] });
+  graphics.prepare(bench);
+  robots.clear();
+}
 DefaultLoadingManager.onLoad = begin;
-window.game = { player, input, settings, graphics, ui, bullets, targets, wind, sound, rumble, arms, progress, buttons, bench, benchPage, music, casings, world, camera, drones, bolts, vitals, radio, tick, startRange, startMission, missions: MISSIONS, get mission() { return mission; }, get weapon() { return arms.weapon; }, get rifle() { return arms.rifle.model; } };   // for tests and the browser console
+window.game = { player, input, settings, graphics, ui, bullets, targets, wind, sound, rumble, rollers, robots, arms, progress, buttons, bench, benchPage, music, casings, world, camera, drones, bolts, vitals, radio, tick, startRange, startMission, missions: MISSIONS, get mission() { return mission; }, get weapon() { return arms.weapon; }, get rifle() { return arms.rifle.model; } };   // for tests and the browser console
 requestAnimationFrame(frame);

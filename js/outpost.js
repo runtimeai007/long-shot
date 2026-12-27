@@ -1,44 +1,11 @@
 // The outpost: white towers, domes, a hangar, solar panels and lights, all built from simple shapes.
 import * as THREE from 'three';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Builder } from './builder.js';
-import { makeRandom } from './noise.js';
+import { buildingLooks, copies, CRANE_FILE, CRATE_FILE, crateLook, draw, lightPools } from './pieces.js';
 import { FIRING_LINE } from '../data/range.js';
 
 const PI = Math.PI;
-
-function draw(size, paint) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  paint(canvas.getContext('2d'), size, makeRandom(5));
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 8;
-  return map;
-}
-
-// Wall panels with seams, bolts, dust and streaks
-function panels(base, seam, dirt) {
-  return draw(512, (ctx, s, random) => {
-    ctx.fillStyle = base; ctx.fillRect(0, 0, s, s);
-    const cuts = [[0, 0, 256, 128], [256, 0, 256, 256], [0, 128, 128, 128], [128, 128, 128, 128], [0, 256, 256, 256], [256, 256, 128, 128], [384, 256, 128, 128], [256, 384, 256, 128]];
-    for (const [x, y, w, h] of cuts) {
-      ctx.fillStyle = `rgba(${random() > 0.5 ? '255,255,255' : '40,50,65'},${random() * 0.1})`;
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = seam; ctx.lineWidth = 3; ctx.strokeRect(x + 1.5, y + 1.5, w, h);
-      ctx.fillStyle = seam;
-      for (const [bx, by] of [[12, 12], [w - 12, 12], [12, h - 12], [w - 12, h - 12]]) { ctx.beginPath(); ctx.arc(x + bx, y + by, 2.4, 0, 7); ctx.fill(); }
-    }
-    for (let i = 0; i < 70; i++) {
-      const x = random() * s, y = random() * s, long = 20 + random() * 120;
-      const fade = ctx.createLinearGradient(0, y, 0, y + long);
-      fade.addColorStop(0, dirt + (0.05 + random() * 0.16) + ')'); fade.addColorStop(1, dirt + '0)');
-      ctx.fillStyle = fade; ctx.fillRect(x, y, 2 + random() * 7, long);
-    }
-  });
-}
 
 const solarCells = () => draw(256, (ctx, s) => {
   ctx.fillStyle = '#0c1a33'; ctx.fillRect(0, 0, s, s);
@@ -46,29 +13,11 @@ const solarCells = () => draw(256, (ctx, s) => {
   for (let i = 0; i <= s; i += 32) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, s); ctx.moveTo(0, i); ctx.lineTo(s, i); ctx.stroke(); }
 });
 
-function lightPool() {
-  const map = draw(128, (ctx, s) => {
-    const fade = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-    fade.addColorStop(0, 'rgba(255,255,255,1)'); fade.addColorStop(0.35, 'rgba(150,150,150,1)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
-    ctx.fillStyle = fade; ctx.fillRect(0, 0, s, s);
-  });
-  return map;
-}
-
-const glow = (r, g, b) => Object.assign(new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) }), { glows: true });
-
 export function makeOutpost(scene, groundAt) {
   const b = new Builder();
-  const white = new THREE.MeshStandardMaterial({ map: panels('#dfe3e6', '#8d99a5', 'rgba(110,80,65,'), color: 0xb9bfc4, roughness: 0.7, metalness: 0.03 });
-  const smoothWhite = new THREE.MeshStandardMaterial({ map: white.map, color: 0xb9bfc4, roughness: 0.55, metalness: 0.03 });
-  const dark = new THREE.MeshStandardMaterial({ map: panels('#4b545e', '#262d35', 'rgba(150,105,80,'), roughness: 0.82, metalness: 0.12 });
-  const orangePaint = new THREE.MeshStandardMaterial({ color: 0xc8622a, roughness: 0.6 });
-  const canvas = new THREE.MeshStandardMaterial({ color: 0x6f624b, roughness: 1 });
+  const { white, smoothWhite, dark, orangePaint, canvas, blue, warm, orange, blink } = buildingLooks();
   const solar = new THREE.MeshStandardMaterial({ map: solarCells(), roughness: 0.18, metalness: 0.5 });
-  solar.tile = 2; dark.tile = 3;
-  white.crisp = dark.crisp = true;
-  const blue = glow(0.45, 1.7, 4.4), warm = glow(3.4, 1.9, 0.8), orange = glow(5, 1.3, 0.22);
-  const blink = glow(6, 0.5, 0.25);
+  solar.tile = 2;
   const pools = [];
   const pool = (x, z, size, y = 0.03) => pools.push([x, y, z, size]);
 
@@ -181,7 +130,7 @@ export function makeOutpost(scene, groundAt) {
   }
   b.solidRound(pad[0], 0, pad[1], 8.5, 0.3);
   b.solidBox(pad[0], 0.3, pad[1], 1.5, 3, 1.5);
-  const beaconBox = b.solids.at(-1);
+  b.solids.at(-1).friend = 'beacon';                 // robots try to shoot it
   // Low walls around the pad: tall enough to hide behind when crouching, low enough to shoot over
   for (const [x, z, w, d] of [[7.2, -14.2, 0.45, 3.6], [4.6, -9.6, 2.6, 0.45], [2.4, -23, 3.6, 0.45], [7.4, -20, 0.45, 2.4]]) {
     b.box(white, x, 0, z, w, 1.45, d); b.box(dark, x, 1.45, z, w + 0.1, 0.08, d + 0.1);
@@ -236,12 +185,7 @@ export function makeOutpost(scene, groundAt) {
 
   const meshes = b.finish(scene);
 
-  // Light on the ground around lamps
-  const spots = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), new THREE.MeshBasicMaterial({
-    map: lightPool(), color: new THREE.Color(0.1, 0.32, 0.75), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), pools.length);
-  const place = new THREE.Matrix4();
-  pools.forEach(([x, y, z, size], i) => spots.setMatrixAt(i, place.makeScale(size, 1, size).setPosition(x, y, z)));
-  scene.add(spots);
+  lightPools(scene, pools);
 
   // ---------- Moving parts ----------
   const dish = new Builder();
@@ -302,37 +246,18 @@ export function makeOutpost(scene, groundAt) {
     scene.add(model);
   }, undefined, () => { /* the game works without it */ });
 
-  const loader = new GLTFLoader();
-  // Many copies of a model, each drawn together with its twins
-  function copies(file, spotsList, look = () => {}) {
-    loader.load(encodeURI(file), ({ scene: model }) => {
-      model.updateMatrixWorld(true);
-      model.traverse((part) => {
-        if (!part.isMesh) return;
-        look(part.material);
-        const many = new THREE.InstancedMesh(part.geometry, part.material, spotsList.length);
-        spotsList.forEach(([x, y, z, size, turn], i) => {
-          const at = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), new THREE.Vector3(size, size, size));
-          many.setMatrixAt(i, at.multiply(part.matrixWorld));
-        });
-        many.castShadow = many.receiveShadow = true;
-        many.computeBoundingSphere();
-        scene.add(many);
-      });
-    }, undefined, () => { /* the game works without it */ });
-  }
   const boxes = [[line.x - 4.4, line.y, line.z - 5.3, 1.1, 0.1], [line.x - 4.5, line.y, line.z - 4.0, 0.9, 0.5], [line.x - 4.4, line.y, line.z + 5.3, 1.1, -0.2],
     [27, 0, 14, 1.4, 0.3], [28.6, 0, 15, 1.4, 0.1], [27.6, 1.4, 14.5, 1.1, 0.7], [8, 0, 36, 1.4, 0], [9.6, 0, 36.4, 1.4, 0.2], [-34, 0, -26, 1.6, 0.4], [-32, 0, -27.4, 1.6, 0.1], [14, 0, -30, 1.4, 0.9]];
-  copies('assets/Scifi Crate by Nick Slough - l6YIg14bt6.glb', boxes.map(([x, y, z, size, turn]) => {
+  copies(scene, CRATE_FILE, boxes.map(([x, y, z, size, turn]) => {
     b.solidBox(x, y, z, size, size, size);
     return [x, y + size * 0.49, z, size / 0.415, turn];
-  }), (m) => { m.roughness = 0.6; m.metalness = 0.2; });
+  }), crateLook);
   const cranes = [[430, -205, 4.2, 0.7], [690, 268, 5, 2.5], [470, -235, 3.4, 2.0]];
-  copies('assets/Crane by J-Toastie - gCcpjaxFdv.glb', cranes.map(([x, z, size, turn]) => [x, groundAt(x, z) - 1, z, size, turn]));
+  copies(scene, CRANE_FILE, cranes.map(([x, z, size, turn]) => [x, groundAt(x, z) - 1, z, size, turn]));
 
   let time = 0;
   return {
-    solids: b.solids, meshes, beaconBox,
+    solids: b.solids, meshes, beaconAt: new THREE.Vector3(pad[0], 2, pad[1]),
     // power goes from 0 (dark) to 1. lit turns on the beam.
     setBeacon(newPower, beamOn = false) {
       power = newPower;

@@ -2,7 +2,7 @@
  
 A futuristic 3D shooting game with sniping at its heart, played in the browser with an Xbox controller.
  
-**Status:** in development. Stages 1 to 5 of 8 are done. New reload sounds and quieter menu music are ready to test.
+**Status:** in development. Stages 1 to 5 of 8 are done. Stage 6, the campaign, has two of its eight missions. Mission 2 is ready to test.
  
 ## Story
  
@@ -47,7 +47,7 @@ You can change the buttons in Settings, under Controls.
 | --- | --- | --- |
 | Surveyor | Sniper rifle, five shots | Everywhere |
 | Spark | Sidearm, ten shots | Everywhere |
-| Pulse carbine | Keeps firing, but overheats | Practice range, later Mission 2 |
+| Pulse carbine | Keeps firing, but overheats | Practice range, and Mission 2 |
 | Scatter blaster | Shotgun, best up close | Practice range, later Mission 4 |
  
 ## Saving

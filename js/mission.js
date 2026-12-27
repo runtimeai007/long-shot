@@ -1,22 +1,22 @@
 // Plays a mission from data/missions.js: walks through its steps, keeps score and handles checkpoints.
 import { Vector3 } from 'three';
 
-const NEW_SCORE = { time: 0, shots: 0, misses: 0, longest: 0, scouts: 0, eyes: 0 };
+const NEW_SCORE = { time: 0, shots: 0, misses: 0, longest: 0, scouts: 0, eyes: 0, rollers: 0, hurt: 0, low: 100 };
 
 export class Mission {
-  // game holds everything a mission can touch: player, weapon, targets, drones, bolts, radio, world, wind, vitals, sound
+  // game holds everything a mission can touch: player, weapon, targets, robots, bolts, radio, world, wind, vitals, sound
   constructor(data, game) {
     this.data = data;
     this.game = game;
-    this.on = { checkpoint() {}, done() {}, failed() {}, stepDone() {}, tooSlow() {}, save() {} };
+    this.on = { checkpoint() {}, give() {}, done() {}, failed() {}, stepDone() {}, tooSlow() {}, save() {} };
     this.score = { ...NEW_SCORE };
     this.objective = 0;
     this.saved = null;
     this.over = false;
     this.index = -1;
-    this.beaconHealth = 100;
+    this.health = 100;                               // of the thing Wren protects
     game.wind.strength = data.wind;
-    game.world.setBeacon(1);
+    game.world.reset();
     this.next();
   }
 
@@ -40,41 +40,60 @@ export class Mission {
     if (step.objective !== undefined) this.objective = step.objective;
     if (step.plates) this.plates = new Set(step.plates);
     this.drill = 0;
-    this.send(step.scouts || step.ambush);
-    if (step.defend) this.beaconHealth = 100;
+    this.send(step);
+    if (step.defend) this.health = 100;
+    if (step.drive) game.world.convoy.drive(...step.drive);
+    if (step.honk) game.sound.honk();
+    if (step.give) this.on.give(step.give);
     if (step.beacon === 'off') game.world.setBeacon(0);
-    if (step.beam) { game.world.setBeacon(1, true); game.drones.breakAll(); game.bolts.clear(); game.sound.beam(); game.shake(5); }
-    if (step.checkpoint) this.saveHere(step.at);
+    if (step.beam) { game.world.setBeacon(1, true); game.robots.breakAll(); game.bolts.clear(); game.sound.beam(); game.shake(5); }
+    if (step.checkpoint) this.saveHere(step);
   }
 
-  // Some scouts only come on the hard level.
-  send(scouts = []) {
-    for (const def of scouts) if (!def.only || def.only === this.game.level) this.game.drones.add(def);
+  // Lets robots in. Some only come on the hard level.
+  send({ scouts = [], ambush = [], rollers = [] }) {
+    const { game } = this, comes = (def) => !def.only || def.only === game.level;
+    for (const def of [...scouts, ...ambush].filter(comes)) game.robots.drones.add(def);
+    for (const def of rollers.filter(comes)) game.robots.rollers.add(def);
+  }
+  // Waves come after a number of seconds, or when the convoy gets to a place (x).
+  sendWaves(step) {
+    for (const wave of [...(step.waves || []), ...(step.lines || [])]) {
+      if (this.sent.has(wave) || (wave.x === undefined ? this.time < wave.at : this.game.world.convoy.x > wave.x)) continue;
+      this.sent.add(wave);
+      this.send(wave);
+      if (wave.say) this.game.radio.say(wave.say);
+    }
   }
 
   // ---------- Checkpoints ----------
-  saveHere(at) {
-    const { weapon, vitals } = this.game, first = !this.saved;
-    this.saved = { index: this.index, at, objective: this.objective, score: { ...this.score }, zero: weapon.zero, zoomStep: weapon.zoomStep };
+  // set: how the place is at this point, for coming back later (see reset in js/canyon.js)
+  saveHere({ at, set }) {
+    const { weapon, vitals, world } = this.game, first = !this.saved;
+    this.health = 100;
+    if (world.convoy) world.convoy.health = 100;
+    if (first) world.reset(set);
+    this.saved = { index: this.index, at, guns: [...this.game.arms.carried], objective: this.objective, score: { ...this.score }, zero: weapon.zero, zoomStep: weapon.zoomStep };
     vitals.refill();
     this.game.arms.refill();
     if (first) this.placeWren(at); else this.on.checkpoint();
     this.on.save(this.saved);
   }
-  placeWren(at) { this.game.player.place(at.x, at.y, at.z, at.turn); }
+  placeWren(at) { this.game.player.place(at.x, at.y ?? this.game.world.groundAt(at.x, at.z), at.z, at.turn); }
 
   restart() {
     const { saved, game } = this;
-    game.drones.clear();
+    game.robots.clear();
     game.bolts.clear();
     game.bullets.clear();
     game.radio.clear();
     game.vitals.refill();
     game.arms.reset(saved.zero, saved.zoomStep);
-    game.world.setBeacon(1);
-    this.score = { ...saved.score };
+    game.world.reset(this.data.steps[saved.index].set);
+    if (saved.guns) game.arms.carried = saved.guns.filter((id) => game.arms.list[id]);
+    this.score = { ...NEW_SCORE, ...saved.score };
     this.objective = saved.objective;
-    this.beaconHealth = 100;
+    this.health = 100;
     this.index = saved.index;
     this.over = false;
     this.placeWren(saved.at);
@@ -104,15 +123,23 @@ export class Mission {
     this.score.longest = Math.max(this.score.longest, distance);
     if (this.plates?.delete(target.distance)) this.game.sound.chime();
   }
-  scoutHit(distance, broke, area) {
+  robotHit(distance, broke, area, target) {
     this.score.longest = Math.max(this.score.longest, distance);
-    if (broke) this.score.scouts++;
-    if (broke && area === 'sensor') this.score.eyes++;
+    if (!broke) return;
+    if (target.isDrone) this.score.scouts++;
+    if (target.isRoller) this.score.rollers++;
+    if (area === 'sensor') this.score.eyes++;
   }
-  beaconHit(damage) {
-    if (!this.step?.defend) return;
-    this.beaconHealth = Math.max(0, this.beaconHealth - damage);
-    if (this.beaconHealth === 0) this.fail('The beacon was destroyed.');
+  // Something Wren protects was hit: the beacon, or the convoy. Trucks are tough, so bolts do little to them.
+  friendHit(damage, bolt = false) {
+    const { convoy } = this.game.world;
+    if (this.over || !convoy && !this.step?.defend) return;
+    if (bolt) damage *= this.data.boltShare ?? 1;
+    this.health = Math.max(0, this.health - damage);
+    this.score.hurt += damage;
+    this.score.low = Math.min(this.score.low, this.health);
+    if (convoy) convoy.health = this.health;
+    if (this.health === 0) this.fail(convoy ? 'The convoy was stopped.' : 'The beacon was destroyed.');
   }
 
   // ---------- Every frame ----------
@@ -121,6 +148,7 @@ export class Mission {
     const { step, game } = this;
     this.score.time += dt;
     this.time += dt;
+    this.sendWaves(step);
     if (!this.finished(step, dt, actions)) return;
     if (step.task) this.on.stepDone();
     this.next();
@@ -140,26 +168,25 @@ export class Mission {
     if (step.scouts) {
       if (step.alarm && !this.alarmed && this.time > step.alarm) {
         this.alarmed = true;
-        this.send(step.backup);
+        this.send({ scouts: step.backup });
         game.radio.say(step.backupSay);
         game.sound.alarm();
       }
-      return game.drones.alive === 0;
+      return game.robots.alive === 0;
     }
+    if (step.locks) return game.world.locks.every((lock) => lock.dead);
+    if (step.rollers) return game.robots.alive === 0;
+    if (step.arrive) return !game.world.convoy.speed && game.world.convoy.x < step.arrive && (!step.clear || game.robots.alive === 0) && !(step.waves || []).some((wave) => !this.sent.has(wave));
     if (step.go) return this.near(step);
     if (step.use) {
       this.hold = actions.use && this.near(step) ? this.hold + dt : Math.max(0, this.hold - dt * 2);
-      return this.hold >= step.seconds;
+      if (this.hold < step.seconds) return false;
+      if (step.opens) game.world.setCrate(1);
+      return true;
     }
     if (step.defend) {
-      step.waves.forEach((wave, i) => {
-        if (this.time < wave.at || this.sent.has(i)) return;
-        this.sent.add(i);
-        this.send(wave.scouts);
-        if (wave.say) game.radio.say(wave.say);
-      });
-      for (const line of step.lines) if (this.time >= line.at && !this.sent.has(line)) { this.sent.add(line); game.radio.say(line.say); }
-      game.world.setBeacon(Math.min(1, this.time / step.defend));
+      const done = Math.min(1, this.time / step.defend);
+      if (step.bridge) game.world.setBridge(done); else game.world.setBeacon(done);
       return this.time >= step.defend;
     }
     if (step.beam) return this.time > step.seconds;
@@ -183,21 +210,28 @@ export class Mission {
       }
     }
     if (step.alarm && !this.alarmed) view.bars.push({ label: `Alarm in ${Math.ceil(step.alarm - this.time)} s`, share: 1 - this.time / step.alarm, warn: this.time > step.alarm * 0.7 });
-    if (step.scouts) view.bars.push({ label: `${game.drones.alive} left`, share: null });
-    if (step.go || step.use) { const at = step.go || step.use; view.markers.push({ kind: 'goal', label: 'Beacon', point: new Vector3(at.x, 4.4, at.z) }); }
-    if (step.use && this.hold > 0) view.bars.push({ label: 'Restarting', share: this.hold / step.seconds });
-    if (step.defend) {
-      view.bars.push({ label: 'Power', share: this.time / step.defend });
-      view.bars.push({ label: 'Beacon', share: this.beaconHealth / 100, warn: this.beaconHealth < 40 });
+    if (step.scouts && !step.arrive) view.bars.push({ label: `${game.robots.alive} left`, share: null });
+    if (step.locks) {
+      const left = game.world.locks.filter((lock) => !lock.dead);
+      view.bars.push({ label: `${left.length} left`, share: null });
+      for (const lock of left) view.markers.push({ kind: 'goal', label: '', point: lock.center.clone().setY(lock.center.y + 1.3) });
     }
-    for (const drone of game.drones.list) {
-      view.markers.push({ kind: 'enemy', point: drone.center.clone().setY(drone.center.y + 1.1), label: `${Math.round(drone.center.distanceTo(game.player.camera.position))} m` });
+    if (step.go || step.use) { const at = step.go || step.use; view.markers.push({ kind: 'goal', label: step.sign, point: new Vector3(at.x, game.world.groundAt(at.x, at.z) + (step.high || 2.4), at.z) }); }
+    if (step.use && this.hold > 0) view.bars.push({ label: step.busy, share: this.hold / step.seconds });
+    if (step.defend) view.bars.push({ label: step.bridge ? 'Bridge' : 'Power', share: this.time / step.defend });
+    if (step.guard) view.bars.push({ label: step.guard, share: this.health / 100, warn: this.health < 40 });
+    if (step.guard === 'Convoy') view.markers.push({ kind: 'friend', label: 'Convoy', point: game.world.convoy.middle.clone().setY(game.world.convoy.middle.y + 3.4) });
+    const eye = game.player.camera.position;
+    for (const robot of [...game.robots.drones.list, ...game.robots.rollers.list]) {
+      if (robot.big) view.bars.unshift({ label: 'Big one', share: 1 - robot.hits / robot.data.hits, warn: true });
+      view.markers.push({ kind: 'enemy', point: robot.center.clone().setY(robot.center.y + (robot.isDrone ? 1.1 : robot.data.radius + 0.4)), label: `${Math.round(robot.center.distanceTo(eye))} m` });
     }
+    view.bars.length = Math.min(view.bars.length, 2);
     return view;
   }
 
   result() {
-    const { shots, misses } = this.score;
-    return { ...this.score, star: misses === 0, accuracy: shots ? Math.round(((shots - misses) / shots) * 100) : 0 };
+    const { shots, misses, low } = this.score;
+    return { ...this.score, star: this.data.star === 'convoy' ? low >= this.data.keep : misses === 0, accuracy: shots ? Math.round(((shots - misses) / shots) * 100) : 0 };
   }
 }

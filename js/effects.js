@@ -1,7 +1,7 @@
 // Dust, sparks and smoke. A fixed set of soft dots is reused, so effects never pile up.
 import * as THREE from 'three';
 
-const COUNT = 130;
+const COUNT = 190;
 
 function softDot() {
   const canvas = document.createElement('canvas');
@@ -72,6 +72,16 @@ export class Effects {
     this.add(at, [4, 1.2, 0.2], { size: 2 * s, grow: 5 * s, life: 0.4, clear: 0.8, vel: new THREE.Vector3() });
     for (let i = 0; i < 16; i++) this.add(at, [7, 2.4, 0.5], { size: 0.22 * s, life: 0.5 + Math.random() * 0.7, fall: 8, vel: new THREE.Vector3(any() * 14, any() * 12 + 3, any() * 14) });
     for (let i = 0; i < 5; i++) this.add(at, [0.1, 0.1, 0.11], { size: 1.2 * s, grow: 2.2 * s, life: 1.3 + Math.random(), clear: 0.55, vel: new THREE.Vector3(any() * 3, 1 + Math.random() * 2, any() * 3) });
+  }
+
+  // A roller going up: a white flash, a rolling fireball, sparks and a ring of dust
+  blast(at, distance, big = false) {
+    const s = (big ? 3 : 1.35) * (1 + distance * 0.003), any = () => Math.random() - 0.5, still = new THREE.Vector3();
+    this.add(at, [14, 9, 5], { size: 4 * s, grow: 26 * s, life: 0.16, vel: still });
+    for (let i = 0; i < 7; i++) this.add(at, [6 - i * 0.4, 1.7 - i * 0.12, 0.25], { size: 1.6 * s, grow: 4.5 * s, life: 0.45 + i * 0.07, clear: 0.9, vel: new THREE.Vector3(any() * 9, 2 + Math.random() * 7, any() * 9).multiplyScalar(s) });
+    for (let i = 0; i < 14; i++) this.add(at, [8, 2.8, 0.5], { size: 0.26 * s, life: 0.6 + Math.random() * 0.8, fall: 10, vel: new THREE.Vector3(any() * 24, any() * 10 + 11, any() * 24).multiplyScalar(0.7 + s * 0.3) });
+    for (let i = 0; i < 6; i++) this.add(at, [0.1, 0.085, 0.08], { size: 2 * s, grow: 3.4 * s, life: 1.6 + Math.random() * 1.1, clear: 0.6, vel: new THREE.Vector3(any() * 5, 2.5 + Math.random() * 3, any() * 5) });
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; this.add(at, [0.6, 0.36, 0.22], { size: 1.2 * s, grow: 4 * s, life: 0.9, clear: 0.5, vel: new THREE.Vector3(Math.cos(a) * 13, 0.6, Math.sin(a) * 13).multiplyScalar(s) }); }
   }
 
   // An energy bolt splashing against something

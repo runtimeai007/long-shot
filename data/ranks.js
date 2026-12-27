@@ -2,8 +2,9 @@
 
 export const POINTS = {
   finish: 250,                   // finishing a mission
-  star: 150,                     // finishing without a miss
+  star: 150,                     // the bonus star of a mission
   scout: 10, eye: 5,             // each scout, and extra when the eye broke it
+  roller: 8,
   accuracy: 1,                   // for each percent
   plate: 0.1,                    // for each meter, so the 800 m plate gives 80
   level: { easy: 0.7, normal: 1, hard: 1.6 },

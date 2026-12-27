@@ -123,7 +123,11 @@ export class BenchPage {
     const price = $('bench-price');
     price.textContent = !mod || state === 'have' ? '' : state === 'locked' ? `${RANKS[mod.rank].name}, ${RANKS[mod.rank].at - progress.data.points} points to go` : `${mod.stars} ★`;
     // Guns that no mission has given out yet can still be used on the range.
-    if (!mod && !this.found.includes(weapon)) price.textContent = 'Range only for now';
+    if (!mod && !this.found.includes(weapon)) {
+      const from = MISSIONS.find((m) => m.gives === weapon);
+      if (!from) price.textContent = 'Range only for now';
+      else if (!progress.mission(from.id)?.done) price.textContent = `Found in Mission ${from.number}`;
+    }
     price.classList.toggle('no', price.textContent.length > 5);
 
     $('bench-stats').hidden = slot !== 'scope';

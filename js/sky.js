@@ -71,7 +71,7 @@ export function makeSky(look) {
     if (dir.dot(toPlanet) > hidden) continue;                  // behind the planet
     const fade = Math.min(1, dir.y * 1.7) * (1 - 0.85 * Math.max(0, dir.dot(sun)));
     spots.push(dir.x * FAR, dir.y * FAR, dir.z * FAR);
-    shine.push(fade * (0.15 + random() ** 6 * 1.6));
+    shine.push(fade * (0.15 + random() ** 6 * 1.6) * look.stars);
   }
   const starShape = new THREE.BufferGeometry();
   starShape.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3));

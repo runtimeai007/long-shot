@@ -168,11 +168,11 @@ if (part === 'ranks') {
   const end = await page.evaluate(() => { game.settings.set('level', 'hard'); game.startMission(game.missions[0], 'hard'); game.mission.on.done({ star: true, scouts: 19, eyes: 12, accuracy: 100, time: 330, longest: 312, shots: 40, misses: 0 });
     return { points: game.progress.data.points, rows: [...document.querySelectorAll('#end-points div')].map((d) => d.textContent), rank: document.getElementById('end-rank').textContent }; });
   await page.waitForTimeout(800); await shot('s6-end');
-  check('the result page shows where the points come from', end.rows.join('|') === 'Finished+250|No misses+150|19 scouts+190|12 eye shots+60|Accuracy+100|Hard× 1.6|Points+1200' && end.points === 1205, end);
+  check('the result page shows where the points come from', end.rows.join('|') === 'Finished+250|Bonus star+150|19 scouts+190|12 eye shots+60|Accuracy+100|Hard× 1.6|Points+1200' && end.points === 1205, end);
   check('a new rank is announced', end.rank.startsWith('New rank: Marksman!') && await fits('screen-end'), end);
   await page.evaluate(() => { document.getElementById('btn-end-bench').click(); }); await frames(3);
   for (let i = 0; i < 2; i++) await page.evaluate(() => game.benchPage.change('weapon', 1));
-  check('the bench shows the new guns, for the range only', (await text('bench-name')) === 'Pulse carbine' && (await text('bench-price')) === 'Range only for now');
+  check('the bench says where the new gun is found', (await text('bench-name')) === 'Pulse carbine' && (await text('bench-price')) === 'Found in Mission 2');
   await page.evaluate(() => { game.benchPage.change('wood', 1); game.benchPage.change('wood', 1); }); await page.waitForTimeout(500); await shot('s6-bench');
   check('a locked look says how many points are missing', (await text('bench-price')) === 'Sharpshooter, 795 points to go', await text('bench-price'));
 

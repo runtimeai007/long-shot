@@ -2,7 +2,7 @@
 
 ## Now
 
-The player tried the new guns, reloads, ranks and music. Saving works, it runs at a stable 60 FPS, ranks make sense, and the reload movements are OK. He did not like the reload sounds ("scruffy"), picked the tune Gear up, and found the music too loud. For the reloads he then turned down two sets made from small clicks, and picked "Real guns" from four samples, for all guns. That and the quieter music are in the game and wait for his test. Mission 2 comes next.
+Mission 2, Lifeline, is ready for the player to test. The Spark also has a new shot sound, because he did not like the old one next to the real reload sounds. Three pistol samples were sent, and the game uses "snappy" until he picks one.
 
 ## Done
 
@@ -64,12 +64,27 @@ What the mission has:
 - **Scatter blaster:** the shotgun. Eight pellets, a pump, and red shells loaded one by one. Firing stops the loading. Strong up close, weak far away.
 - Both new guns are only on the practice range for now, where three harmless scouts come close to shoot at. Mission 1 still has the rifle and the Spark.
 
+He accepted the reload sounds and the music. The only thing he still disliked was the shot of the Spark.
+
+**Stage 6, Mission 2: Lifeline.** Not tested by the player yet.
+
+- **Place:** Rust Canyon on a golden afternoon, with its own map. Wren walks along a ledge above the road, then down to the bridge.
+- **Story:** three friendly haulers, Biscuit, Waffles and Gus, bring air and batteries. Three objectives: reach the cliff, guard the convoy, open the bridge.
+- **Pulse carbine:** found in a crate at the start. After that it can be used in this mission.
+- **Moving targets:** scouts fly along with the driving convoy, so shots must go ahead of them.
+- **Rollers:** a new enemy. Rolling bombs that chase the convoy or Wren. One hit blows them up, and a blast sets off everything close to it.
+- **The bridge:** four locks to shoot off, two of them swinging. Then Wren starts the winch and holds the place until the bridge is down.
+- **Finale:** a giant roller with its own health bar.
+- **Bonus star:** keep the convoy above 70%. The plan said undamaged, but even an expert pretend player could not do that.
+- Seven checkpoints, all three levels, and 30 new radio lines.
+- **Spark shot:** recordings of a real pistol, three versions that take turns.
+
 ## Not confirmed yet
 
+- Everything in Mission 2: how it feels, how hard it is, and the frame rate on the target PC. It draws up to about 250,000 triangles, and the outpost stays under 300,000.
+- How the new Spark shot sounds inside the game.
 - Whether stars and prices feel fair. He says ranking up makes sense now.
-- How the new reload sounds and the quieter music feel inside the game. He has only heard samples.
-- How hard each level is for a real player. Pretend players in `tests/balance.mjs`: a decent one fails Normal once or twice and needs 7 to 10 minutes. A beginner finishes Easy in about 7 minutes but cannot finish Normal. An expert fails Hard several times.
-- Frame rate with many more scouts on screen, as in later missions
+- How hard each level is for a real player. Pretend players in `tests/balance.mjs`, Mission 1: a decent one fails Normal once or twice and needs 7 to 10 minutes. Mission 2: a beginner finishes Easy but has a hard time on Normal, a decent one finishes Normal, and an expert fails Hard several times.
 
 ## Known problems
 
@@ -79,14 +94,14 @@ What the mission has:
 
 ## Next
 
-1. Fix the reload sounds or the music if something is still wrong in the game.
-2. Then stage 6 in `PLAN.md`, starting with Mission 2, which gives out the Pulse carbine. Mission 4 gives out the Scatter blaster.
+1. Fix what the player finds in Mission 2, and use the pistol sound he picks.
+2. Then Mission 3, Quiet Climb: sneaking past patrols, with Walkers as the new enemy, and Y to mark targets. Mission 4 gives out the Scatter blaster.
 
 Later: the night scope (with the first night mission), choosing Wren's look and a call sign, more workbench slots, more natural voices, and the stage 1 things the player wants to bring up.
 
 ## Notes for Claude Code
 
-- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices), `node tests/stage2.mjs PART` (scope, shooting, reload, extras), `node tests/stage3.mjs PART` (place, missing), `node tests/stage4.mjs PART` (mission, failing, robots, screens) `node tests/stage5.mjs PART` (saving, damaged, bench, sidearm, buttons) and `node tests/stage6.mjs PART` (carbine, scatter, hands, ranks). `node tests/balance.mjs LEVEL` shows how hard a level is. Run the checks after a change, up to four browser parts at a time.
+- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices), `node tests/stage2.mjs PART` (scope, shooting, reload, extras), `node tests/stage3.mjs PART` (place, missing), `node tests/stage4.mjs PART` (mission, failing, robots, screens) `node tests/stage5.mjs PART` (saving, damaged, bench, sidearm, buttons) `node tests/stage6.mjs PART` (carbine, scatter, hands, ranks) and `node tests/stage7.mjs PART` (place, robots, mission, coming-back). `node tests/balance.mjs LEVEL MISSION SKILL` shows how hard a mission is. Run the checks after a change, up to four browser parts at a time.
 - Gun feel is in `data/weapons.js`. Its `moves` list times every hand step, and the animation, sound and rumble follow it.
 - Other numbers: targets are in `data/range.js`, graphics are in `data/graphics.js`. "100%" graphics is capped at 1080p to protect the target PC on larger screens.
 - `js/world.js` puts the place together from `sky.js`, `terrain.js`, `outpost.js` and `scenery.js`. Colors and light are in `data/looks.js`. Keep the shooting lane clear and list solid things in `solids` and rocks in `rocks`, so bullets can hit them.
@@ -106,3 +121,5 @@ Later: the night scope (with the first night mission), choosing Wren's look and 
 - Mods are in `data/mods.js` and ranks and points in `data/ranks.js`. `js/progress.js` saves everything. When a mission's number of steps changes, old checkpoints for it are ignored.
 - The workbench is its own small 3D scene (`js/bench.js`). It borrows the gun from Wren's hands and gives it back.
 - Hints use the normal button names in [brackets]. `js/buttons.js` swaps in the player's own buttons.
+- Places are in `js/world.js`. Each has its own scene, and `world.stage` (Wren, robots, bullets) moves along to the place she is in. The canyon's numbers are in `data/canyon.js`.
+- A new mission is a list of steps in `data/missions.js`. The kinds of steps are explained at the top of that file. After changing a radio line, run `tools/make-voices.py`.

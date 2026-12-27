@@ -16,7 +16,7 @@ if (part === 'play') {
   await page.evaluate(() => press(0, 0)); await frames();
   await tap(0);
   check('A opens the menu', (await state()).screen === 'menu');
-  for (const button of [13, 0, 13, 13, 0]) await tap(button);
+  for (const button of [13, 0, 13, 13, 13, 0]) await tap(button);
   let s = await state();
   check('A starts the practice range', s.playing && s.screen === null, s);
   check('starting does not also jump', s.ground);
