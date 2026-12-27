@@ -48,7 +48,7 @@ export class Bullets {
     trail.line.geometry.setDrawRange(0, 0);
     this.live.push({
       pos: from.clone(), vel: dir.clone().multiplyScalar(weapon.muzzleSpeed), start: from.clone(),
-      ahead: new THREE.Vector3(dir.x, 0, dir.z).normalize(), drag: weapon.drag, power: weapon.power ?? 1, fades: weapon.fades, life: weapon.life || MAX_TIME,
+      ahead: new THREE.Vector3(dir.x, 0, dir.z).normalize(), drag: weapon.drag, power: weapon.power ?? 1, steady: weapon.steadyHits, fades: weapon.fades, life: weapon.life || MAX_TIME,
       time: 0, steps: 0, trail, aimedAt, shot, passed: null,
     });
   }
@@ -120,8 +120,9 @@ export class Bullets {
     if (hit?.kind === 'steel') { hit.target.takeHit(hit.point); this.onHit(report); }
     else if (hit?.kind === 'robot') {
       const weaker = fades ? 1 - (1 - fades.least) * THREE.MathUtils.clamp((distance - fades.from) / (fades.to - fades.from), 0, 1) : 1;
-      report.broke = hit.target.takeHit(hit.area, hit.point, bullet.power * weaker);
+      report.broke = hit.target.takeHit(hit.area, hit.point, bullet.power * weaker, bullet.steady);
       report.weak = weaker < 0.6;
+      report.quick = bullet.steady;
       this.onRobotHit(report);
     } else if (shot.left === 0 && !shot.hit) this.onMiss(report);
     else if (hit) this.onDust(report);

@@ -2,7 +2,7 @@
 
 ## Now
 
-Mission 2, Lifeline, is ready for the player to test. The Spark also has a new shot sound, because he did not like the old one next to the real reload sounds. Three pistol samples were sent, and the game uses "snappy" until he picks one.
+The Pulse carbine was redone and Wren has new hands. Both are ready for the player to test. After that: Mission 3. He has not picked a pistol sound yet ("snappy" is in the game, the other two are heavy and electric).
 
 ## Done
 
@@ -66,7 +66,7 @@ What the mission has:
 
 He accepted the reload sounds and the music. The only thing he still disliked was the shot of the Spark.
 
-**Stage 6, Mission 2: Lifeline.** Not tested by the player yet.
+**Stage 6, Mission 2: Lifeline.** Tested by the player: fun, hard even on Normal (and that is OK, so leave it), stable 60 FPS. The carbine was bad to shoot, but he likes its sound and look.
 
 - **Place:** Rust Canyon on a golden afternoon, with its own map. Wren walks along a ledge above the road, then down to the bridge.
 - **Story:** three friendly haulers, Biscuit, Waffles and Gus, bring air and batteries. Three objectives: reach the cliff, guard the convoy, open the bridge.
@@ -79,12 +79,19 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - Seven checkpoints, all three levels, and 30 new radio lines.
 - **Spark shot:** recordings of a real pistol, three versions that take turns.
 
+**After stage 6: his feedback.** Not tested by the player yet.
+
+- **Carbine, how it shoots:** it used to need nine hits on a scout, which darted away from every bullet, and the kick and the bright flash hid the target. Now five hits (two on the eye) break a scout, hits hold it in place, bullets fly twice as fast, there is far less kick and spread, and it fires nearly a full magazine before it gets too hot. A pretend player with a slow, shaky hand needs about one second for a scout at 60 m. Before it was over 20.
+- **Aim help:** with a controller and the carbine, the view turns slower on a robot and follows it a little. It can be turned off in Settings. It does not aim by itself.
+- **Hit mark:** a small cross shows every hit, orange when something breaks.
+- **Hands:** real hand shapes with bones in every finger, in worn leather gloves and a jacket sleeve with folds. The fingers close around each gun, magazine and shell, and the wrist bends.
+
 ## Not confirmed yet
 
-- Everything in Mission 2: how it feels, how hard it is, and the frame rate on the target PC. It draws up to about 250,000 triangles, and the outpost stays under 300,000.
+- How the carbine and the new hands feel to the player.
 - How the new Spark shot sounds inside the game.
 - Whether stars and prices feel fair. He says ranking up makes sense now.
-- How hard each level is for a real player. Pretend players in `tests/balance.mjs`, Mission 1: a decent one fails Normal once or twice and needs 7 to 10 minutes. Mission 2: a beginner finishes Easy but has a hard time on Normal, a decent one finishes Normal, and an expert fails Hard several times.
+- How hard each level is for a real player. Pretend players in `tests/balance.mjs`, Mission 1: a decent one fails Normal once or twice and needs 7 to 10 minutes. Mission 2, with the better carbine: a beginner now finishes Normal after zero to two fails (it was much harder before), and a decent one does not fail on Normal. Hard was not measured again.
 
 ## Known problems
 
@@ -117,6 +124,8 @@ Later: the night scope (with the first night mission), choosing Wren's look and 
 - The Y button (mark a target) is not built yet. It fits best with Mission 3.
 - `js/arms.js` holds the guns, switches between them and puts mods on. To add a gun: numbers in `data/weapons.js`, slots in `data/mods.js`, a model that extends `GunModel` (`js/gun-model.js`), and one line in `js/arms.js`. A mission's `guns` list says which ones Wren carries.
 - Hand movements are paths through a few poses (`js/motion.js`), timed by the steps in `data/weapons.js`. Every step name of a gun needs a sound: two files in `assets/guns`, listed in `js/foley.js` and mixed by `tools/make-gun-sounds.py`, which explains what it needs.
+- Hands: `tools/make-glove.py` makes the glove and sleeve in `assets/hands` from a bare 3D hand. `node tools/fit-hands.mjs GUN PICTURE.png` closes the fingers around a gun and writes `data/grips.js`. Run it after changing a gun's shape or a pose with a hold name. "press" says how far to move that palm (use its "at").
+- Aim help is in `js/aim-help.js`, with its numbers in `data/weapons.js`.
 - Menu tunes are written out in `js/tunes.js`, played by `js/music.js`.
 - Mods are in `data/mods.js` and ranks and points in `data/ranks.js`. `js/progress.js` saves everything. When a mission's number of steps changes, old checkpoints for it are ignored.
 - The workbench is its own small 3D scene (`js/bench.js`). It borrows the gun from Wren's hands and gives it back.

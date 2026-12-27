@@ -49,30 +49,35 @@ export const WEAPONS = {
     aimSpreadMils: 1.5, hipSpreadMils: 11,
     rumble: { strong: 0.35, weak: 0.6, ms: 90 },
     glow: [0.5, 2.2, 5],         // color of the flying spark
-  },  carbine: {
+  },
+  carbine: {
     name: 'Pulse carbine',
     note: 'Hold the trigger down. Let go before it boils.',
     round: 'pulse',
     magazine: 30,
-    power: 0.34,
+    power: 0.6,
+    steadyHits: true,            // its hits shake a scout and hold it in place, so it does not dart away
     looksThrough: false,
     auto: true,                  // keeps firing while the trigger is held
     moves: {
       reload:      { time: 2.2, full: 'magIn', steps: { magOut: 0.42, pouch: 0.88, magIn: 1.5, magTap: 1.7 } },
       reloadEmpty: { time: 2.95, full: 'chargeFront', steps: { magOut: 0.42, pouch: 0.88, magIn: 1.5, magTap: 1.7, chargeBack: 2.22, chargeFront: 2.42 } },
-      vent:        { time: 1.9, steps: { ventOpen: 0.28, ventShut: 1.55 } },
+      vent:        { time: 1.4, steps: { ventOpen: 0.24, ventShut: 1.1 } },
     },
     fireGap: 0.095,
-    heat: { shot: 0.05, cool: 0.5, wait: 0.3, spreadMils: 5 },   // added by each shot; lost each second, after a short wait
-    muzzleSpeed: 420,
-    drag: 0.0009,
+    heat: { shot: 0.036, cool: 0.8, wait: 0.2, spreadMils: 2 },   // added by each shot; lost each second, after a short wait
+    muzzleSpeed: 900,
+    drag: 0.0005,
     zooms: [1.6],
     zero: { start: 100, min: 100, max: 100, step: 50 },
     scopeTime: 0.16,
-    swayMils: 1.1,
+    swayMils: 0.5,
     breathTime: 4.5,
-    recoil: { scopedMils: 3.4, hipMils: 6, sideMils: 4 },
-    aimSpreadMils: 1.6, hipSpreadMils: 10,
+    recoil: { scopedMils: 1.1, hipMils: 2.4, sideMils: 1.2 },
+    aimSpreadMils: 0.8, hipSpreadMils: 5,
+    // For the controller, see js/aim-help.js. slow: how much slower the view turns on a robot. follow: how much it
+    // moves along with it. cone: how far around the robot it still works, in degrees. far: meters
+    aimHelp: { slow: 0.5, follow: 0.65, cone: 2.5, far: 130 },
     rumble: { strong: 0.28, weak: 0.5, ms: 60 },
     glow: [0.35, 3.6, 2.4],
     scouts: { count: 3, away: [35, 70] },   // on the practice range: how many scouts to shoot at, and how far away

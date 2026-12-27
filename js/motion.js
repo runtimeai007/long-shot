@@ -4,14 +4,15 @@ import { MathUtils, Quaternion, Vector3 } from 'three';
 export const ease = (t, from, to) => MathUtils.smoothstep(t, from, to);
 
 // One pose. at: where, in meters. turn: a quaternion, or three angles. grip: 0 is an open hand, 1 is closed.
-export function pose(at, turn = [0, 0, 0], grip = 1) {
+// hold: how the fingers close, from data/grips.js
+export function pose(at, turn = [0, 0, 0], grip = 1, hold = 'hold') {
   const q = turn.isQuaternion ? turn : new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), turn[2])
     .premultiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), turn[1])).premultiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), turn[0]));
-  return { at: at.toArray ? at.toArray() : at, turn: q, grip };
+  return { at: at.toArray ? at.toArray() : at, turn: q, grip, hold };
 }
 // The same pose, moved and turned a little
 export function shift(from, [x, y, z], turn = [0, 0, 0], grip = from.grip) {
-  return { at: [from.at[0] + x, from.at[1] + y, from.at[2] + z], turn: pose([0, 0, 0], turn).turn.multiply(from.turn), grip };
+  return { at: [from.at[0] + x, from.at[1] + y, from.at[2] + z], turn: pose([0, 0, 0], turn).turn.multiply(from.turn), grip, hold: from.hold };
 }
 
 // A path through poses: [[time, pose], ...]. It goes through each pose without stopping, and
@@ -40,6 +41,7 @@ export class Path {
     thing.position.fromArray(spot);
     const smooth = u * u * (3 - 2 * u);
     thing.quaternion.slerpQuaternions(a.turn, b.turn, smooth);
+    thing.hold?.(a.hold, b.hold, smooth);
     return a.grip + (b.grip - a.grip) * smooth;
   }
 }
