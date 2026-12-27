@@ -8,7 +8,7 @@ export class Mission {
   constructor(data, game) {
     this.data = data;
     this.game = game;
-    this.on = { checkpoint() {}, done() {}, failed() {}, stepDone() {} };
+    this.on = { checkpoint() {}, done() {}, failed() {}, stepDone() {}, tooSlow() {} };
     this.score = { ...NEW_SCORE };
     this.objective = 0;
     this.saved = null;
@@ -39,11 +39,17 @@ export class Mission {
     if (step.say) game.radio.say(step.say);
     if (step.objective !== undefined) this.objective = step.objective;
     if (step.plates) this.plates = new Set(step.plates);
-    if (step.scouts) step.scouts.forEach((def) => game.drones.add(def));
+    this.drill = 0;
+    this.send(step.scouts || step.ambush);
     if (step.defend) this.beaconHealth = 100;
     if (step.beacon === 'off') game.world.setBeacon(0);
     if (step.beam) { game.world.setBeacon(1, true); game.drones.breakAll(); game.bolts.clear(); game.sound.beam(); game.shake(5); }
     if (step.checkpoint) this.saveHere(step.at);
+  }
+
+  // Some scouts only come on the hard level.
+  send(scouts = []) {
+    for (const def of scouts) if (!def.only || def.only === this.game.level) this.game.drones.add(def);
   }
 
   // ---------- Checkpoints ----------
@@ -81,7 +87,10 @@ export class Mission {
   }
 
   // ---------- What the player does ----------
-  shotFired() { this.score.shots++; }
+  shotFired() {
+    this.score.shots++;
+    if (this.step?.limit && !this.drill) this.drill = 0.001;       // the first shot starts the clock
+  }
   // A shot at a scout that broke while the bullet was still flying is not the player's fault.
   shotMissed(aimedAt) { if (!aimedAt?.dead) this.score.misses++; }
   plateHit(target, distance) {
@@ -111,11 +120,19 @@ export class Mission {
 
   finished(step, dt, actions) {
     const { game } = this;
-    if (step.plates) return this.plates.size === 0;
+    if (step.plates) {
+      if (this.drill) this.drill += dt;
+      if (this.plates.size && step.limit && this.drill > step.limit[game.level]) {
+        this.plates = new Set(step.plates);          // too slow: all of them count again
+        this.drill = 0;
+        this.on.tooSlow();
+      }
+      return this.plates.size === 0;
+    }
     if (step.scouts) {
       if (step.alarm && !this.alarmed && this.time > step.alarm) {
         this.alarmed = true;
-        step.backup.forEach((def) => game.drones.add(def));
+        this.send(step.backup);
         game.radio.say(step.backupSay);
         game.sound.alarm();
       }
@@ -130,7 +147,8 @@ export class Mission {
       step.waves.forEach((wave, i) => {
         if (this.time < wave.at || this.sent.has(i)) return;
         this.sent.add(i);
-        wave.scouts.forEach((def) => game.drones.add(def));
+        this.send(wave.scouts);
+        if (wave.say) game.radio.say(wave.say);
       });
       for (const line of step.lines) if (this.time >= line.at && !this.sent.has(line)) { this.sent.add(line); game.radio.say(line.say); }
       game.world.setBeacon(Math.min(1, this.time / step.defend));
@@ -143,22 +161,26 @@ export class Mission {
   // ---------- For the screen ----------
   // What to show: the task, bars under it, a hint and signs in the world.
   view(device) {
-    const { step, data, game } = this;
-    const view = { title: `Objective ${this.objective + 1} of ${data.objectives.length}: ${data.objectives[this.objective]}`, task: step?.task || '', bars: [], hint: step?.[device] || '', markers: [] };
+    const { step, game } = this;
+    const view = { key: this.index, task: step?.task || '', bars: [], hint: step?.[device] || '', markers: [] };
     if (!step) return view;
     if (step.plates) {
-      if (step.plates.length > 1) view.task += ` (${step.plates.length - this.plates.size} of ${step.plates.length})`;
+      if (step.plates.length > 1) view.task += ` ${step.plates.length - this.plates.size}/${step.plates.length}`;
+      if (step.limit) {
+        const limit = step.limit[game.level], left = Math.max(0, limit - this.drill);
+        view.bars.push({ label: this.drill ? `${Math.ceil(left)} seconds` : `${limit} seconds, starts when you fire`, share: left / limit, warn: left < limit * 0.3 });
+      }
       for (const t of game.targets.list) {
         if (this.plates.has(t.distance)) view.markers.push({ kind: 'goal', label: `${t.distance} m`, point: t.center.clone().setY(t.center.y + t.radius) });
       }
     }
     if (step.alarm && !this.alarmed) view.bars.push({ label: `Alarm in ${Math.ceil(step.alarm - this.time)} s`, share: 1 - this.time / step.alarm, warn: this.time > step.alarm * 0.7 });
-    if (step.scouts) view.task += `: ${game.drones.alive} left`;
+    if (step.scouts) view.bars.push({ label: `${game.drones.alive} left`, share: null });
     if (step.go || step.use) { const at = step.go || step.use; view.markers.push({ kind: 'goal', label: 'Beacon', point: new Vector3(at.x, 4.4, at.z) }); }
     if (step.use && this.hold > 0) view.bars.push({ label: 'Restarting', share: this.hold / step.seconds });
     if (step.defend) {
-      view.bars.push({ label: `Beacon power ${Math.floor((this.time / step.defend) * 100)}%`, share: this.time / step.defend });
-      view.bars.push({ label: `Beacon health ${Math.ceil(this.beaconHealth)}%`, share: this.beaconHealth / 100, warn: this.beaconHealth < 40 });
+      view.bars.push({ label: 'Power', share: this.time / step.defend });
+      view.bars.push({ label: 'Beacon', share: this.beaconHealth / 100, warn: this.beaconHealth < 40 });
     }
     for (const drone of game.drones.list) {
       view.markers.push({ kind: 'enemy', point: drone.center.clone().setY(drone.center.y + 1.1), label: `${Math.round(drone.center.distanceTo(game.player.camera.position))} m` });

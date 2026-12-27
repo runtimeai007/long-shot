@@ -1,17 +1,17 @@
 // Teaches one thing at a time. Each hint stays until the player has done it.
 const HINTS = [
-  { pad: 'Hold [LT] to look through the scope', keys: 'Hold the right mouse button to look through the scope',
-    done: (now) => now.scoped },
-  { pad: 'Hold [Left stick click] to steady your breath, then pull [RT]', keys: 'Hold [Shift] to steady your breath, then click to fire',
-    done: (now) => now.shots > 0 },
-  { pad: 'While scoped, press [D-pad left] or [right] to change the zoom', keys: 'While scoped, turn the mouse wheel to change the zoom',
-    done: (now) => now.zoomed },
-  { pad: 'Far target? Press [D-pad up] until Zero matches Distance', keys: 'Far target? Press [Up arrow] until Zero matches Distance',
-    done: (now) => now.dialed },
-  { pad: 'Wind pushes bullets sideways. Aim a little into the wind', keys: 'Wind pushes bullets sideways. Aim a little into the wind',
-    seconds: 9 },
-  { pad: '[Menu] opens settings and the controller test', keys: '[Esc] opens settings and the controller test', seconds: 6 },
+  { pad: '[LT] Aim', keys: '[Right mouse] Aim', done: (now) => now.scoped },
+  { pad: '[RT] Fire  Click [L] to hold breath', keys: '[Left mouse] Fire  [Shift] Hold breath', done: (now) => now.shots > 0 },
+  { pad: '[LT] + [\u25C0] [\u25B6] Zoom', keys: 'While aiming, [Wheel] Zoom', done: (now) => now.zoomed },
+  { pad: '[LT] + [\u25B2] Raise zero to match range', keys: 'While aiming, [\u25B2] Raise zero to match range', done: (now) => now.dialed },
+  { pad: 'Aim a little into the wind', keys: 'Aim a little into the wind', seconds: 6 },
 ];
+
+function drawKey(name) {
+  const key = Object.assign(document.createElement('kbd'), { textContent: name });
+  key.dataset.key = name;                            // A, B, X and Y get their own colors
+  return key;
+}
 
 export class Hints {
   constructor() {
@@ -36,6 +36,6 @@ export class Hints {
     this.shown = text;
     // Words in [brackets] are drawn as buttons.
     this.box.replaceChildren(...text.split(/\[|\]/).map((bit, i) =>
-      i % 2 ? Object.assign(document.createElement('kbd'), { textContent: bit }) : bit));
+      i % 2 ? drawKey(bit) : bit));
   }
 }

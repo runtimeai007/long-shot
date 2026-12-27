@@ -1,73 +1,23 @@
 // Automatic checks for stage 4 (Mission 1): node tests/stage4.mjs PART [folder for screenshots]
 // PART is mission, failing, robots or screens. The parts are independent, so they can run at the same time.
 import { part, page, check, frames, tap, state, shot, openGame, finish } from './harness.mjs';
+import { addPlayer } from './player.mjs';
 
 await openGame();
-await page.evaluate(() => {
-  plug();
-  const V = game.camera.position.constructor;
-  window.V = V;
-  const still = { moveX: 0, moveY: 0, turnRate: 0, tiltRate: 0, turnBy: 0, tiltBy: 0, sprint: false, jump: false, crouch: false,
-    scope: false, holdBreath: false, fire: false, reload: false, use: false, zoomBy: 0, dialBy: 0 };
-  window.still = still;
-  // A simple pretend player. skill: chance that a shot is well aimed. It plays through game.tick, without drawing.
-  window.play = ({ skill = 1, seconds = 900, until = () => false, idle = false, seed = 1 } = {}) => {
-    let s = seed;
-    Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    const { player, weapon, targets, drones, vitals, input } = game, log = [];
-    let react = 0, step = -1, t = 0;
-    for (; t < seconds && input.playing && !until(); t += 1 / 60) {
-      const m = game.mission, a = { ...still };
-      if (m.index !== step) { step = m.index; log.push([Math.round(t), step]); }
-      // The camera is normally placed when drawing.
-      player.placeCamera(0, weapon.offset);
-      if (!idle) {
-        const now = m.step, goal = now?.go || now?.use;
-        const eye = game.camera.position;
-        const plate = now?.plates && targets.list.find((p) => m.plates.has(p.distance));
-        const drone = drones.list.filter((d) => d.wait > 0.3).sort((p, q) => p.center.distanceTo(eye) - q.center.distanceTo(eye))[0];
-        const mark = plate ? plate.center : drone?.sensor;
-        const hide = vitals.shield < 40 && !goal;
-        if (hide !== player.crouching) a.crouch = true;
-        if (goal && !m.near({ go: goal, within: now.go ? 5 : 2.4 })) {
-          player.turn = Math.atan2(player.pos.x - goal.x, player.pos.z - goal.z);
-          a.moveY = -1; a.sprint = true;
-          if (Math.hypot(player.speed.x, player.speed.z) < 0.5) a.moveX = 0.8;   // slides around things in the way
-        } else if (now?.use) a.use = true;
-        else if (mark && !hide) {
-          a.scope = true;
-          react += 1 / 60;
-          const far = mark.distanceTo(eye), fly = far / 660;
-          const aim = mark.clone();
-          if (plate?.kind === 'slide') aim.z = plate.homeZ + plate.travel * Math.sin(((plate.time + fly) / plate.seconds) * Math.PI * 2);
-          player.turn = Math.atan2(eye.x - aim.x, eye.z - aim.z) + weapon.offset.side;
-          player.tilt = Math.atan2(aim.y - eye.y, Math.hypot(aim.x - eye.x, aim.z - eye.z)) - weapon.offset.up;
-          if (weapon.scoped) weapon.zero = Math.max(100, Math.min(800, far));
-          const need = plate ? 1.5 : 1.2;
-          if (react > need && weapon.scoped && !weapon.job && weapon.ammo > 0) {
-            if (Math.random() > skill) player.turn += 0.03;
-            player.placeCamera(0, weapon.offset);
-            a.fire = true; react = 0;
-          }
-          if (weapon.ammo === 0) a.reload = true;
-        } else react = Math.max(0, react - 1 / 60);
-      }
-      game.tick(1 / 60, a);
-    }
-    return { t, log, screen: game.ui.screen, score: { ...game.mission.score }, health: vitals.health, shield: vitals.shield, beacon: game.mission.beaconHealth };
-  };
-}); await frames();
+await addPlayer();
 
 if (part === 'mission') {
   await tap(0); await tap(0); await shot('s4-brief');
   check('the menu opens the briefing', (await state()).screen === 'brief' && (await page.locator('#brief-goals li').count()) === 3);
-  await tap(0); await frames(5);
+  await tap(13); await tap(14);
+  check('the level can be chosen with the controller', await page.evaluate(() => game.settings.get('level')) === 'easy');
+  await tap(12); await tap(0); await frames(5);
   check('the mission starts at the firing line', (await state()).playing && (await state()).pos.x === 45);
   await page.waitForTimeout(500); await shot('s4-start');
   const run = await page.evaluate(() => play({ skill: 0.7 }));
   await frames(5);
   console.log('      skilled player:', JSON.stringify(run));
-  check('a decent player finishes the mission', run.screen === 'end' && (await page.textContent('#end-title')) === 'Mission complete', run);
+  check('a decent player finishes the mission', run.screen === 'end' && (await page.textContent('#end-stamp')) === 'Complete', run);
   check('missed shots cost the star', run.score.misses > 0 && !(await page.evaluate(() => document.getElementById('end-star').classList.contains('won'))), run);
   await page.waitForTimeout(300); await shot('s4-end');
   await tap(0); await frames(3);
@@ -76,6 +26,9 @@ if (part === 'mission') {
   console.log('      perfect player:', JSON.stringify({ ...best, log: 0 }));
   check('a perfect run earns the star', best.score.misses === 0 && await page.evaluate(() => document.getElementById('end-star').classList.contains('won')), best);
   await shot('s4-star');
+  const normal = await page.evaluate(() => { game.settings.set('level', 'normal'); game.startMission(game.missions[0]); return play({ skill: 0.9, seed: 3 }); }); await frames(5);
+  console.log('      good player on normal:', JSON.stringify({ ...normal, log: 0 }));
+  check('a good player can beat normal', normal.screen === 'end' && (await page.textContent('#end-stamp')) === 'Complete', normal);
   await tap(13); await tap(0);
   check('back to the menu', (await state()).screen === 'menu');
   await tap(13); await tap(0); await frames(5);
@@ -84,11 +37,11 @@ if (part === 'mission') {
 
 if (part === 'failing') {
   await tap(0); await tap(0); await tap(0); await frames(3);
-  await page.evaluate(() => play({ until: () => game.mission.step?.task === 'Disable the armed scouts' && game.drones.alive > 0 }));
+  await page.evaluate(() => play({ until: () => game.mission.step?.task === 'Drop the armed scouts' && game.drones.alive > 0 }));
   const before = await page.evaluate(() => ({ ...game.mission.saved.score, index: game.mission.saved.index }));
   const idle = await page.evaluate(() => play({ idle: true, seconds: 180 })); await frames(5);
   console.log('      standing still:', JSON.stringify(idle));
-  check('standing still in the open fails', idle.screen === 'end' && (await page.textContent('#end-title')) === 'Mission failed', idle);
+  check('standing still in the open fails', idle.screen === 'end' && (await page.textContent('#end-stamp')) === 'Failed', idle);
   check('it does not fail too quickly', idle.t > 15, idle);
   await shot('s4-failed');
   await tap(0); await frames(5);
@@ -108,6 +61,22 @@ if (part === 'failing') {
 }
 
 if (part === 'robots') {
+  // Every radio line has a recording of the right length that this browser can play.
+  const voices = await page.evaluate(async () => {
+    const { VOICES } = await import('./data/voices.js'), said = [], wrong = [];
+    const look = (v) => { if (!v || typeof v !== 'object') return;
+      for (const [k, x] of Object.entries(v)) if (['say', 'backupSay'].includes(k) && Array.isArray(x[0])) said.push(...x.map((l) => l[1])); else look(x); };
+    look(game.missions);
+    const ctx = new OfflineAudioContext(1, 1, 24000);
+    for (const text of new Set(said)) {
+      const v = VOICES[text];
+      const sound = v && await fetch('assets/voices/' + v.file).then((r) => r.arrayBuffer()).then((d) => ctx.decodeAudioData(d)).catch(() => null);
+      if (!sound || Math.abs(sound.duration - v.seconds) > 0.15) wrong.push([text, v?.seconds, sound?.duration]);
+    }
+    return { count: said.length, wrong };
+  });
+  check('every radio line has a working recording', voices.count >= 28 && voices.wrong.length === 0, voices);
+
   await page.evaluate(() => game.startRange()); await frames(3);
   const r = await page.evaluate(() => {
     const out = {}, { drones, bullets, bolts, vitals, player, world, camera } = game, def = { from: [150, 20, 12], around: [150, 14, 12], roam: [5, 2, 5] };
@@ -126,7 +95,7 @@ if (part === 'robots') {
 
     // Every flight path in the mission stays out of the buildings and above the ground.
     let inside = 0, low = 99;
-    for (const step of game.missions[0].steps) for (const def of [...(step.scouts || []), ...(step.backup || []), ...(step.waves || []).flatMap((w) => w.scouts)]) {
+    for (const step of game.missions[0].steps) for (const def of [...(step.scouts || []), ...(step.backup || []), ...(step.ambush || []), ...(step.waves || []).flatMap((w) => w.scouts)]) {
       const one = drones.add({ ...def, armed: false });
       for (let i = 0; i < 60 * 45; i++) {
         drones.update(1 / 60, () => new V(0, 2, -16));
@@ -176,7 +145,7 @@ if (part === 'robots') {
     bullets.fire(from, dir, { muzzleSpeed: 700, drag: 0 }, d);
     setTimeout(() => ok(document.getElementById('toast').textContent), 1500);
   }));
-  check('misses are explained for scouts too', /scout.*1\.\d m right/.test(text), text);
+  check('misses are explained for scouts too', /1\.\d m right/.test(text), text);
 }
 
 if (part === 'screens') {
@@ -184,8 +153,8 @@ if (part === 'screens') {
   await page.waitForTimeout(900);
   check('radio subtitle is shown', (await page.textContent('#subtitle')).startsWith('Juno'), await page.textContent('#subtitle'));
   await tap(9); await tap(9); await page.waitForTimeout(300);
-  check('a radio line starts again after a pause', (await page.textContent('#subtitle')).includes('Radio check'));
-  await page.evaluate(() => { game.radio.clear(); play({ until: () => game.mission.step?.task?.includes('raise the alarm') }); });
+  check('a radio line starts again after a pause', (await page.textContent('#subtitle')).includes('Morning, Wren'));
+  await page.evaluate(() => { game.radio.clear(); play({ until: () => game.mission.step?.task?.includes('before the alarm') }); });
   await page.evaluate(() => { play({ idle: true, seconds: 14 }); }); await frames(4); await shot('s4-scouts');
   check('signs show the scouts', (await page.locator('.marker:not([hidden])').count()) >= 2);
   // Look at a scout through the scope
@@ -194,12 +163,12 @@ if (part === 'screens') {
   await page.waitForTimeout(700); await shot('s4-scope');
   await page.evaluate(() => { const d = game.drones.list[0]; game.bullets.onRobotHit({ target: d, point: d.center, distance: 130, broke: d.takeHit('sensor', d.center.clone()), area: 'sensor' }); });
   await page.waitForTimeout(450); await shot('s4-burst');
-  await page.evaluate(() => { press(6, 0); game.drones.breakAll(); play({ until: () => game.mission.step?.task === 'Disable the armed scouts' && game.bolts.flying > 1 }); });
+  await page.evaluate(() => { press(6, 0); game.drones.breakAll(); play({ until: () => game.mission.step?.task === 'Drop the armed scouts' && game.bolts.flying > 1 }); });
   await page.evaluate(() => game.vitals.hit(60, new V(60, 5, -40))); await frames(2); await shot('s4-bolts');
   await page.evaluate(() => { game.drones.breakAll(); play({ until: () => game.mission.step?.defend && game.mission.time > 20 }); }); await frames(3); await shot('s4-defend');
   await page.evaluate(() => { play({ until: () => game.mission.step?.beam && game.mission.time > 0.9 }); game.player.place(20, 0, 6, 0.75); game.player.tilt = 0.25; }); await frames(3); await shot('s4-beam');
   await page.evaluate(() => game.settings.set('subtitles', 'large'));
-  check('subtitles can be made larger', await page.evaluate(() => getComputedStyle(document.getElementById('subtitle')).fontSize) === '28px');
+  check('subtitles can be made larger', await page.evaluate(() => Math.round(parseFloat(getComputedStyle(document.getElementById('subtitle')).fontSize))) === 30);
 }
 
 await finish();

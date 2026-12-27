@@ -174,6 +174,32 @@ export class Sound {
   shieldCharging() { if (this.ready) this.tone(this.ctx.currentTime, 0.14, 1.1, 260, 780, 'triangle'); }
 
   // ---------- Radio and mission ----------
+  // Recorded lines. Each file is loaded once and kept.
+  loadVoice(file) {
+    this.voices ||= new Map();
+    if (!this.voices.has(file)) {
+      this.voices.set(file, fetch('assets/voices/' + file).then((r) => { if (!r.ok) throw new Error(file); return r.arrayBuffer(); })
+        .then((data) => this.ctx.decodeAudioData(data)).catch(() => null));   // the subtitle still shows
+    }
+    return this.voices.get(file);
+  }
+  async voice(file, loud) {
+    this.stopVoice();
+    if (!this.ctx) return;
+    const turn = this.turn, buffer = await this.loadVoice(file);
+    if (!buffer || turn !== this.turn) return;       // another line took over while this one loaded
+    const gain = this.ctx.createGain();
+    gain.gain.value = loud * 1.5;
+    this.talking = this.ctx.createBufferSource();
+    this.talking.buffer = buffer;
+    this.talking.connect(gain).connect(this.master);
+    this.talking.start();
+  }
+  stopVoice() {
+    this.turn = (this.turn || 0) + 1;
+    try { this.talking?.stop(); } catch { /* already finished */ }
+    this.talking = null;
+  }
   radio(open) {
     if (!this.ready) return;
     const t = this.ctx.currentTime;

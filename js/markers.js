@@ -38,7 +38,7 @@ export class Markers {
         x *= shrink; y *= shrink;
       }
       el.style.transform = `translate(${(w / 2 + x).toFixed(1)}px, ${(h / 2 + y).toFixed(1)}px)`;
-      el.firstChild.style.transform = out ? `rotate(${angle.toFixed(2)}rad)` : 'rotate(180deg) translateY(16px)';
+      el.firstChild.style.transform = out ? `rotate(${angle.toFixed(2)}rad)` : 'rotate(180deg) translateY(0.9rem)';
       const kind = item.kind + (out ? ' out' : '');
       if (el.dataset.kind !== kind) el.dataset.kind = kind;
       const label = out || scoped ? '' : item.label;

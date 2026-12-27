@@ -4,6 +4,7 @@ import { WREN } from '../data/enemies.js';
 export class Vitals {
   constructor() {
     this.on = { hit() {}, broken() {}, charging() {}, down() {} };
+    this.data = WREN;
     this.refill();
   }
 
@@ -19,7 +20,7 @@ export class Vitals {
     const had = this.shield;
     this.shield = Math.max(0, had - damage);
     this.health = Math.max(0, this.health - (damage - (had - this.shield)));
-    this.wait = WREN.shieldWait;
+    this.wait = this.data.shieldWait;
     this.on.hit(from, had > 0);
     if (had > 0 && this.shield === 0) this.on.broken();
     if (this.health === 0) this.on.down();
@@ -30,7 +31,7 @@ export class Vitals {
       this.wait -= dt;
       if (this.wait <= 0 && this.shield < WREN.shield) this.on.charging();
     } else {
-      this.shield = Math.min(WREN.shield, this.shield + WREN.shieldRate * dt);
+      this.shield = Math.min(WREN.shield, this.shield + this.data.shieldRate * dt);
     }
   }
 }

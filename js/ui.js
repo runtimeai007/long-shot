@@ -2,7 +2,26 @@
 import { SETTINGS } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ['start', 'menu', 'brief', 'end', 'pause', 'settings', 'test'];
+const SCREENS = ['start', 'menu', 'brief', 'end', 'pause', 'controls', 'settings', 'test'];
+
+// A drawing from the list at the top of index.html
+export function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), use = document.createElementNS(svg.namespaceURI, 'use');
+  use.setAttribute('href', '#' + name);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.append(use);
+  return svg;
+}
+
+// A checklist on paper. The first few are ticked and the next one is underlined.
+function listGoals(box, goals, done, current = -1) {
+  box.replaceChildren(...goals.map((text, i) => {
+    const item = document.createElement('li');
+    item.append(Object.assign(document.createElement('span'), { textContent: text, className: i === current ? 'now' : '' }));
+    if (i < done) item.append(icon('tick'));
+    return item;
+  }));
+}
 
 export class Ui {
   constructor(settings) {
@@ -10,6 +29,9 @@ export class Ui {
     this.screen = 'start';
     this.lastFocus = {};
     this.buildSettings();
+    // Pointing at a button with the mouse chooses it, just like the controller does.
+    addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') e.target.closest?.('button[data-nav]')?.focus(); });
+    $('screen-menu').addEventListener('focusin', (e) => this.juno(e.target.dataset.note));
     addEventListener('keydown', (e) => {
       if (!this.screen || this.screen === 'test') return;
       const step = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.code];
@@ -22,7 +44,7 @@ export class Ui {
   // Pass null to hide every screen and show the game.
   show(name) {
     if (this.screen) this.lastFocus[this.screen] = document.activeElement;
-    const deeper = ['settings', 'test', 'brief'].includes(this.screen);
+    const deeper = ['settings', 'controls', 'test', 'brief'].includes(this.screen);
     this.screen = name;
     for (const s of SCREENS) $('screen-' + s).hidden = s !== name;
     $('hud').hidden = name !== null;
@@ -68,9 +90,29 @@ export class Ui {
     }
   }
 
+  // Juno's note about the chosen menu button
+  juno(note) {
+    if (!note || $('menu-note').textContent === note) return;
+    $('menu-note').textContent = note;
+    const paper = $('menu-note').parentElement;
+    paper.classList.remove('new');
+    void paper.offsetWidth;                          // lets the little movement play again
+    paper.classList.add('new');
+  }
+
+  // The level is chosen on the mission page, because that is where it matters.
+  buildLevel({ key, options }) {
+    const box = $('brief-level'), update = () => { box.value = this.settings.get(key); };
+    for (const o of options) box.add(new Option(o.label, o.value));
+    box.addEventListener('input', () => this.settings.set(key, box.value));
+    update();
+    return update;
+  }
+
   buildSettings() {
     const updaters = [];
     for (const s of SETTINGS) {
+      if (s.key === 'level') { updaters.push(this.buildLevel(s)); continue; }
       const row = document.createElement('div');
       row.className = 'row';
       const id = 'set-' + s.key;
@@ -97,7 +139,12 @@ export class Ui {
       };
       updaters.push(update);
       update();
-      row.append(label, control, output);
+      let holder = control;
+      if (s.type === 'choice') {
+        holder = Object.assign(document.createElement('span'), { className: 'arrows' });
+        holder.append(control);
+      }
+      row.append(label, holder, output);
       if (s.help) row.append(Object.assign(document.createElement('small'), { textContent: s.help }));
       $('settings-rows').append(row);
     }
@@ -105,31 +152,39 @@ export class Ui {
   }
 
   // The page before a mission starts
-  showBriefing({ number, title, place, briefing, objectives }) {
-    $('brief-title').textContent = `Mission ${number}: ${title}`;
-    $('brief-place').textContent = place;
+  showBriefing({ title, briefing, objectives, bonus }) {
+    $('brief-title').textContent = title;
     $('brief-text').textContent = briefing;
-    $('brief-goals').replaceChildren(...objectives.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+    $('brief-star').textContent = bonus;
+    listGoals($('brief-goals'), objectives, 0);
     this.show('brief');
   }
 
+  // The checklist beside the pause menu. current is the objective Wren is working on.
+  showProgress(objectives, current) {
+    $('pause-note').hidden = !objectives;
+    if (objectives) listGoals($('pause-goals'), objectives, current, current);
+  }
+
   // The page after a mission, won or lost
-  showEnd({ won, reason, result, title }) {
-    $('end-title').textContent = won ? 'Mission complete' : 'Mission failed';
-    $('end-text').textContent = won ? `${title} is finished. The beacon is shining over the whole moon.` : reason;
-    $('end-score').hidden = !won;
+  showEnd({ won, reason, result, data, level }) {
+    $('end-title').textContent = data.title;
+    $('end-text').textContent = won ? data.ending : reason;
+    $('end-stamp').textContent = won ? 'Complete' : 'Failed';
+    $('end-stamp').classList.toggle('lost', !won);
+    $('end-rows').hidden = $('end-star').hidden = !won;
     $('btn-retry').hidden = won;
-    $('btn-again').textContent = won ? 'Play again' : 'Start the mission over';
+    $('btn-again').textContent = won ? 'Play again' : 'Start over';
     if (won) {
       const { time, shots, accuracy, longest, misses, star } = result;
-      const rows = { Time: `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`, 'Shots fired': shots, Accuracy: accuracy + '%', 'Longest hit': Math.round(longest) + ' m' };
+      const rows = { Level: level, Time: `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`, Shots: shots, Accuracy: accuracy + '%', 'Longest hit': Math.round(longest) + ' m' };
       $('end-rows').replaceChildren(...Object.entries(rows).map(([name, value]) => {
         const row = document.createElement('div');
         row.append(Object.assign(document.createElement('dt'), { textContent: name }), Object.assign(document.createElement('dd'), { textContent: value }));
         return row;
       }));
       $('end-star').classList.toggle('won', star);
-      $('end-star-text').textContent = star ? 'Bonus star: no missed shots' : `Bonus star not earned. It needs zero missed shots, and you missed ${misses}.`;
+      $('end-star-text').textContent = star ? 'Not one miss!' : `${misses} missed. Needs 0`;
     }
     this.show('end');
   }
@@ -140,12 +195,11 @@ export class Ui {
   }
 
   setPadStatus(pad) {
-    const onStart = this.screen === 'start';
     const text = !pad.connected
-      ? 'No controller found yet. Connect an Xbox controller by USB, then press any button on it.'
+      ? 'No controller found. Plug it in, then press a button.'
       : !pad.standard
-        ? 'Controller found, but its layout is unusual. Check it in the controller test.'
-        : onStart ? (window.gameReady ? 'Controller connected. Press A to start.' : 'Controller connected.') : 'Controller connected.';
+        ? 'Unusual controller. Try the controller test.'
+        : this.screen === 'start' && window.gameReady ? 'Controller ready. Press A.' : 'Controller ready.';
     for (const el of document.querySelectorAll('.pad-status')) {
       if (el.textContent !== text) el.textContent = text;
       el.classList.toggle('on', pad.connected);

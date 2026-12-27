@@ -86,7 +86,7 @@ if (part === 'shooting') {
   await aim(300, 1.5, 0.8); await frames(2); await page.evaluate(() => { game.weapon.job = null; });
   await tap(RT); await page.waitForFunction(() => game.bullets.live.length === 0, null, { timeout: 15000 }); await frames(2);
   const miss = await text('toast');
-  check('a miss is explained', /Missed the 300 m target: 1\.5 m high, (0\.8 m|\d\d cm) right/.test(miss), miss);
+  check('a miss is explained', /^1\.5 m high, (0\.8 m|\d\d cm) right/.test(miss), miss);
 
   const fall = await page.evaluate(() => { const t = game.targets.list.find((t) => t.distance === 150); t.down = 0; t.takeHit(t.center.clone());
     const shot = () => t.crossing({ ...t.center, x: t.center.x - 5 }, { ...t.center, x: t.center.x + 5 });
@@ -104,7 +104,7 @@ if (part === 'shooting') {
   check('bolt must be worked between shots', (await gun()).ammo === 4, await gun());
   await page.evaluate(() => { game.weapon.ammo = 0; game.weapon.job = null; });
   await tap(RT);
-  check('empty rifle reloads itself', (await gun()).job === 'reload' && (await text('ammo')) === 'Reloading');
+  check('empty rifle reloads itself', (await gun()).job === 'reload' && (await page.getAttribute('#hud-ammo', 'aria-label')) === 'Reloading');
   await page.waitForFunction(() => game.weapon.ammo === 5 && !game.weapon.job, null, { timeout: 30000 });
   await page.evaluate(() => { game.weapon.ammo = 2; });
   await tap(2);
