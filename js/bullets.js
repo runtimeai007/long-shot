@@ -4,6 +4,7 @@ import { stepBullet } from './ballistics.js';
 
 const MAX_BULLETS = 6, MAX_POINTS = 520, MAX_TIME = 4;
 const TRAIL_FADE = 0.7;
+const SMOKE = [1.6, 2.2, 3];
 
 export class Bullets {
   constructor(scene, world, targets, drones) {
@@ -31,10 +32,11 @@ export class Bullets {
     this.live = this.live.filter((b) => b.trail !== trail);
     Object.assign(trail, { points: 0, fade: 1, flying: true });
     trail.line.visible = true;
+    trail.line.material.color.setRGB(...(weapon.glow || SMOKE));
     trail.line.geometry.setDrawRange(0, 0);
     this.live.push({
       pos: from.clone(), vel: dir.clone().multiplyScalar(weapon.muzzleSpeed), start: from.clone(),
-      ahead: new THREE.Vector3(dir.x, 0, dir.z).normalize(), drag: weapon.drag, time: 0, steps: 0, trail, aimedAt, passed: null,
+      ahead: new THREE.Vector3(dir.x, 0, dir.z).normalize(), drag: weapon.drag, power: weapon.power ?? 1, time: 0, steps: 0, trail, aimedAt, passed: null,
     });
   }
 
@@ -98,7 +100,7 @@ export class Bullets {
     bullet.trail.flying = false;
     const report = { ...hit, distance: bullet.pos.distanceTo(bullet.start), aimedAt: bullet.aimedAt, passed: bullet.passed };
     if (hit?.kind === 'steel') { hit.target.takeHit(hit.point); this.onHit(report); }
-    else if (hit?.kind === 'robot') { report.broke = hit.target.takeHit(hit.area, hit.point); this.onRobotHit(report); }
+    else if (hit?.kind === 'robot') { report.broke = hit.target.takeHit(hit.area, hit.point, bullet.power); this.onRobotHit(report); }
     else this.onMiss(report);
   }
 

@@ -1,14 +1,14 @@
 // Plays a mission from data/missions.js: walks through its steps, keeps score and handles checkpoints.
 import { Vector3 } from 'three';
 
-const NEW_SCORE = { time: 0, shots: 0, misses: 0, longest: 0, scouts: 0 };
+const NEW_SCORE = { time: 0, shots: 0, misses: 0, longest: 0, scouts: 0, eyes: 0 };
 
 export class Mission {
   // game holds everything a mission can touch: player, weapon, targets, drones, bolts, radio, world, wind, vitals, sound
   constructor(data, game) {
     this.data = data;
     this.game = game;
-    this.on = { checkpoint() {}, done() {}, failed() {}, stepDone() {}, tooSlow() {} };
+    this.on = { checkpoint() {}, done() {}, failed() {}, stepDone() {}, tooSlow() {}, save() {} };
     this.score = { ...NEW_SCORE };
     this.objective = 0;
     this.saved = null;
@@ -57,8 +57,9 @@ export class Mission {
     const { weapon, vitals } = this.game, first = !this.saved;
     this.saved = { index: this.index, at, objective: this.objective, score: { ...this.score }, zero: weapon.zero, zoomStep: weapon.zoomStep };
     vitals.refill();
-    weapon.refill();
+    this.game.arms.refill();
     if (first) this.placeWren(at); else this.on.checkpoint();
+    this.on.save(this.saved);
   }
   placeWren(at) { this.game.player.place(at.x, at.y, at.z, at.turn); }
 
@@ -69,7 +70,7 @@ export class Mission {
     game.bullets.clear();
     game.radio.clear();
     game.vitals.refill();
-    game.weapon.reset(saved.zero, saved.zoomStep);
+    game.arms.reset(saved.zero, saved.zoomStep);
     game.world.setBeacon(1);
     this.score = { ...saved.score };
     this.objective = saved.objective;
@@ -78,6 +79,12 @@ export class Mission {
     this.over = false;
     this.placeWren(saved.at);
     this.next();
+  }
+
+  // Goes on from a checkpoint that was kept when the game was closed
+  resume(saved) {
+    this.saved = { ...saved, score: { ...NEW_SCORE, ...saved.score } };
+    this.restart();
   }
 
   fail(reason) {
@@ -97,9 +104,10 @@ export class Mission {
     this.score.longest = Math.max(this.score.longest, distance);
     if (this.plates?.delete(target.distance)) this.game.sound.chime();
   }
-  scoutHit(distance, broke) {
+  scoutHit(distance, broke, area) {
     this.score.longest = Math.max(this.score.longest, distance);
     if (broke) this.score.scouts++;
+    if (broke && area === 'sensor') this.score.eyes++;
   }
   beaconHit(damage) {
     if (!this.step?.defend) return;
@@ -189,7 +197,7 @@ export class Mission {
   }
 
   result() {
-    const { time, shots, misses, longest, scouts } = this.score;
-    return { time, shots, misses, longest, scouts, star: misses === 0, accuracy: shots ? Math.round(((shots - misses) / shots) * 100) : 0 };
+    const { shots, misses } = this.score;
+    return { ...this.score, star: misses === 0, accuracy: shots ? Math.round(((shots - misses) / shots) * 100) : 0 };
   }
 }

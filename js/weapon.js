@@ -28,25 +28,33 @@ export class Weapon {
     this.on = { fire() {}, step() {}, dial() {}, heartbeat() {} };
   }
 
+  // New numbers after a visit to the workbench
+  use(data) {
+    this.data = data;
+    this.zoomStep = Math.min(this.zoomStep, data.zooms.length - 1);
+    this.ammo = Math.min(this.ammo, data.magazine);
+  }
   refill() { this.ammo = this.data.magazine; }
   // Ready to go, with nothing left over from before.
   reset(zero = this.data.zero.start, zoomStep = 0) {
     this.refill();
-    Object.assign(this, { zero, zoomStep, job: null, raise: 0, breath: 1, winded: false });
+    Object.assign(this, { zero, zoomStep: Math.min(zoomStep, this.data.zooms.length - 1), job: null, raise: 0, breath: 1, winded: false });
     Object.assign(this.kick, { up: 0, side: 0, upSpeed: 0, sideSpeed: 0 });
   }
 
-  get scoped() { return this.raise > 0.85; }
+  // aiming: the gun is up. scoped: and Wren looks through a scope.
+  get aiming() { return this.raise > 0.85; }
+  get scoped() { return this.aiming && this.data.looksThrough; }
   get zoom() { return this.data.zooms[this.zoomStep]; }
 
   // The view narrows by exactly the zoom number, so 8x really is eight times bigger.
   get fov() {
     const wide = Math.tan(MathUtils.degToRad(HIP_FOV / 2));
-    const zoom = this.scoped ? this.zoom : 1 + this.raise * 0.4;
+    const zoom = this.scoped ? this.zoom : 1 + this.raise * (this.data.looksThrough ? 0.4 : this.zoom - 1);
     return MathUtils.radToDeg(2 * Math.atan(wide / zoom));
   }
   // Aiming slows down with zoom, so the picture moves at the same speed on screen.
-  get aimScale() { return this.scoped ? 1 / this.zoom : 1; }
+  get aimScale() { return this.aiming ? 1 / this.zoom : 1; }
 
   update(dt, actions, player) {
     const { data } = this;
@@ -97,7 +105,7 @@ export class Weapon {
 
   breathe(dt, actions) {
     const was = this.holding;
-    this.holding = this.scoped && actions.holdBreath && !this.winded && this.breath > 0;
+    this.holding = this.aiming && actions.holdBreath && !this.winded && this.breath > 0;
     if (this.holding) {
       this.breath = Math.max(0, this.breath - dt / this.data.breathTime);
       if (this.breath === 0) this.winded = true;
@@ -127,11 +135,12 @@ export class Weapon {
   }
 
   fire() {
-    const { recoil, hipSpreadMils } = this.data;
+    const { recoil, hipSpreadMils, aimSpreadMils = 0 } = this.data;
+    const spread = this.aiming ? aimSpreadMils : hipSpreadMils;
     this.ammo--;
     const aim = new Vector3(0, 0, -1);
-    if (!this.scoped) {
-      const angle = Math.random() * Math.PI * 2, wide = Math.sqrt(Math.random()) * hipSpreadMils * MIL;
+    if (spread) {
+      const angle = Math.random() * Math.PI * 2, wide = Math.sqrt(Math.random()) * spread * MIL;
       aim.x += Math.cos(angle) * wide;
       aim.y += Math.sin(angle) * wide;
     }
@@ -140,16 +149,16 @@ export class Weapon {
     aim.applyQuaternion(this.camera.quaternion);
     this.on.fire(this.camera.position.clone(), aim);
 
-    const force = (this.scoped ? recoil.scopedMils : recoil.hipMils) * MIL;
+    const force = (this.aiming ? recoil.scopedMils : recoil.hipMils) * MIL;
     this.kick.upSpeed += force * 34;
     this.kick.sideSpeed += (Math.random() - 0.35) * recoil.sideMils * MIL * 34;
-    if (this.ammo > 0) this.start('bolt', 'bolt');
-    else this.job = { kind: 'pause', move: '', time: 0, total: 0.35, steps: {}, done: new Set() };
+    if (this.ammo > 0 && this.data.moves.bolt) this.start('bolt', 'bolt');
+    else this.job = { kind: 'pause', move: '', time: 0, total: this.ammo > 0 ? this.data.fireGap : 0.35, steps: {}, done: new Set() };
   }
 
   startReload() {
     // An empty rifle still has the last fired case inside, so the bolt must be opened first.
-    this.start('reload', this.ammo > 0 ? 'reload' : 'reloadEmpty');
+    this.start('reload', this.ammo > 0 || !this.data.moves.reloadEmpty ? 'reload' : 'reloadEmpty');
   }
 
   // Recoil is a spring: it jumps, then settles back. Small steps keep it the same at any frame rate.

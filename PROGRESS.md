@@ -2,7 +2,7 @@
 
 ## Now
 
-Stage 4 (Mission 1: First Light) is built and waiting for the player's test. Start stage 5 once he is happy with it, and ask him the three questions under "Make it his" in `PLAN.md`: What was the best moment? What was boring? What should the next gun do?
+Stage 5 (saving, menus, ranks, unlocks, the sidearm and the start of the workbench) is built and waiting for the player's test. Fix what he finds, then start stage 6. Still ask him what the next gun should do.
 
 ## Done
 
@@ -30,7 +30,7 @@ Stage 4 (Mission 1: First Light) is built and waiting for the player's test. Sta
 - Cranes and a giant relay spire in the distance, boulders, small stones, and dust that drifts with the real wind
 - The start screen says "Loading..." until the models and textures have arrived
 
-**Stage 4: Mission 1.** Tested by the player: he liked shooting the drones and it runs at a stable 60 FPS. He hated the generic voices and the UI, and it was too easy. All three were redone and are waiting for his next test:
+**Stage 4: Mission 1.** Tested by the player: he liked shooting the drones and it runs at a stable 60 FPS. He hated the generic voices and the UI, and it was too easy. All three were redone. After the second test: the difficulty is good, the voices are OK, and he loves the UI.
 
 - **UI:** he picked the "field gear" style from three pictures. Rusty metal plates, taped paper notes, needle gauges, real cartridges for ammo, rubber stamps, and Juno's notes. Far fewer words. The menus show the base with the ringed planet.
 - **Voices:** Juno and the Foreman have recorded voices of their own, with a radio sound. Juno's lines were rewritten to sound more like a person.
@@ -45,11 +45,22 @@ What the mission has:
 - Shield and health. The shield comes back after a few safe seconds, health at checkpoints.
 - Signs show where targets and scouts are, with arrows at the edge when they are out of view
 
+**Stage 5: Game systems.** Waiting for the player's test.
+
+- **Saving:** points, stars, mods, best results and the last checkpoint are kept in the browser. Continue goes back to that checkpoint. New game asks before it erases anything. A damaged save is cleaned up, never a crash.
+- **Menus:** Continue, New game, Missions, Workbench and Settings. The mission list shows three stars for each mission: finish it, miss nothing, beat it on hard. Mission 2 is on the list but locked, because it is not made yet.
+- **Ranks:** Rookie, Spotter, Marksman, Sharpshooter, Deadeye, Ghost. Points come from missions and from the first hit on each practice plate.
+- **Spark sidearm:** made from scrap, with a glowing tube, ten shots and a battery to reload. LB and RB switch guns. Two hits on a scout's eye, or six on the body.
+- **Workbench:** the gun in 3D, turned with the right stick. Slots for scope (three, two bought with stars), reticle, wraps, wood and metal, and glow for the Spark. Looks unlock by rank. Try it takes the gun to the range before buying.
+- **Settings:** music, effects and voices each have a slider. All buttons can be changed, except Menu.
+- **Music:** quiet guitar in the menus, played by code.
+
 ## Not confirmed yet
 
-- How the new voices sound to a person. Claude cannot hear them. A speech recognition program understood them.
+- How the menu music sounds to a person. Claude cannot hear it.
+- Whether stars, ranks and prices feel fair, and how the Spark feels.
 - How hard each level is for a real player. Pretend players in `tests/balance.mjs`: a decent one fails Normal once or twice and needs 7 to 10 minutes. A beginner finishes Easy in about 7 minutes but cannot finish Normal. An expert fails Hard several times.
-- Frame rate with the new UI and more scouts on screen
+- Frame rate with more scouts on screen, and at the workbench
 
 ## Known problems
 
@@ -59,13 +70,14 @@ What the mission has:
 
 ## Next
 
-1. The player tests the new UI, voices and levels. Fix what he finds.
-2. Stage 5: menus, saving, ranks, unlocks, the sidearm and the start of the workbench.
-3. Later: improve the reload again, and the stage 1 things the player wants to bring up.
+1. The player tests stage 5. Fix what he finds.
+2. Stage 6 in `PLAN.md`.
+3. Left for later from stage 5: the night scope (with the first night mission), choosing Wren's look and a call sign, and more workbench slots.
+4. Later: more natural voices, the reload again, and the stage 1 things the player wants to bring up.
 
 ## Notes for Claude Code
 
-- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices), `node tests/stage2.mjs PART` (scope, shooting, reload, extras), `node tests/stage3.mjs PART` (place, missing) and `node tests/stage4.mjs PART` (mission, failing, robots, screens). `node tests/balance.mjs LEVEL` shows how hard a level is. Run the checks after a change, up to four browser parts at a time.
+- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices), `node tests/stage2.mjs PART` (scope, shooting, reload, extras), `node tests/stage3.mjs PART` (place, missing), `node tests/stage4.mjs PART` (mission, failing, robots, screens) and `node tests/stage5.mjs PART` (saving, damaged, bench, sidearm, buttons). `node tests/balance.mjs LEVEL` shows how hard a level is. Run the checks after a change, up to four browser parts at a time.
 - Gun feel is in `data/weapons.js`. Its `moves` list times every hand step, and the animation, sound and rumble follow it.
 - Other numbers: targets are in `data/range.js`, graphics are in `data/graphics.js`. "100%" graphics is capped at 1080p to protect the target PC on larger screens.
 - `js/world.js` puts the place together from `sky.js`, `terrain.js`, `outpost.js` and `scenery.js`. Colors and light are in `data/looks.js`. Keep the shooting lane clear and list solid things in `solids` and rocks in `rocks`, so bullets can hit them.
@@ -79,3 +91,7 @@ What the mission has:
 - The UI sizes use rem, which follows the window height. The metal and paper pictures in `assets/ui` were made by code. Keep on-screen words short: he does not like reading.
 - Levels are in `data/enemies.js` (`LEVELS`). Enemies marked `only: 'hard'` in a mission stay away on the other levels.
 - The Y button (mark a target) is not built yet. It fits best with Mission 3.
+- `js/arms.js` holds both guns, switches between them and puts mods on. To add a gun: numbers in `data/weapons.js`, slots in `data/mods.js`, a model with `fit`, `rest`, `update`, `hands` and `gun`, and one line in `js/arms.js`.
+- Mods are in `data/mods.js` and ranks and points in `data/ranks.js`. `js/progress.js` saves everything. When a mission's number of steps changes, old checkpoints for it are ignored.
+- The workbench is its own small 3D scene (`js/bench.js`). It borrows the gun from Wren's hands and gives it back.
+- Hints use the normal button names in [brackets]. `js/buttons.js` swaps in the player's own buttons.

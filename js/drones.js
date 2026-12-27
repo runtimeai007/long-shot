@@ -219,13 +219,13 @@ class Drone {
     return body === null ? null : { part: body, area: 'body' };
   }
 
-  // Returns true when this hit breaks the drone.
-  takeHit(area, point) {
-    this.hits++;
+  // Returns true when this hit breaks the drone. A hit on the sensor counts as many body hits.
+  takeHit(area, point, power = 1) {
+    this.hits += power * (area === 'sensor' ? this.data.bodyHits : 1);
     this.flinch = 0.7;
     this.aim = 0;
     this.vel.addScaledVector(this.center.clone().sub(point).normalize(), 5);
-    if (area !== 'sensor' && this.hits < this.data.bodyHits) { this.dodge(); return false; }
+    if (this.hits < this.data.bodyHits) { this.dodge(); return false; }
     this.break();
     return true;
   }

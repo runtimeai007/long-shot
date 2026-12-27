@@ -20,6 +20,9 @@ import { FIRING_LINE } from './range.js';
 const line = { ...FIRING_LINE, turn: -Math.PI / 2 };
 const BEACON = { x: 0, z: -16 };
 
+// The next mission on the list, which is not made yet.
+export const COMING = { number: 2, title: '???', note: 'Still digging out the map for this one.' };
+
 export const MISSIONS = [{
   id: 'first-light',
   number: 1,

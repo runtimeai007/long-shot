@@ -28,7 +28,8 @@ const blankPad = () => ({
 });
 
 export class Input {
-  constructor(canvas, settings) {
+  constructor(canvas, settings, buttons) {
+    this.buttons = buttons;      // which button does what, see js/buttons.js
     this.canvas = canvas;
     this.settings = settings;
     this.pad = blankPad();
@@ -145,8 +146,9 @@ export class Input {
 
     // Clicking the stick starts a sprint that lasts until the player slows down.
     // While scoping, the same button holds Wren's breath instead.
-    const scope = this.held(BTN.LT) || this.keys.has('MouseScope');
-    if (this.pressed(BTN.L3) && !scope) this.sprintOn = !this.sprintOn;
+    const { map } = this.buttons;
+    const scope = this.held(map.aim) || this.keys.has('MouseScope');
+    if (this.pressed(map.breath) && !scope) this.sprintOn = !this.sprintOn;
     if (left.push < 0.5 || scope) this.sprintOn = false;
     const shift = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
     const tap = (button, ...codes) => this.pressed(button) || codes.some((c) => this.tapped.has(c));
@@ -165,15 +167,16 @@ export class Input {
       turnBy: this.mouse.x * mouseSpeed,                       // radians, this frame only
       tiltBy: this.mouse.y * mouseSpeed * flip,
       sprint: !scope && (this.sprintOn || shift),
-      jump: tap(BTN.A, 'Space'),
-      crouch: tap(BTN.B, 'KeyC'),
+      jump: tap(map.jump, 'Space'),
+      crouch: tap(map.crouch, 'KeyC'),
       scope,
-      holdBreath: scope && (this.held(BTN.L3) || shift),
-      fire: tap(BTN.RT, 'MouseFire'),
-      reload: tap(BTN.X, 'KeyR'),
-      use: this.held(BTN.X) || this.keys.has('KeyE'),
-      zoomBy: tap(BTN.RIGHT, 'WheelUp', 'ArrowRight') - tap(BTN.LEFT, 'WheelDown', 'ArrowLeft'),
-      dialBy: tap(BTN.UP, 'ArrowUp') - tap(BTN.DOWN, 'ArrowDown'),
+      holdBreath: scope && (this.held(map.breath) || shift),
+      fire: tap(map.fire, 'MouseFire'),
+      reload: tap(map.reload, 'KeyR'),
+      use: this.held(map.reload) || this.keys.has('KeyE'),
+      swap: tap(map.swap, 'KeyQ') || tap(map.swapBack),
+      zoomBy: tap(map.zoomIn, 'WheelUp', 'ArrowRight') - tap(map.zoomOut, 'WheelDown', 'ArrowLeft'),
+      dialBy: tap(map.zeroUp, 'ArrowUp') - tap(map.zeroDown, 'ArrowDown'),
     };
     this.mouse.x = this.mouse.y = 0;
     this.tapped.clear();
