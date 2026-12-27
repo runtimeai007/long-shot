@@ -2,7 +2,7 @@
  
 A futuristic 3D shooting game with sniping at its heart, played in the browser with an Xbox controller.
  
-**Status:** in development. Stage 5 of 8 (saving, menus, the sidearm and the workbench) is ready to test.
+**Status:** in development. Stages 1 to 5 of 8 are done. Two new guns, new reloads, a rank page and new menu music are ready to test.
  
 ## Story
  
@@ -32,7 +32,7 @@ In 2150, a corrupted program called the Foreman takes over the mining robots on 
 | Left stick | Move (click to sprint, or hold breath while scoped) |
 | Right stick | Look around and aim |
 | Left trigger | Scope in |
-| Right trigger | Fire |
+| Right trigger | Fire (hold it for the Pulse carbine) |
 | Left bumper | Previous weapon |
 | Right bumper | Next weapon |
 | D-pad | Left and right: zoom. Up and down: zero distance |
@@ -41,9 +41,18 @@ In 2150, a corrupted program called the Foreman takes over the mining robots on 
  
 You can change the buttons in Settings, under Controls.
  
+## Weapons
+ 
+| Gun | What it does | Where |
+| --- | --- | --- |
+| Surveyor | Sniper rifle, five shots | Everywhere |
+| Spark | Sidearm, ten shots | Everywhere |
+| Pulse carbine | Keeps firing, but overheats | Practice range, later Mission 2 |
+| Scatter blaster | Shotgun, best up close | Practice range, later Mission 4 |
+ 
 ## Saving
  
-Progress is saved in the browser by itself: rank, stars, guns and the last checkpoint. It stays on that computer and in that browser. Clearing the browser's data erases it.
+Progress is saved in the browser by itself: rank, stars, guns and the last checkpoint. It stays on that computer and in that browser. Clearing the browser's data or playing in a private window erases it.
  
 ## Troubleshooting
  

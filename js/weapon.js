@@ -20,8 +20,10 @@ export class Weapon {
     this.steady = 0;              // eases between wandering aim and held breath
     this.unrest = 1;              // eases between standing, crouching and moving
     this.clock = 0;
+    this.heat = 0;                // 1 is too hot to fire
+    this.rested = 0;              // seconds since the last shot
     this.beat = 0;
-    this.job = null;              // working the bolt or reloading: { kind, move, time, total, steps }
+    this.job = null;              // working the bolt or reloading: { kind, move, time, total, steps, full }
     this.kick = { up: 0, side: 0, upSpeed: 0, sideSpeed: 0 };
     this.swayUp = this.swaySide = 0;
     this.offset = { up: 0, side: 0 };                 // added to where the camera points, in radians
@@ -38,7 +40,7 @@ export class Weapon {
   // Ready to go, with nothing left over from before.
   reset(zero = this.data.zero.start, zoomStep = 0) {
     this.refill();
-    Object.assign(this, { zero, zoomStep: Math.min(zoomStep, this.data.zooms.length - 1), job: null, raise: 0, breath: 1, winded: false });
+    Object.assign(this, { zero, zoomStep: Math.min(zoomStep, this.data.zooms.length - 1), job: null, raise: 0, breath: 1, winded: false, heat: 0 });
     Object.assign(this.kick, { up: 0, side: 0, upSpeed: 0, sideSpeed: 0 });
   }
 
@@ -76,16 +78,18 @@ export class Weapon {
     this.breathe(dt, actions);
     this.sway(dt, player);
 
+    this.cool(dt);
     if (actions.reload && !this.job && this.ammo < data.magazine) this.startReload();
-    if (actions.fire && !this.job) {
+    if (actions.fire && this.ammo > 0 && this.job?.kind === 'reload') this.enough = true;   // stop filling up, and shoot
+    if ((data.auto ? actions.trigger || actions.fire : actions.fire) && !this.job) {
       if (this.ammo > 0) this.fire(); else this.startReload();
     }
     this.settleKick(dt);
   }
 
   start(kind, move) {
-    const { time, steps } = this.data.moves[move];
-    this.job = { kind, move, time: 0, total: time, steps, done: new Set() };
+    const { time, steps, full } = this.data.moves[move];
+    this.job = { kind, move, time: 0, total: time, steps, full, done: new Set() };
   }
 
   // Moves the current job along and reports each step (magazine out, bolt back...) as it happens.
@@ -96,11 +100,27 @@ export class Weapon {
     for (const [step, at] of Object.entries(job.steps)) {
       if (job.time < at || job.done.has(step)) continue;
       job.done.add(step);
-      // Rounds only count once the rifle is really ready: magazine in, and bolt closed if it was open.
-      if (step === (job.move === 'reload' ? 'magIn' : 'boltDown') && job.kind === 'reload') this.ammo = this.data.magazine;
+      // Rounds only count once the gun is really ready: magazine in, and bolt closed if it was open.
+      if (step === job.full) this.ammo = this.data.magazine;
+      if (step === 'shellIn') this.ammo++;
       this.on.step(step, job);
     }
-    if (job.time >= job.total) this.job = null;
+    if (job.time < job.total) return;
+    this.job = null;
+    // Loading by hand: one shell after another, until the gun is full or Wren wants to shoot.
+    if (job.move === 'open' || job.move === 'load') this.start('reload', this.ammo < this.data.magazine && !this.enough ? 'load' : this.wasEmpty ? 'closeEmpty' : 'close');
+    // The next move starts right where this one ended, so the hands keep going.
+    if (this.job) this.job.time = job.time - job.total;
+  }
+
+  // Guns that shoot fast get hot. Too hot, and Wren has to open the vents and wait.
+  cool(dt) {
+    const { heat } = this.data;
+    if (!heat) return;
+    this.rested += dt;
+    if (this.job?.kind === 'vent') this.heat = Math.max(0, this.heat - dt / this.job.total);
+    else if (this.rested > heat.wait) this.heat = Math.max(0, this.heat - heat.cool * dt);
+    if (this.heat >= 1 && this.job?.kind !== 'vent') this.start('vent', 'vent');
   }
 
   breathe(dt, actions) {
@@ -136,8 +156,10 @@ export class Weapon {
 
   fire() {
     const { recoil, hipSpreadMils, aimSpreadMils = 0 } = this.data;
-    const spread = this.aiming ? aimSpreadMils : hipSpreadMils;
+    const spread = (this.aiming ? aimSpreadMils : hipSpreadMils) + this.heat * (this.data.heat?.spreadMils || 0);
     this.ammo--;
+    this.rested = 0;
+    if (this.data.heat) this.heat = Math.min(1, this.heat + this.data.heat.shot);
     const aim = new Vector3(0, 0, -1);
     if (spread) {
       const angle = Math.random() * Math.PI * 2, wide = Math.sqrt(Math.random()) * spread * MIL;
@@ -152,13 +174,17 @@ export class Weapon {
     const force = (this.aiming ? recoil.scopedMils : recoil.hipMils) * MIL;
     this.kick.upSpeed += force * 34;
     this.kick.sideSpeed += (Math.random() - 0.35) * recoil.sideMils * MIL * 34;
-    if (this.ammo > 0 && this.data.moves.bolt) this.start('bolt', 'bolt');
+    const next = this.data.moves.bolt ? 'bolt' : 'pump';
+    if (this.ammo > 0 && this.data.moves[next]) this.start('bolt', next);
     else this.job = { kind: 'pause', move: '', time: 0, total: this.ammo > 0 ? this.data.fireGap : 0.35, steps: {}, done: new Set() };
   }
 
   startReload() {
+    const { moves } = this.data;
+    this.wasEmpty = this.ammo === 0;
+    this.enough = false;
     // An empty rifle still has the last fired case inside, so the bolt must be opened first.
-    this.start('reload', this.ammo > 0 || !this.data.moves.reloadEmpty ? 'reload' : 'reloadEmpty');
+    this.start('reload', moves.open ? 'open' : this.wasEmpty && moves.reloadEmpty ? 'reloadEmpty' : 'reload');
   }
 
   // Recoil is a spring: it jumps, then settles back. Small steps keep it the same at any frame rate.

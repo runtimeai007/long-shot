@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { stepBullet } from './ballistics.js';
 
-const MAX_BULLETS = 6, MAX_POINTS = 520, MAX_TIME = 4;
+const MAX_BULLETS = 28, MAX_POINTS = 520, MAX_TIME = 4;
 const TRAIL_FADE = 0.7;
 const SMOKE = [1.6, 2.2, 3];
 
@@ -14,7 +14,7 @@ export class Bullets {
     this.live = [];
     this.next = 0;
     this.ray = new THREE.Raycaster();
-    this.onHit = this.onRobotHit = this.onMiss = () => {};
+    this.onHit = this.onRobotHit = this.onMiss = this.onDust = () => {};
     this.trails = Array.from({ length: MAX_BULLETS }, () => {
       const shape = new THREE.BufferGeometry();
       shape.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_POINTS * 3), 3));
@@ -26,7 +26,19 @@ export class Bullets {
     });
   }
 
+  // One pull of the trigger. Some guns send out many pellets, which together count as one shot.
   fire(from, dir, weapon, aimedAt) {
+    const count = weapon.pellets || 1, shot = { left: count, hit: false };
+    if (count === 1) { this.launch(from, dir, weapon, aimedAt, shot); return; }
+    const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize(), up = side.clone().cross(dir), start = Math.random() * 6;
+    for (let i = 0; i < count; i++) {
+      // Spread evenly in a circle, but never in quite the same way
+      const far = Math.sqrt((i + 0.3 + Math.random() * 0.4) / count) * weapon.pelletMils * 0.001, around = start + i * 2.4 + Math.random() * 0.5;
+      this.launch(from, dir.clone().addScaledVector(side, Math.cos(around) * far).addScaledVector(up, Math.sin(around) * far).normalize(), weapon, aimedAt, shot);
+    }
+  }
+
+  launch(from, dir, weapon, aimedAt, shot) {
     const trail = this.trails[this.next];
     this.next = (this.next + 1) % MAX_BULLETS;
     this.live = this.live.filter((b) => b.trail !== trail);
@@ -36,7 +48,8 @@ export class Bullets {
     trail.line.geometry.setDrawRange(0, 0);
     this.live.push({
       pos: from.clone(), vel: dir.clone().multiplyScalar(weapon.muzzleSpeed), start: from.clone(),
-      ahead: new THREE.Vector3(dir.x, 0, dir.z).normalize(), drag: weapon.drag, power: weapon.power ?? 1, time: 0, steps: 0, trail, aimedAt, passed: null,
+      ahead: new THREE.Vector3(dir.x, 0, dir.z).normalize(), drag: weapon.drag, power: weapon.power ?? 1, fades: weapon.fades, life: weapon.life || MAX_TIME,
+      time: 0, steps: 0, trail, aimedAt, shot, passed: null,
     });
   }
 
@@ -55,7 +68,7 @@ export class Bullets {
       if (!hit) this.notePassing(bullet, before);
       if (hit) bullet.pos.copy(hit.point);
       if (++bullet.steps > 2) this.addPoint(bullet.trail, bullet.pos);
-      if (hit || bullet.time > MAX_TIME) this.finish(bullet, hit);
+      if (hit || bullet.time > bullet.life) this.finish(bullet, hit);
     }
     this.live = this.live.filter((b) => !b.done);
   }
@@ -96,12 +109,22 @@ export class Bullets {
   }
 
   finish(bullet, hit) {
+    const { shot, fades, start } = bullet, distance = bullet.pos.distanceTo(start);
     bullet.done = true;
     bullet.trail.flying = false;
-    const report = { ...hit, distance: bullet.pos.distanceTo(bullet.start), aimedAt: bullet.aimedAt, passed: bullet.passed };
+    shot.left--;
+    const solid = hit?.kind === 'steel' || hit?.kind === 'robot';
+    // first: the first pellet of a shot that hit something. Only that one makes a sound.
+    const report = { ...hit, distance, aimedAt: bullet.aimedAt, passed: bullet.passed, first: !shot.hit };
+    if (solid) shot.hit = true;
     if (hit?.kind === 'steel') { hit.target.takeHit(hit.point); this.onHit(report); }
-    else if (hit?.kind === 'robot') { report.broke = hit.target.takeHit(hit.area, hit.point, bullet.power); this.onRobotHit(report); }
-    else this.onMiss(report);
+    else if (hit?.kind === 'robot') {
+      const weaker = fades ? 1 - (1 - fades.least) * THREE.MathUtils.clamp((distance - fades.from) / (fades.to - fades.from), 0, 1) : 1;
+      report.broke = hit.target.takeHit(hit.area, hit.point, bullet.power * weaker);
+      report.weak = weaker < 0.6;
+      this.onRobotHit(report);
+    } else if (shot.left === 0 && !shot.hit) this.onMiss(report);
+    else if (hit) this.onDust(report);
   }
 
   addPoint(trail, at) {

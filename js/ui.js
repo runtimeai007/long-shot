@@ -1,8 +1,10 @@
 // Menus: which screen is showing, and moving through them by controller, keyboard or mouse.
 import { SETTINGS } from './settings.js';
+import { POINTS, RANKS } from '../data/ranks.js';
+import { SLOTS } from '../data/mods.js';
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ['start', 'menu', 'new', 'missions', 'bench', 'brief', 'end', 'pause', 'controls', 'settings', 'test'];
+const SCREENS = ['start', 'menu', 'new', 'missions', 'bench', 'rank', 'brief', 'end', 'pause', 'controls', 'settings', 'test'];
 // The three stars of a mission: the word beside it, and its name in the saved progress
 const STARS = [['Finish', 'done'], ['Miss nothing', 'star'], ['Beat hard', 'hard']];
 
@@ -34,6 +36,13 @@ function listStars(box, won) {
     return item;
   }));
 }
+// One line with a word on the left and a number on the right
+function pair(name, value, look = '') {
+  const row = document.createElement('div');
+  row.className = look;
+  row.append(Object.assign(document.createElement('dt'), { textContent: name }), Object.assign(document.createElement('dd'), { textContent: value }));
+  return row;
+}
 const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 export class Ui {
@@ -59,7 +68,7 @@ export class Ui {
   // Pass null to hide every screen and show the game.
   show(name) {
     if (this.screen) this.lastFocus[this.screen] = document.activeElement;
-    const deeper = ['settings', 'controls', 'test', 'brief', 'new', 'missions', 'bench'].includes(this.screen);
+    const deeper = ['settings', 'controls', 'test', 'brief', 'new', 'missions', 'bench', 'rank'].includes(this.screen);
     this.screen = name;
     for (const s of SCREENS) $('screen-' + s).hidden = s !== name;
     $('hud').hidden = name !== null;
@@ -171,14 +180,38 @@ export class Ui {
 
   // Rank, stars and the bar to the next rank. Several pages show it.
   showRank(progress) {
-    const { name, share, next } = progress.rankView;
+    const { name, share, next, at, points } = progress.rankView;
     for (const box of document.querySelectorAll('.rank')) {
-      const [title, stars, bar] = box.children;
+      const [title, stars, bar, words] = box.children;
       title.textContent = name;
       stars.textContent = `${progress.stars} ★`;
       bar.firstChild.style.width = `${share * 100}%`;
-      bar.title = next ? `Next: ${next}` : '';
+      words.textContent = next ? `${at - points} points to ${next}` : 'Top rank!';
     }
+  }
+
+  // The rank page: how to get points, and what each rank gives
+  buildRanks(progress) {
+    const { finish, star, scout, eye, level } = POINTS;
+    const ways = [['Finish a mission', finish], ['Miss nothing', star], ['Break a scout', scout], ['Shoot its eye', eye], ['Hit a new plate', '5 to 80']];
+    $('rank-ways').replaceChildren(...ways.map(([name, value]) => pair(name, '+' + value)));
+    $('rank-levels').textContent = `Hard gives ${level.hard} times as many.`;
+    $('rank-steps').replaceChildren(...RANKS.map((rank, i) => {
+      const row = document.createElement('li'), looks = document.createElement('span'), seen = new Set();
+      row.className = i === progress.rank ? 'now' : i < progress.rank ? 'past' : '';
+      row.append(Object.assign(document.createElement('b'), { textContent: rank.name }), Object.assign(document.createElement('em'), { textContent: rank.at || '' }), looks);
+      // A dot of paint for every look this rank unlocks
+      for (const slot of Object.values(SLOTS).flat()) for (const mod of slot.mods) {
+        if (mod.rank !== i || seen.has(mod.id)) continue;
+        seen.add(mod.id);
+        const dot = document.createElement('i');
+        dot.title = mod.label;
+        dot.className = mod.glow ? 'glow' : slot.id;
+        dot.style.setProperty('--paint', mod.paint || `rgb(${mod.glow.map((n) => Math.round(Math.min(1, n / 4.4) * 255)).join()})`);
+        looks.append(dot);
+      }
+      return row;
+    }));
   }
 
   // The mission list. A mission opens once the one before it is finished.
@@ -228,20 +261,17 @@ export class Ui {
     $('end-text').textContent = won ? data.ending : reason;
     $('end-stamp').textContent = won ? 'Complete' : 'Failed';
     $('end-stamp').classList.toggle('lost', !won);
-    $('end-rows').hidden = $('end-stars').hidden = $('btn-end-bench').hidden = !won;
+    $('end-tally').hidden = $('end-rows').hidden = $('end-stars').hidden = $('btn-end-bench').hidden = !won;
     $('end-rank').hidden = !gained?.newRank;
     $('btn-retry').hidden = won;
     $('btn-again').textContent = won ? 'Play again' : 'Start over';
     if (won) {
       const { time, accuracy, longest } = result;
-      const rows = { Level: level, Time: clock(time), Accuracy: accuracy + '%', 'Longest hit': Math.round(longest) + ' m', Points: '+' + gained.points };
-      $('end-rows').replaceChildren(...Object.entries(rows).map(([name, value]) => {
-        const row = document.createElement('div');
-        row.append(Object.assign(document.createElement('dt'), { textContent: name }), Object.assign(document.createElement('dd'), { textContent: value }));
-        return row;
-      }));
+      const { tally, share, points } = gained;
+      $('end-rows').replaceChildren(pair('Time', clock(time)), pair('Accuracy', accuracy + '%'), pair('Longest hit', Math.round(longest) + ' m'));
+      $('end-points').replaceChildren(...tally.map(([name, value]) => pair(name, '+' + value)), ...(share === 1 ? [] : [pair(level, '\u00d7 ' + share)]), pair('Points', '+' + points, 'sum'));
       listStars($('end-stars'), best);
-      $('end-rank').textContent = `New rank: ${gained.newRank}!`;
+      $('end-rank').textContent = `New rank: ${gained.newRank}! New looks at the workbench.`;
     }
     this.show('end');
   }

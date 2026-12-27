@@ -224,7 +224,7 @@ class Drone {
     this.hits += power * (area === 'sensor' ? this.data.bodyHits : 1);
     this.flinch = 0.7;
     this.aim = 0;
-    this.vel.addScaledVector(this.center.clone().sub(point).normalize(), 5);
+    this.vel.addScaledVector(this.center.clone().sub(point).normalize(), 5 * Math.min(1, power * 1.6));
     if (this.hits < this.data.bodyHits) { this.dodge(); return false; }
     this.break();
     return true;
@@ -260,6 +260,8 @@ export class Drones {
 
   get alive() { return this.list.length; }
   add(def) { const drone = new Drone(def, this); this.list.push(drone); return drone; }
+  // Takes one away without breaking it
+  remove(drone) { this.scene.remove(drone.model); drone.eyeLook.dispose(); drone.dead = true; this.list = this.list.filter((d) => d !== drone); }
   above(x, y, z) { return new THREE.Vector3(x, this.world.groundAt(x, z) + y, z); }
 
   // Is there a free path, with some room around buildings?

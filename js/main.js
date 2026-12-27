@@ -35,6 +35,7 @@ import { MISSIONS, COMING } from '../data/missions.js';
 import { ENEMIES, LEVELS, WREN } from '../data/enemies.js';
 import { VOICES } from '../data/voices.js';
 import { RANKS } from '../data/ranks.js';
+import { WEAPONS } from '../data/weapons.js';
 
 const STEP = 1 / 120;             // physics runs 120 small steps per second
 const LONGEST_FRAME = 0.1;        // after a freeze, do not try to catch up all at once
@@ -62,6 +63,7 @@ const arms = new Arms(camera, progress);
 const scopeView = new ScopeView();
 const sound = new Sound(settings);
 const music = new Music(sound, settings);
+settings.onChange((key) => { if (key === 'tune' && ui.screen === 'settings') music.play(true); });   // so a new tune can be heard at once
 const rumble = new Rumble(input, settings);
 const hud = new Hud();
 const hints = new Hints(buttons);
@@ -109,47 +111,69 @@ function aimedAt(from, dir) {
 }
 const farFrom = (point) => point.distanceTo(camera.position);
 
-for (const { weapon, model } of Object.values(arms.list)) {
+// How each gun sounds when it fires, and how big it is, which changes the pitch of its clicks
+const GUN_SOUNDS = {
+  surveyor: { fire: () => sound.shot(), size: 1.06 }, spark: { fire: () => sound.zap(), size: 0.74 },
+  carbine: { fire: (weapon) => sound.pulse(weapon.heat), size: 0.9 }, scatter: { fire: () => sound.boom(), size: 1.16 },
+};
+const puff = new Vector3();
+for (const [id, { weapon, model }] of Object.entries(arms.list)) {
+  const { fire, size } = GUN_SOUNDS[id];
   weapon.on.fire = (from, dir) => {
     bullets.fire(from, dir, weapon.data, aimedAt(from, dir));
     mission?.shotFired();
     model.fire();
-    if (weapon.data.glow) sound.zap(); else sound.shot();
+    fire(weapon);
+    if (weapon.heat > 0.7) sound.tick();             // slow down, or it has to cool
     const { strong, weak, ms } = weapon.data.rumble;
     rumble.play(strong, weak, ms);
     learned.shots++;
   };
-  weapon.on.step = (step) => {
-    sound.handle(step);
-    if (step === 'magIn' || step === 'boltDown') rumble.play(0.12, 0.3, 45);
-    if (step === 'boltBack') {
+  weapon.on.step = (step, job) => {
+    sound.handle(step, size);
+    model.step(step);
+    if (['magIn', 'boltDown', 'shellIn', 'chargeFront', 'pumpFront'].includes(step)) rumble.play(0.12, 0.3, 45);
+    if (step === 'pumpBack') rumble.play(0.25, 0.2, 60);
+    if (step === 'magTap' && weapon.data.glow) sound.wake();
+    if (step === 'ventOpen') sound.steam();
+    if (step === 'boltBack' || step === 'pumpBack') {
       const { from, vel } = model.casingPath();
-      casings.throw(from, vel, player.pos.y);
+      casings.throw(from, vel, player.pos.y, weapon.data.round);
     }
   };
   weapon.on.dial = () => sound.dial();
   weapon.on.heartbeat = () => { sound.heartbeat(); rumble.play(0.28, 0.05, 90); };
 }
-arms.onSwap = () => { sound.handle('magOut'); learned.swapped = true; };
-casings.onLand = () => sound.casing();
+// Steam keeps coming while the vents are open.
+function steam(dt) {
+  const { weapon, model } = arms, t = weapon.job?.kind === 'vent' ? weapon.job.time : 0;
+  if (t < 0.28 || t > 1.3 || Math.random() > dt * 45) return;
+  const { from, vel } = model.casingPath(), side = Math.random() < 0.5 ? -0.55 : 0.55;
+  effects.steam(from, vel.set(side + Math.random() * 0.2 - 0.1, 0.7 + Math.random() * 0.4, 0).applyQuaternion(camera.quaternion).add(puff.set(player.speed.x, 0, player.speed.z)));
+}
+arms.onSwap = (to) => { sound.handle('swap'); hud.toast(WEAPONS[to].name, false); learned.swapped = true; };
+casings.onLand = (round) => sound.casing(round);
 
-bullets.onHit = ({ target, point, distance }) => {
+bullets.onHit = ({ target, point, distance, first }) => {
   effects.sparks(point, distance);
+  if (!first) return;
   sound.ring(distance, target.radius, panOf(point));
   rumble.play(0.1, 0.45, 70);
   mission?.plateHit(target, distance);
   const before = progress.rank, points = mission ? 0 : progress.hitPlate(target.distance);
   hud.hit(target, points);
+  if (points && progress.data.plates.length === 1) hints.tell('New plates give points. Points raise your rank.', 7);
   if (progress.rank > before) hud.toast(`New rank: ${RANKS[progress.rank].name}`, true);
 };
 bullets.onRobotHit = (report) => {
-  const { target, point, distance, broke } = report, pan = panOf(point);
+  const { target, point, distance, broke, first } = report, pan = panOf(point);
   effects.sparks(point, distance);
   if (broke) { effects.burst(target.center, distance); sound.burst(distance, pan); rumble.play(0.45, 0.6, 160); }
-  else { sound.clank(distance, pan); rumble.play(0.1, 0.4, 70); }
+  else if (first) { sound.clank(distance, pan); rumble.play(0.1, 0.4, 70); }
   mission?.scoutHit(distance, broke, report.area);
-  hud.robotHit(report);
+  if (first || broke) hud.robotHit(report);
 };
+bullets.onDust = ({ point, distance }) => effects.dust(point, distance * 0.4);
 bullets.onMiss = (report) => {
   mission?.shotMissed(report.aimedAt);
   const { aimedAt: near, passed } = report;
@@ -158,7 +182,7 @@ bullets.onMiss = (report) => {
     effects.dust(report.point, report.distance);
     sound.dirt(report.distance, panOf(report.point));
   }
-  hud.miss(report);
+  if (!arms.weapon.data.scouts) hud.miss(report);   // the fast guns miss too often to explain each one
 };
 
 drones.on.chirp = (drone) => sound.chirp(farFrom(drone.center), panOf(drone.center));
@@ -225,14 +249,32 @@ function clearAll() {
   ui.showProgress(null);
   markers.update([], false);
   hints.show('');
+  drones.data = ENEMIES.scout;
+  trainWait = 0;
   sound.setHum(0);
 }
 
-function startRange() { clearAll(); onRange = true; play(); }
+function startRange() {
+  clearAll();
+  arms.carried = Object.keys(arms.list);
+  onRange = true;
+  play();
+}
+// Guns for short distances get something to shoot at: scouts that fly close by and never fire.
+let trainWait = 0;
+function train(dt) {
+  const { scouts } = arms.weapon.data, trainees = drones.list.filter((d) => d.trainee);
+  if (!scouts) { for (const drone of trainees) drones.remove(drone); trainWait = 0; return; }
+  if (trainees.length >= scouts.count || (trainWait -= dt) > 0) return;
+  trainWait = 0.8;
+  const [near, far] = scouts.away, { x, z } = world.spawn, side = (Math.random() - 0.5) * 60;
+  drones.add({ from: [x + 130, 30, z + side], around: [x + (near + far) / 2, 4, z], roam: [(far - near) / 2, 3, near * 0.7], trainee: true });
+}
 
 // saved: a checkpoint from an earlier visit, to go on from there
 function startMission(data, level = settings.get('level'), saved = null) {
   clearAll();
+  arms.carried = data.guns;
   drones.data = { ...ENEMIES.scout, ...LEVELS[level].scout };
   vitals.data = { ...WREN, ...LEVELS[level].wren };
   mission = new Mission(data, { level, player, arms, weapon: arms.rifle.weapon, targets, drones, bolts, bullets, radio, world, wind, vitals, sound,
@@ -274,6 +316,11 @@ function openMissions() {
   ui.buildMissions(MISSIONS, COMING, progress, (data) => ui.showBriefing(data));
   ui.showRank(progress);
   ui.show('missions');
+}
+function openRanks() {
+  ui.buildRanks(progress);
+  ui.showRank(progress);
+  ui.show('rank');
 }
 function openBench(weapon) {
   music.play(true);
@@ -342,10 +389,10 @@ function back() {
   if (ui.screen === 'pause') play();
   else if (ui.screen === 'test') ui.show('controls');
   else if (ui.screen === 'controls') { controls.leave(); ui.show(fromSettings ? 'settings' : 'pause'); }
-  else if (ui.screen === 'settings') ui.show(mission || onRange ? 'pause' : 'menu');
+  else if (ui.screen === 'settings') { music.play(!mission && !onRange); ui.show(mission || onRange ? 'pause' : 'menu'); }
   else if (ui.screen === 'brief') openMissions();
   else if (ui.screen === 'bench') { benchPage.close(); openMenu(); }
-  else if (ui.screen === 'new' || ui.screen === 'missions') openMenu();
+  else if (['new', 'missions', 'rank'].includes(ui.screen)) openMenu();
 }
 let fromSettings = false;                            // which page opened the controls
 function openControls(settingsPage) { fromSettings = settingsPage; ui.show('controls'); }
@@ -359,6 +406,10 @@ $('btn-missions').addEventListener('click', openMissions);
 $('btn-missions-bench').addEventListener('click', () => openBench());
 $('btn-missions-back').addEventListener('click', back);
 $('btn-bench').addEventListener('click', () => openBench());
+$('btn-rank').addEventListener('click', openRanks);
+$('btn-rank-missions').addEventListener('click', openMissions);
+$('btn-rank-range').addEventListener('click', startRange);
+$('btn-rank-back').addEventListener('click', back);
 $('btn-bench-try').addEventListener('click', tryIt);
 $('btn-bench-back').addEventListener('click', back);
 $('btn-range').addEventListener('click', startRange);
@@ -427,6 +478,7 @@ function tick(dt, actions) {
   bullets.fadeTrails(dt);
   shaking = Math.max(0, shaking - dt);
   measure(dt);
+  steam(dt);
   hud.update(dt, { weapon, wind, player, range });
 
   let nearest = 1000;
@@ -448,6 +500,7 @@ function tick(dt, actions) {
     learned.zoomed ||= weapon.zoomStep > 0;
     learned.dialed ||= weapon.zero !== weapon.data.zero.start;
     hints.update(dt, learned, input.device);
+    train(dt);
     signs = [];
   }
 }

@@ -31,6 +31,7 @@ export const MISSIONS = [{
   objectives: ['Warm up', 'Drop the scouts', 'Save the beacon'],
   bonus: 'Miss nothing',
   ending: 'The beacon is shining over the whole moon. Now, who on earth is the Foreman?',
+  guns: ['surveyor', 'spark'],   // what Wren carries
   wind: 0.6,                     // gentle, because this is where the player learns
   steps: [
     { objective: 0 },

@@ -60,6 +60,11 @@ export class Effects {
     this.add(at, [0.09, 0.09, 0.1], { size: 0.7, grow: 1.3, life: 1.6, clear: 0.5, vel: new THREE.Vector3((Math.random() - 0.5) * 0.6, 1.6, (Math.random() - 0.5) * 0.6) });
   }
 
+  // Hot air from the carbine's vents. push: which way it blows
+  steam(at, push) {
+    this.add(at, [0.85, 0.88, 0.9], { size: 0.03, grow: 0.34, life: 0.5 + Math.random() * 0.3, clear: 0.28, vel: push });
+  }
+
   // A robot breaking: a flash, a shower of sparks and dark smoke
   burst(at, distance) {
     const s = 1 + distance * 0.004, any = () => Math.random() - 0.5;

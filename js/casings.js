@@ -1,4 +1,4 @@
-// Empty brass cases: thrown out by the bolt, bounce once or twice, then lie on the ground.
+// Empty cases, brass from the rifle and red from the blaster: thrown out by the bolt or pump, bounce once or twice, then lie on the ground.
 import * as THREE from 'three';
 
 const COUNT = 10;
@@ -7,6 +7,8 @@ export class Casings {
   constructor(scene) {
     const shape = new THREE.CylinderGeometry(0.0055, 0.0065, 0.06, 10);
     const brass = new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.3, metalness: 0.5 });
+    const card = new THREE.CylinderGeometry(0.0092, 0.0092, 0.048, 12), red = new THREE.MeshStandardMaterial({ color: 0xa8281a, roughness: 0.55 });
+    this.looks = { shell: [shape, brass], scatter: [card, red] };
     this.next = 0;
     this.onLand = () => {};
     this.list = Array.from({ length: COUNT }, () => {
@@ -17,8 +19,11 @@ export class Casings {
     });
   }
 
-  throw(from, vel, floor) {
+  // round: as in data/weapons.js
+  throw(from, vel, floor, round = 'shell') {
     const c = this.list[this.next];
+    [c.mesh.geometry, c.mesh.material] = this.looks[round];
+    c.round = round;
     this.next = (this.next + 1) % COUNT;
     c.mesh.position.copy(from);
     c.mesh.rotation.set(1.4, Math.random() * 6, 0);
@@ -38,7 +43,7 @@ export class Casings {
       c.mesh.rotation.z += c.spin.z * dt;
       if (c.mesh.position.y > c.floor) continue;
       c.mesh.position.y = c.floor;
-      if (c.bounces === 0) this.onLand(c.mesh.position);
+      if (c.bounces === 0) this.onLand(c.round);
       c.vel.multiplyScalar(0.45);
       c.vel.y = Math.abs(c.vel.y);
       c.spin.multiplyScalar(0.5);

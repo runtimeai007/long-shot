@@ -12,10 +12,11 @@ export const WEAPONS = {
     looksThrough: true,          // has a scope. Without one, Wren uses the sights on top.
     // What Wren's hands do, and when. The animation, sounds and rumble all follow these times,
     // so changing a number here keeps them together. Steps must stay in order.
+    // full: the step that fills the magazine.
     moves: {
       bolt:        { time: 1.15, steps: { boltUp: 0.3, boltBack: 0.46, boltForward: 0.74, boltDown: 0.88 } },
-      reload:      { time: 3.0, steps: { magOut: 0.6, magIn: 1.9, magTap: 2.25 } },
-      reloadEmpty: { time: 4.3, steps: { boltUp: 0.4, boltBack: 0.58, magOut: 1.4, magIn: 2.6, magTap: 2.92, boltForward: 3.62, boltDown: 3.8 } },
+      reload:      { time: 3.0, full: 'magIn', steps: { magOut: 0.6, pouch: 1.22, magIn: 1.95, magTap: 2.28 } },
+      reloadEmpty: { time: 4.3, full: 'boltDown', steps: { boltUp: 0.4, boltBack: 0.58, magOut: 1.4, pouch: 1.98, magIn: 2.65, magTap: 2.95, boltForward: 3.62, boltDown: 3.8 } },
     },
     muzzleSpeed: 700,
     drag: 0.0005,                // how quickly air slows the bullet; more drag also means more wind drift
@@ -35,7 +36,7 @@ export const WEAPONS = {
     magazine: 10,
     power: 0.5,
     looksThrough: false,
-    moves: { reload: { time: 1.55, steps: { magOut: 0.4, magIn: 1.05, magTap: 1.2 } } },
+    moves: { reload: { time: 1.6, full: 'magIn', steps: { magOut: 0.36, pouch: 0.72, magIn: 1.1, magTap: 1.26 } } },
     fireGap: 0.16,               // shortest time between two shots
     muzzleSpeed: 260,
     drag: 0.0012,
@@ -48,5 +49,64 @@ export const WEAPONS = {
     aimSpreadMils: 1.5, hipSpreadMils: 11,
     rumble: { strong: 0.35, weak: 0.6, ms: 90 },
     glow: [0.5, 2.2, 5],         // color of the flying spark
+  },  carbine: {
+    name: 'Pulse carbine',
+    note: 'Hold the trigger down. Let go before it boils.',
+    round: 'pulse',
+    magazine: 30,
+    power: 0.34,
+    looksThrough: false,
+    auto: true,                  // keeps firing while the trigger is held
+    moves: {
+      reload:      { time: 2.2, full: 'magIn', steps: { magOut: 0.42, pouch: 0.88, magIn: 1.5, magTap: 1.7 } },
+      reloadEmpty: { time: 2.95, full: 'chargeFront', steps: { magOut: 0.42, pouch: 0.88, magIn: 1.5, magTap: 1.7, chargeBack: 2.22, chargeFront: 2.42 } },
+      vent:        { time: 1.9, steps: { ventOpen: 0.28, ventShut: 1.55 } },
+    },
+    fireGap: 0.095,
+    heat: { shot: 0.05, cool: 0.5, wait: 0.3, spreadMils: 5 },   // added by each shot; lost each second, after a short wait
+    muzzleSpeed: 420,
+    drag: 0.0009,
+    zooms: [1.6],
+    zero: { start: 100, min: 100, max: 100, step: 50 },
+    scopeTime: 0.16,
+    swayMils: 1.1,
+    breathTime: 4.5,
+    recoil: { scopedMils: 3.4, hipMils: 6, sideMils: 4 },
+    aimSpreadMils: 1.6, hipSpreadMils: 10,
+    rumble: { strong: 0.28, weak: 0.5, ms: 60 },
+    glow: [0.35, 3.6, 2.4],
+    scouts: { count: 3, away: [35, 70] },   // on the practice range: how many scouts to shoot at, and how far away
+  },
+  scatter: {
+    name: 'Scatter blaster',
+    note: 'If you can smell the robot, use this one.',
+    round: 'scatter',
+    magazine: 6,
+    power: 0.5,                  // for each pellet
+    pellets: 8,
+    looksThrough: false,
+    // Shells go in one at a time. Firing stops the loading.
+    moves: {
+      pump:       { time: 0.66, steps: { pumpBack: 0.26, pumpFront: 0.46 } },
+      open:       { time: 0.42, steps: {} },
+      load:       { time: 0.5, steps: { shellIn: 0.33 } },
+      close:      { time: 0.42, steps: {} },
+      closeEmpty: { time: 0.98, steps: { pumpBack: 0.52, pumpFront: 0.72 } },
+    },
+    muzzleSpeed: 230,
+    drag: 0.004,
+    life: 0.42,                  // seconds until a pellet burns out
+    fades: { from: 22, to: 60, least: 0.3 },   // meters where the damage starts to drop and stops dropping, and what is left
+    zooms: [1.2],
+    zero: { start: 50, min: 50, max: 50, step: 50 },
+    scopeTime: 0.15,
+    swayMils: 1.2,
+    breathTime: 4.5,
+    recoil: { scopedMils: 34, hipMils: 42, sideMils: 10 },
+    aimSpreadMils: 0, hipSpreadMils: 4,
+    pelletMils: 30,              // how far the pellets spread out
+    rumble: { strong: 1, weak: 1, ms: 200 },
+    glow: [5, 1.9, 0.3],
+    scouts: { count: 3, away: [12, 30] },
   },
 };

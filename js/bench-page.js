@@ -1,5 +1,6 @@
-// The workbench menu: pick a slot, look through its choices, then buy or fit one.
+// The workbench menu: pick a slot, look through its choices, and buy one. What Wren has is fitted and saved at once.
 import { SLOTS } from '../data/mods.js';
+import { MISSIONS } from '../data/missions.js';
 import { RANKS } from '../data/ranks.js';
 import { WEAPONS } from '../data/weapons.js';
 import { withMods } from './progress.js';
@@ -21,6 +22,7 @@ export class BenchPage {
   constructor({ progress, arms, bench, sound }) {
     Object.assign(this, { progress, arms, bench, sound });
     this.weapon = 'surveyor';
+    this.found = MISSIONS.flatMap((m) => m.guns);
     this.showing = {};                             // the choice on screen for each slot. It may not be fitted yet.
     this.rows = [this.makeRow('Weapon', 'weapon')];
     $('bench-weapon').replaceWith(this.rows[0]);
@@ -83,7 +85,10 @@ export class BenchPage {
     const { mods } = SLOTS[this.weapon].find((s) => s.id === id);
     this.showing[id] = mods[(mods.indexOf(this.showing[id]) + by + mods.length) % mods.length];
     this.sound.dial();
+    // Whatever Wren already has goes on the gun and is saved right away. Only buying needs a button.
+    if (this.progress.state(this.weapon, id, this.showing[id]) === 'have') this.progress.fit(this.weapon, id, this.showing[id]);
     this.draw();
+    this.stamp();
   }
 
   fit(id) {
@@ -92,7 +97,9 @@ export class BenchPage {
     if (result === 'bought') this.sound.chime();
     this.draw();
     this.onChange();
-    if (!result) return;
+    this.stamp();
+  }
+  stamp() {
     const stamp = $('bench-stamp');
     stamp.classList.remove('new');
     void stamp.offsetWidth;                        // lets the stamp fall again
@@ -109,10 +116,15 @@ export class BenchPage {
     const mod = showing[slot], state = mod && progress.state(weapon, slot, mod), on = mod && mod === fitted[slot];
     $('bench-name').textContent = mod ? mod.label : WEAPONS[weapon].name;
     $('bench-text').textContent = mod ? mod.note : WEAPONS[weapon].note;
-    $('bench-stamp').hidden = !on;
+    const stamp = $('bench-stamp');
+    stamp.hidden = !on && state !== 'locked';
+    stamp.textContent = !on ? 'Locked' : progress.blocked ? 'Not saved' : 'Saved';
+    stamp.classList.toggle('lost', stamp.textContent !== 'Saved');
     const price = $('bench-price');
-    price.textContent = !mod || state === 'have' ? '' : state === 'locked' ? `Rank: ${RANKS[mod.rank].name}` : `${mod.stars} ★`;
-    price.classList.toggle('no', state === 'locked' || state === 'poor');
+    price.textContent = !mod || state === 'have' ? '' : state === 'locked' ? `${RANKS[mod.rank].name}, ${RANKS[mod.rank].at - progress.data.points} points to go` : `${mod.stars} ★`;
+    // Guns that no mission has given out yet can still be used on the range.
+    if (!mod && !this.found.includes(weapon)) price.textContent = 'Range only for now';
+    price.classList.toggle('no', price.textContent.length > 5);
 
     $('bench-stats').hidden = slot !== 'scope';
     if (slot === 'scope') {
@@ -128,7 +140,7 @@ export class BenchPage {
     if (slot === 'reticle') this.drawLens(showing.reticle);
 
     const turn = { pad: '  [R] Turn', keys: '  Drag to turn' };
-    const act = !mod ? '' : on ? '' : state === 'have' ? 'Fit' : state === 'buy' ? 'Buy' : '';
+    const act = state === 'buy' ? 'Buy' : '';
     for (const device of ['pad', 'keys']) {
       writeHint($('bench-hint-' + device), (act ? (device === 'pad' ? `[A] ${act}` : `[Enter] ${act}`) : mod || device === 'keys' ? '' : '[◀] [▶] Change') + turn[device]);
     }

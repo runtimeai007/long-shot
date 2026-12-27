@@ -28,6 +28,10 @@
       <symbol id="shell" viewBox="0 0 24 84"><path d="M7 28Q8 8 12 1Q16 8 17 28z" fill="url(#copper)"/><path d="M7 27h10v5l4 7v38H3V39l4-7z" fill="url(#brass)"/><path d="M3 72h18v3H3z" fill="#4d3511"/><rect x="2" y="77" width="20" height="6" rx="1" fill="url(#brass)"/></symbol>
       <linearGradient id="cellglow"><stop offset="0" stop-color="#1d6fb8"/><stop offset=".4" stop-color="#bfeaff"/><stop offset="1" stop-color="#1b5c99"/></linearGradient>
       <symbol id="cell" viewBox="0 0 16 48"><rect x="2" y="1" width="12" height="7" rx="2" fill="#8f8d80"/><rect x="1" y="7" width="14" height="40" rx="2.5" fill="#33383a"/><rect x="4" y="12" width="8" height="29" rx="1.5" fill="url(#cellglow)"/><path d="M4 21h8M4 31h8" stroke="#33383a" stroke-width="2"/></symbol>
+      <symbol id="pulse" viewBox="0 0 10 48"><rect x="1" y="1" width="8" height="46" rx="2.5" fill="#33383a"/><rect x="2.6" y="5" width="4.8" height="38" rx="2" fill="url(#pulseglow)"/></symbol>
+      <linearGradient id="pulseglow"><stop offset="0" stop-color="#15806a"/><stop offset=".45" stop-color="#cbfff0"/><stop offset="1" stop-color="#127060"/></linearGradient>
+      <linearGradient id="card"><stop offset="0" stop-color="#5c1109"/><stop offset=".34" stop-color="#e8604a"/><stop offset=".6" stop-color="#b52d1b"/><stop offset="1" stop-color="#4d0d06"/></linearGradient>
+      <symbol id="scatter" viewBox="0 0 30 70"><path d="M4 8q0-5 5-5h12q5 0 5 5v40H4z" fill="url(#card)"/><path d="M7 7h16M9 3.6v6M15 3v7M21 3.6v6" stroke="#4d0d06" stroke-width="1.4" fill="none"/><path d="M4 45h22v17H4z" fill="url(#brass)"/><path d="M4 49h22" stroke="#4d3511" stroke-width="1.5"/><rect x="2" y="61" width="26" height="6" rx="1.5" fill="url(#brass)"/></symbol>
       <symbol id="tick" viewBox="0 0 24 24"><path d="M3 13q4 3 6 8Q13 9 22 2" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="star" viewBox="0 0 24 24"><path d="M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.3 1.7 9.3l7.2-.9z"/></symbol>
     </defs>
@@ -70,6 +74,7 @@
       </div>
     </div>
 
+    <div id="hud-heat" class="prop" hidden><span id="hud-heat-word">Heat</span><i><b></b></i></div>
     <div id="hud-ammo" class="prop" role="img"></div>
 
     <div id="scope-info" class="metal" hidden>
@@ -106,8 +111,9 @@
       <button id="btn-new" data-nav data-note="Wren, bring the old Surveyor. No missed shots, and coffee is on me.">New game</button>
       <button id="btn-missions" data-nav data-note="Pick a job. Or just go and shoot some steel.">Missions</button>
       <button id="btn-bench" data-nav data-note="I cleaned the bench. Do not ask what was on it.">Workbench</button>
+      <button id="btn-rank" data-nav data-note="Hit things, get points, get a fancy title. That is how the outpost works.">Rank</button>
       <button id="btn-menu-settings" data-nav data-note="Turn all the knobs you like. You can't break it. Probably.">Settings</button>
-      <div class="rank"><b class="rank-name"></b><span class="rank-stars"></span><i><b></b></i></div>
+      <div class="rank"><b class="rank-name"></b><span class="rank-stars"></span><i><b></b></i><small></small></div>
     </div>
     <div class="paper letter"><p id="menu-note"></p><p class="sign">Juno</p></div>
   </section>
@@ -130,7 +136,7 @@
       <button id="btn-range" data-nav data-note="Ten steel plates, no pressure. The 800 has never been hit.">Practice range</button>
       <button id="btn-missions-bench" data-nav data-note="A better scope, some new paint. It all helps.">Workbench</button>
       <button id="btn-missions-back" data-nav data-note="Changed your mind? The moon isn't going anywhere.">Back</button>
-      <div class="rank"><b class="rank-name"></b><span class="rank-stars"></span><i><b></b></i></div>
+      <div class="rank"><b class="rank-name"></b><span class="rank-stars"></span><i><b></b></i><small></small></div>
     </div>
     <div class="paper letter tall">
       <p id="missions-note"></p>
@@ -147,7 +153,7 @@
       <div id="bench-slots"></div>
       <button id="btn-bench-try" data-nav>Try it</button>
       <button id="btn-bench-back" data-nav>Back</button>
-      <div class="rank"><b class="rank-name"></b><span class="rank-stars"></span><i><b></b></i></div>
+      <div class="rank"><b class="rank-name"></b><span class="rank-stars"></span><i><b></b></i><small></small></div>
     </div>
     <div id="bench-note" class="paper letter">
       <p id="bench-name"></p>
@@ -155,9 +161,22 @@
       <p id="bench-text"></p>
       <dl id="bench-stats" hidden></dl>
       <b id="bench-price"></b>
-      <b id="bench-stamp" class="stamp">Fitted</b>
+      <b id="bench-stamp" class="stamp">Saved</b>
     </div>
     <p id="bench-hint"><span id="bench-hint-pad" class="pad-only"></span><span id="bench-hint-keys" class="keys-only"></span></p>
+  </section>
+
+  <!-- Ranks: how to get points and what they give. Filled in by js/ui.js from data/ranks.js and data/mods.js -->
+  <section id="screen-rank" class="screen" aria-label="Rank" hidden>
+    <div class="plate metal">
+      <h2>Rank</h2>
+      <button id="btn-rank-missions" data-nav>Missions</button>
+      <button id="btn-rank-range" data-nav>Practice range</button>
+      <button id="btn-rank-back" data-nav>Back</button>
+      <div class="rank"><b class="rank-name"></b><span class="rank-stars"></span><i><b></b></i><small></small></div>
+    </div>
+    <div class="paper letter tall ways"><h3>Get points</h3><dl id="rank-ways" class="pairs"></dl><p id="rank-levels"></p></div>
+    <div class="paper letter tall ladder"><h3>Rank up</h3><ol id="rank-steps"></ol><p>Each rank unlocks new paint for your guns.</p></div>
   </section>
 
   <!-- Before a mission: filled in by js/ui.js from data/missions.js -->
@@ -183,15 +202,16 @@
       <button id="btn-again" data-nav></button>
       <button id="btn-end-bench" data-nav>Workbench</button>
       <button id="btn-end-menu" data-nav>Menu</button>
-      <div class="rank"><b class="rank-name"></b><span class="rank-stars"></span><i><b></b></i></div>
+      <div class="rank"><b class="rank-name"></b><span class="rank-stars"></span><i><b></b></i><small></small></div>
     </div>
     <div class="paper letter tall">
       <p id="end-text"></p>
-      <dl id="end-rows"></dl>
+      <dl id="end-rows" class="pairs"></dl>
       <ul id="end-stars" class="stars"></ul>
       <p id="end-rank" hidden></p>
       <b id="end-stamp" class="stamp"></b>
     </div>
+    <div id="end-tally" class="paper letter"><h3>Points</h3><dl id="end-points" class="pairs"></dl></div>
   </section>
 
   <!-- Pause -->

@@ -1,44 +1,29 @@
 // The Spark: a small energy pistol made from scrap. A steel frame, a glowing tube wound with
 // copper wire, a wooden grip wrapped in cloth, and a battery that slides into the grip.
 import * as THREE from 'three';
-import { makeHand } from './hands.js';
+import { GunModel, armTo, LEAN, LEFT_TURN, RIGHT_TURN } from './gun-model.js';
+import { Path, pose, shift } from './motion.js';
 import { paint } from './paint.js';
 
-const HIP = new THREE.Vector3(0.17, -0.17, -0.44);
-const EYE = new THREE.Vector3(0, -0.0735, -0.4);
-const LEAN = -0.28;                                // how far the grip tilts back
-const RIGHT_AT = new THREE.Vector3(0.023, -0.05, 0.068), LEFT_AT = new THREE.Vector3(-0.036, -0.062, 0.044);
-const LEFT_ON_CELL = new THREE.Vector3(0, -0.128, 0.07);
-// How each hand is turned to close around the grip: where its own x, y and z point. Then it leans with the grip.
-const turnTo = (x, y, z) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), LEAN)
-  .multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...x), new THREE.Vector3(...y), new THREE.Vector3(...z))));
-const RIGHT_TURN = turnTo([0, 0, 1], [-1, 0, 0], [0, -1, 0]), LEFT_TURN = turnTo([0, 0, -1], [1, 0, 0], [0, -1, 0]);
-const FLAT = new THREE.Quaternion();
-const POUCH = new THREE.Vector3(-0.2, -0.34, 0.12);
-const ease = (t, from, to) => THREE.MathUtils.smoothstep(t, from, to);
-const armTo = (x, y, z) => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(x, y, z).normalize());
-const LEFT_ARM = armTo(-0.5, -0.5, 0.7), RIGHT_ARM = armTo(0.42, -0.62, 0.66);
+const RIGHT_AT = pose([0.023, -0.05, 0.068], RIGHT_TURN), LEFT_AT = pose([-0.036, -0.062, 0.044], LEFT_TURN);
+const ON_CELL = pose([0, -0.128, 0.07]), CELL_HOME = pose([0, -0.002, 0.042], [LEAN, 0, 0]);
+const POUCH = pose([-0.2, -0.45, 0.2], [0.2, 0.3, 0.4]);
+const OUT = [0, -Math.cos(LEAN), -Math.sin(LEAN)];     // the way the battery slides out of the grip
+const REST = pose([0, 0, 0]);
 
-export class SidearmModel {
+export class SidearmModel extends GunModel {
   constructor(camera) {
-    this.holder = new THREE.Group();
-    this.gun = new THREE.Group();
-    this.holder.add(this.gun);
-    this.holder.visible = false;
-    camera.add(this.holder);
-    this.low = 1;                                  // 1 is put away, 0 is ready
-    this.walk = this.back = this.flashTime = 0;
-
+    super(camera, {
+      hip: [0.17, -0.17, -0.44], eye: [0, -0.0735, -0.4], drop: 0.3, kick: [0.05, 0.2], calm: 13,
+      left: LEFT_AT, right: RIGHT_AT, leftArm: armTo(-0.5, -0.5, 0.7), rightArm: armTo(0.42, -0.62, 0.66),
+      flash: [0, 0.034, -0.215, 0.03, [1, 1, 1]],
+    });
+    this.jolts = { magOut: [0.1, 0.35, 0, 1.6, 0, 2.6], magIn: [0, 0.6, 0, 2.6, 0, -1.2], magTap: [0, 0.45, 0, 2, 0, 0.8] };
     this.metal = new THREE.MeshStandardMaterial({ map: paint('metal', '#33383e'), roughness: 0.5, metalness: 0.35 });
     this.cloth = new THREE.MeshStandardMaterial({ map: paint('cloth', '#8c7c5e'), roughness: 1 });
     this.glow = new THREE.MeshBasicMaterial();
     this.build();
-    this.left = makeHand('left');
-    this.right = makeHand('right');
-    this.left.arm.position.set(-0.034, -0.012, 0.012);   // the wrist is behind the palm here
-    this.right.arm.position.set(0.034, -0.012, 0.012);
-    this.hands = [this.left, this.right];
-    this.gun.add(...this.hands);
+    for (const hand of this.hands) hand.arm.position.set(hand === this.left ? -0.034 : 0.034, -0.012, 0.012);   // the wrist is behind the palm here
   }
 
   build() {
@@ -88,10 +73,11 @@ export class SidearmModel {
     add(box(0.019, 0.07, 0.03), this.metal, 0, -0.062, 0, 0, this.cell);
     add(box(0.022, 0.012, 0.034), dark, 0, -0.106, 0, 0, this.cell);
     add(box(0.0235, 0.004, 0.026), this.glow, 0, -0.105, 0, 0, this.cell);
-    grip.add(this.cell);
-
-    this.flash = add(new THREE.IcosahedronGeometry(0.03, 0), new THREE.MeshBasicMaterial({ transparent: true }), 0, 0.034, -0.215);
-    this.flash.visible = false;
+    this.cell.position.fromArray(CELL_HOME.at);
+    this.cell.quaternion.copy(CELL_HOME.turn);
+    this.old = this.cell.clone();                                        // the empty one, falling out
+    this.old.visible = false;
+    this.gun.add(this.cell, this.old);
   }
 
   // Puts the chosen looks on.
@@ -103,55 +89,45 @@ export class SidearmModel {
     this.flash.material.color.setRGB(...glow.glow).multiplyScalar(2);
   }
 
-  fire() { this.back = 1; this.flashTime = 0.05; }
-
-  aimArm(hand, direction) { hand.arm.quaternion.copy(this.gun.quaternion.clone().multiply(hand.quaternion).invert().multiply(direction)); }
-
-  update(dt, weapon, player) {
-    this.holder.visible = this.low < 1;
-    if (!this.holder.visible) return;
-    const up = weapon.raise * weapon.raise * (3 - 2 * weapon.raise), away = this.low * this.low;
-    this.holder.position.lerpVectors(HIP, EYE, up);
-    const pace = player.onGround ? Math.hypot(player.speed.x, player.speed.z) : 0;
-    this.walk += pace * dt * 1.7;
-    const bob = Math.min(1, pace / 4) * (1 - up);
-    this.holder.position.x += Math.sin(this.walk) * 0.008 * bob;
-    this.holder.position.y -= Math.abs(Math.cos(this.walk)) * 0.01 * bob + away * 0.3;
-    this.back *= Math.exp(-dt * 13);
-
-    let open = 0, far = 0, tilt = 0, tap = 0;
-    if (weapon.job?.kind === 'reload') {
-      const t = weapon.job.time, s = weapon.job.steps;
-      tilt = ease(t, s.magOut - 0.35, s.magOut) - ease(t, s.magTap, s.magTap + 0.32);
-      open = ease(t, s.magOut - 0.02, s.magOut + 0.12) - ease(t, s.magIn - 0.12, s.magIn);
-      far = ease(t, s.magOut + 0.08, s.magOut + 0.28) - ease(t, s.magIn - 0.4, s.magIn - 0.12);
-      tap = ease(t, s.magIn, s.magTap - 0.03) - ease(t, s.magTap - 0.03, s.magTap + 0.04);
-    }
-    this.gun.position.set(tilt * -0.05, tilt * 0.07, this.back * 0.05 - tilt * 0.03);
-    this.gun.rotation.set(this.back * 0.2 + tilt * 0.35 + away * 0.9, tilt * 0.35, tilt * -0.45);
-    this.cell.position.set(0, -open * 0.05 * (1 - far) - tap * 0.004, 0);
-    this.cell.visible = far < 0.55;
-
-    const onCell = Math.max(tilt, far);
-    this.left.position.lerpVectors(LEFT_AT, LEFT_ON_CELL, onCell).addScaledVector(POUCH, far);
-    this.left.position.y -= open * (1 - far) * 0.05;
-    this.left.quaternion.slerpQuaternions(LEFT_TURN, FLAT, onCell);
-    this.right.position.copy(RIGHT_AT);
-    this.right.quaternion.copy(RIGHT_TURN);
-    this.aimArm(this.left, LEFT_ARM);
-    this.aimArm(this.right, RIGHT_ARM);
-
-    this.flashTime -= dt;
-    this.flash.visible = this.flashTime > 0;
-    if (this.flash.visible) { this.flash.rotation.z = Math.random() * 6; this.flash.scale.setScalar(0.7 + Math.random() * 0.8); }
+  // The thumb lets the empty battery fall, while the left hand is already on its way to a full one.
+  moves(name, { magOut: out, pouch, magIn, magTap: tap }, total) {
+    const below = (far, grip = 1, x = 0) => shift(ON_CELL, [x, OUT[1] * far, OUT[2] * far], [0, 0, 0], grip);
+    const tilted = pose([-0.075, 0.125, -0.045], [0.35, 0.35, -0.45]);
+    return {
+      left: new Path([
+        [0.02, LEFT_AT], [out - 0.24, shift(LEFT_AT, [-0.03, -0.012, 0.012], [0, 0, 0], 0.4)], [out - 0.06, shift(ON_CELL, [-0.09, -0.06, 0.03], [0, 0.2, 0.4], 0.2)],
+        [pouch - 0.05, POUCH], [pouch + 0.04, POUCH], [magIn - 0.17, below(0.115, 1, -0.012)], [magIn - 0.09, below(0.066)], [magIn, ON_CELL],
+        [magIn + 0.07, below(0.045, 0.2)], [tap, below(0.008, 0.25)], [tap + 0.05, below(0.02, 0.25)],
+        [tap + 0.17, shift(LEFT_AT, [-0.03, -0.035, 0.01], [0, 0, 0], 0.4)], [total - 0.03, LEFT_AT],
+      ]),
+      gun: new Path([
+        [0.02, REST], [out - 0.04, tilted], [out + 0.08, shift(tilted, [0.004, 0.01, 0], [0.05, 0, 0.12])], [pouch, shift(tilted, [0.008, -0.02, 0.012], [-0.08, -0.05, 0.12])],
+        [magIn - 0.1, shift(tilted, [-0.004, 0.012, 0], [0.08, 0, -0.06])], [tap, tilted], [tap + 0.05, tilted], [total - 0.02, REST],
+      ]),
+      held: [pouch, magIn], out,
+    };
   }
 
-  // For the workbench: the gun alone, lying still
+  shape(weapon) {
+    const { job } = weapon, path = job?.kind === 'reload' ? this.path(job) : null, t = job?.time, { cell } = this;
+    this.settle();
+    cell.position.fromArray(CELL_HOME.at);
+    cell.quaternion.copy(CELL_HOME.turn);
+    cell.visible = true;
+    this.old.visible = false;
+    if (!path) return;
+    path.gun.place(t, this.gun);
+    this.left.close(path.left.place(t, this.left));
+    if (t > path.held[0] && t < path.held[1]) GunModel.carry(this.left, cell, ON_CELL, CELL_HOME);
+    cell.visible = t < path.out || t > path.held[0];
+    this.fall(this.old, CELL_HOME, t - path.out, OUT);
+  }
+
   rest() {
-    this.gun.position.set(0, 0, 0);
-    this.gun.rotation.set(0, 0, 0);
-    this.cell.position.set(0, 0, 0);
+    super.rest();
+    this.cell.position.fromArray(CELL_HOME.at);
+    this.cell.quaternion.copy(CELL_HOME.turn);
     this.cell.visible = true;
-    this.flash.visible = false;
+    this.old.visible = false;
   }
 }

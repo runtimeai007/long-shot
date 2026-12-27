@@ -1,6 +1,7 @@
 // Player settings: what they are, their limits, and saving them in this browser.
 import { GRAPHICS } from '../data/graphics.js';
 import { LEVELS } from '../data/enemies.js';
+import { TUNES } from './tunes.js';
 
 const SAVE_KEY = 'longshot.settings';
 
@@ -22,6 +23,8 @@ export const SETTINGS = [
   { key: 'invertY', label: 'Flip up and down', type: 'toggle', start: false },
   { key: 'music', label: 'Music', type: 'range', start: 0.5, min: 0, max: 1, step: 0.1,
     show: (v) => (v === 0 ? 'Off' : Math.round(v * 100) + '%') },
+  { key: 'tune', label: 'Menu tune', type: 'choice', start: 'sky',
+    options: Object.entries(TUNES).map(([value, t]) => ({ value, label: t.label })) },
   { key: 'volume', label: 'Effects', type: 'range', start: 0.8, min: 0, max: 1, step: 0.1,
     show: (v) => (v === 0 ? 'Off' : Math.round(v * 100) + '%') },
   { key: 'voice', label: 'Radio voices', type: 'range', start: 0.9, min: 0, max: 1, step: 0.1,

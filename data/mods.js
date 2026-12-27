@@ -21,6 +21,19 @@ const METAL = [
   { id: 'night', label: 'Night black', note: 'Very quiet. Very serious.', paint: '#14171a', rank: 4 },
 ];
 
+const WOOD = [
+  { id: 'walnut', label: 'Walnut', note: 'Older than both of us.', paint: '#6e4325' },
+  { id: 'birch', label: 'Birch', note: 'Light and pretty. Shows the dirt.', paint: '#b08d5c', rank: 1 },
+  { id: 'cherry', label: 'Cherry', note: 'Deep red. My favorite.', paint: '#7a2a1c', rank: 3 },
+  { id: 'burnt', label: 'Burnt', note: 'It survived the hangar fire.', paint: '#241a15', rank: 4 },
+];
+// Each gun starts with a glow of its own, and can get the others.
+const GLOW = [
+  { id: 'green', label: 'Green', note: 'I changed the gas. Do not breathe it.', glow: [0.7, 4.2, 0.9], rank: 1 },
+  { id: 'violet', label: 'Violet', note: 'No idea why it does that.', glow: [2.6, 0.7, 5], rank: 2 },
+  { id: 'gold', label: 'Gold', note: 'Fancy.', glow: [5, 2.7, 0.4], rank: 4 },
+];
+
 export const SLOTS = {
   surveyor: [
     { id: 'scope', label: 'Scope', mods: [
@@ -35,20 +48,24 @@ export const SLOTS = {
       { id: 'arrow', label: 'Arrowhead', note: 'Put the tip on the eye.', paint: '#ff5a1f', rank: 2 },
       { id: 'circle', label: 'Blue ring', note: 'Good for things that move.', paint: '#35b6ff', rank: 3 }] },
     { id: 'wrap', label: 'Wraps', mods: CLOTH },
-    { id: 'wood', label: 'Wood', mods: [
-      { id: 'walnut', label: 'Walnut', note: 'Older than both of us.', paint: '#6e4325' },
-      { id: 'birch', label: 'Birch', note: 'Light and pretty. Shows the dirt.', paint: '#b08d5c', rank: 1 },
-      { id: 'cherry', label: 'Cherry', note: 'Deep red. My favorite.', paint: '#7a2a1c', rank: 3 },
-      { id: 'burnt', label: 'Burnt', note: 'It survived the hangar fire.', paint: '#241a15', rank: 4 }] },
+    { id: 'wood', label: 'Wood', mods: WOOD },
     { id: 'metal', label: 'Metal', mods: METAL },
   ],
   spark: [
-    { id: 'glow', label: 'Glow', mods: [
-      { id: 'blue', label: 'Blue', note: 'It hums when it is happy.', glow: [0.5, 2.2, 5] },
-      { id: 'green', label: 'Green', note: 'I changed the gas. Do not breathe it.', glow: [0.7, 4.2, 0.9], rank: 1 },
-      { id: 'violet', label: 'Violet', note: 'No idea why it does that.', glow: [2.6, 0.7, 5], rank: 2 },
-      { id: 'gold', label: 'Gold', note: 'Fancy.', glow: [5, 2.7, 0.4], rank: 4 }] },
+    { id: 'glow', label: 'Glow', mods: [{ id: 'blue', label: 'Blue', note: 'It hums when it is happy.', glow: [0.5, 2.2, 5] }, ...GLOW] },
     { id: 'wrap', label: 'Wraps', mods: CLOTH },
+    { id: 'metal', label: 'Metal', mods: METAL },
+  ],
+  carbine: [
+    { id: 'glow', label: 'Glow', mods: [{ id: 'mint', label: 'Mint', note: 'Cold gas. It turns red when it is angry.', glow: [0.35, 3.6, 2.4] }, ...GLOW] },
+    { id: 'wrap', label: 'Wraps', mods: CLOTH },
+    { id: 'wood', label: 'Wood', mods: WOOD },
+    { id: 'metal', label: 'Metal', mods: METAL },
+  ],
+  scatter: [
+    { id: 'glow', label: 'Glow', mods: [{ id: 'ember', label: 'Ember', note: 'Like a campfire. A very loud one.', glow: [5, 1.9, 0.3] }, ...GLOW] },
+    { id: 'wrap', label: 'Wraps', mods: CLOTH },
+    { id: 'wood', label: 'Wood', mods: WOOD },
     { id: 'metal', label: 'Metal', mods: METAL },
   ],
 };

@@ -71,6 +71,8 @@ kbd[data-key="Y"] { background: linear-gradient(#dba63a, #8f6410); border-radius
 #hud.scoped .prop { opacity: 0.5; }  /* so nothing bright pulls the eye away from the scope */
 #aim-dot { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55); }
 
+#aim-dot.wide::after { content: ""; position: absolute; left: 50%; top: 50%; width: var(--ring); height: var(--ring); transform: translate(-50%, -50%); border: 2px solid rgba(255, 255, 255, 0.75); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(0, 0, 0, 0.4); }
+
 #objective { position: fixed; left: 2rem; top: 2.2rem; width: 17rem; padding: 1.35rem 1.3rem 1rem; transform: rotate(-1.6deg); transform-origin: 20% 0; background-size: 100% 24rem; background-position: 0 0; }
 #objective.new { animation: slap 0.45s cubic-bezier(0.2, 1.5, 0.4, 1); }
 @keyframes slap { from { transform: translateY(-9rem) rotate(7deg); } }
@@ -100,7 +102,16 @@ kbd[data-key="Y"] { background: linear-gradient(#dba63a, #8f6410); border-radius
 #hud-ammo { position: fixed; right: 2.2rem; bottom: 1.8rem; display: flex; gap: 0.35rem; }
 #hud-ammo svg { width: 1.75rem; height: 6.1rem; filter: drop-shadow(0 0.3rem 0.3rem rgba(0, 0, 0, 0.55)); transition: transform 0.3s ease-out, opacity 0.3s; }
 #hud-ammo[data-round="cell"] svg { width: 1.3rem; height: 3.9rem; }
+#hud-ammo[data-round="pulse"] { gap: 0.16rem; }
+#hud-ammo[data-round="pulse"] svg { width: 0.6rem; height: 2.9rem; }
+#hud-ammo[data-round="scatter"] svg { width: 2rem; height: 4.67rem; }
 #hud-ammo svg.used { transform: translate(1.6rem, -3.4rem) rotate(75deg); opacity: 0; transition: transform 0.4s ease-out, opacity 0.35s 0.08s; }
+
+#hud-heat { position: fixed; right: 2.2rem; bottom: 5.4rem; width: 22.6rem; display: flex; align-items: center; gap: 0.7rem; font: 1.1rem var(--stencil); text-shadow: 0 0.1rem 0.2rem #000; }
+#hud-heat i { flex: 1; height: 0.8rem; border-radius: 0.4rem; border: 0.14rem solid #0c0d0c; background: linear-gradient(90deg, #22302c 70%, #5c1c0e 70%); box-shadow: 0 0.08rem 0 rgba(255, 255, 255, 0.35); overflow: hidden; }
+#hud-heat b { display: block; height: 100%; transform-origin: left; background: linear-gradient(#d8fff4, #3ab598 50%, #1a7560); }
+#hud-heat.hot b { background: linear-gradient(#ffd9b0, #f0672a 45%, #a82a0c); }
+#hud-heat.hot span { color: #ff9a62; }
 
 /* The metal plate beside the scope, inside its dark surround */
 #scope-info { position: fixed; top: 50%; right: max(1.6rem, calc(50vw - 47vmin - 12.2rem)); transform: translateY(-50%); width: 10.4rem; padding: 0.9rem 0.9rem 1rem; }
@@ -162,6 +173,10 @@ kbd[data-key="Y"] { background: linear-gradient(#dba63a, #8f6410); border-radius
 .screen { position: fixed; inset: 0; overflow: auto; padding: 3.2rem 4rem; display: flex; align-items: center; gap: 2.4rem; }
 .screen.dim { background: rgba(8, 11, 14, 0.55); }
 #screen-start { cursor: pointer; }
+#screen-menu { padding-top: 1rem; padding-bottom: 1rem; }
+#screen-menu .plate { padding: 1.9rem 1.6rem 1.5rem; }
+#screen-menu h1 { margin-bottom: 0.9rem; font-size: 4rem; }
+#screen-menu button { padding: 0.56rem 0.9rem 0.42rem; }
 .plate { flex: none; width: 27rem; min-height: 38rem; margin: auto 0; padding: 2.6rem 1.6rem 2rem; transform: rotate(-1deg); }
 h1 { margin: 0 0 1.6rem 0.9rem; font: 4.6rem/0.92 var(--stencil); text-transform: uppercase; color: var(--cream); text-shadow: 0 0.12rem 0 rgba(0, 0, 0, 0.55); }
 h1 span { display: block; margin-top: 0.7rem; font-size: 1.5rem; line-height: 1.2; color: #ee7a40; }
@@ -212,8 +227,10 @@ select option { color: var(--ink); background: #e6dabb; }
 .goals .now { text-decoration: underline; text-decoration-thickness: 0.12rem; text-underline-offset: 0.25rem; }
 .star-line { display: flex; align-items: center; gap: 0.7rem; font-size: 1.3rem; }
 .star-line svg { flex: none; width: 2.4rem; height: 2.4rem; fill: none; stroke: var(--faded); stroke-width: 1.4; }
-#end-rows div { display: flex; justify-content: space-between; padding: 0.35rem 0 0.1rem; border-bottom: 0.1rem dashed rgba(42, 34, 26, 0.45); }
+h3 { margin: 0 0 0.6rem; font: 1.8rem/1.2 var(--stencil); text-transform: uppercase; }
+.pairs div { display: flex; justify-content: space-between; padding: 0.35rem 0 0.1rem; border-bottom: 0.1rem dashed rgba(42, 34, 26, 0.45); }
 #end-rows { margin: 0.8rem 0 1.2rem; }
+.pairs .sum { border-bottom: 0; padding-top: 0.6rem; font-size: 1.9rem; color: var(--red); }
 .stamp { position: absolute; right: -2.2rem; bottom: -1.4rem; padding: 0.5rem 1rem 0.25rem; transform: rotate(-9deg); font: 2.1rem/1 var(--stencil); text-transform: uppercase; color: #3e7a2c; border: 0.28rem solid currentColor; border-radius: 0.4rem; background: rgba(230, 218, 187, 0.92); }
 .stamp.lost { color: var(--red); }
 #screen-end:not([hidden]) #end-stamp { animation: stamp 0.28s 0.35s backwards cubic-bezier(0.5, 0, 1, 0.6); }
@@ -250,6 +267,7 @@ input[type="checkbox"]:checked { background: radial-gradient(circle at 2.85rem 5
 .rank .rank-stars { color: #f0b84a; }
 .rank i { grid-column: 1 / -1; height: 0.7rem; border-radius: 0.35rem; background: #131514; box-shadow: inset 0 0.1rem 0.2rem #000, 0 0.08rem 0 rgba(255, 255, 255, 0.25); overflow: hidden; }
 .rank i b { display: block; height: 100%; background: linear-gradient(#ffe0a6, #e39b35 45%, #96601a); transition: width 0.6s 0.3s ease-out; }
+.rank small { grid-column: 1 / -1; font: 1.05rem var(--typed); color: #cfc7b2; }
 button.locked { color: #8d8a7f; }
 button.locked::before { background: linear-gradient(94deg, #5d5f5a, #494c48); }
 .stars { display: grid; gap: 0.35rem; margin: 1rem 0; list-style: none; }
@@ -257,8 +275,26 @@ button.locked::before { background: linear-gradient(94deg, #5d5f5a, #494c48); }
 .stars svg { flex: none; width: 2.1rem; height: 2.1rem; fill: none; stroke: var(--faded); stroke-width: 1.4; }
 .stars .won { color: var(--ink); }
 .stars .won svg { fill: #e0a02c; stroke: #8f5d10; }
-#screen-missions .letter, #screen-end .letter { width: 25rem; }
+#screen-missions .letter, #screen-end .letter.tall { width: 25rem; }
 #end-rank { color: var(--red); }
+
+/* The rank page: two sheets of paper */
+#screen-rank .plate { width: 22rem; }
+#screen-rank .letter { width: 20rem; font-size: 1.25rem; padding: 2rem 1.5rem 1.6rem; }
+#screen-rank .ladder { width: 23rem; transform: rotate(-0.8deg); }
+#rank-levels, #screen-rank .ladder p { margin-top: 0.9rem; color: var(--faded); font-size: 1.15rem; }
+#rank-steps { margin: 0; padding: 0; list-style: none; }
+#rank-steps li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 0.8rem; padding: 0.4rem 0.6rem 0.25rem; border-bottom: 0.1rem dashed rgba(42, 34, 26, 0.4); }
+#rank-steps b { font: 1.4rem/1.2 var(--stencil); }
+#rank-steps em { font-style: normal; color: var(--faded); }
+#rank-steps span { grid-column: 1 / -1; display: flex; gap: 0.35rem; margin: 0.2rem 0; }
+#rank-steps span:empty { display: none; }
+#rank-steps i { width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 0.12rem solid var(--ink); background: var(--paint); }
+#rank-steps i.glow { box-shadow: 0 0 0.45rem 0.08rem var(--paint); }
+#rank-steps i.reticle { border-color: var(--paint); background: radial-gradient(circle, var(--paint) 0 0.2rem, transparent 0.24rem); }
+#rank-steps .past { opacity: 0.55; }
+#rank-steps .now { outline: 0.18rem solid var(--red); outline-offset: -0.1rem; border-radius: 0.3rem 0.6rem 0.4rem 0.7rem; }
+#end-tally { width: 18rem; align-self: center; transform: rotate(-1.4deg); font-size: 1.35rem; }
 
 /* ---------- Workbench ---------- */
 #screen-bench { user-select: none; }
@@ -277,7 +313,9 @@ button.locked::before { background: linear-gradient(94deg, #5d5f5a, #494c48); }
 #bench-note { position: absolute; right: 4.5rem; bottom: 4.6rem; width: 25rem; min-height: 11rem; padding: 1.7rem 1.6rem 1.4rem; font-size: 1.3rem; transform: rotate(1deg); }
 #bench-name { font-size: 1.75rem; line-height: 1.2; }
 #bench-price { position: absolute; right: 1.4rem; top: 1.6rem; font: 1.6rem/1.2 var(--stencil); color: #8f5d10; }
-#bench-price.no { font-size: 1.3rem; color: var(--red); }
+#bench-price.no { position: static; display: block; margin-top: 0.5rem; font-size: 1.3rem; color: var(--red); }
+#bench-price:empty { display: none; }
+#bench-weapon .arrows b { font-size: 1.15rem; }
 #bench-lens { float: right; width: 9rem; height: 9rem; margin: 0.4rem 0 0 1rem; }
 #bench-stats { clear: both; margin-top: 0.7rem; }
 #bench-stats div { display: grid; grid-template-columns: 7rem 1fr; align-items: center; font-size: 1.15rem; }

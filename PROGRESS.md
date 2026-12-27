@@ -2,7 +2,7 @@
 
 ## Now
 
-Stage 5 (saving, menus, ranks, unlocks, the sidearm and the start of the workbench) is built and waiting for the player's test. Fix what he finds, then start stage 6. Still ask him what the next gun should do.
+The list from his stage 5 feedback is built and waits for the player's test: menu music, ranks, reloads, two new guns, and workbench changes that save by themselves. Mission 2 comes after his answer.
 
 ## Done
 
@@ -45,7 +45,7 @@ What the mission has:
 - Shield and health. The shield comes back after a few safe seconds, health at checkpoints.
 - Signs show where targets and scouts are, with arrows at the edge when they are out of view
 
-**Stage 5: Game systems.** Waiting for the player's test.
+**Stage 5: Game systems.** Tried by the player. The menu music is not great. He could not judge ranks and prices, because the game never shows how to rank up. The reloads of the rifle and the Spark are only OK. He wants an assault rifle and a shotgun.
 
 - **Saving:** points, stars, mods, best results and the last checkpoint are kept in the browser. Continue goes back to that checkpoint. New game asks before it erases anything. A damaged save is cleaned up, never a crash.
 - **Menus:** Continue, New game, Missions, Workbench and Settings. The mission list shows three stars for each mission: finish it, miss nothing, beat it on hard. Mission 2 is on the list but locked, because it is not made yet.
@@ -53,14 +53,23 @@ What the mission has:
 - **Spark sidearm:** made from scrap, with a glowing tube, ten shots and a battery to reload. LB and RB switch guns. Two hits on a scout's eye, or six on the body.
 - **Workbench:** the gun in 3D, turned with the right stick. Slots for scope (three, two bought with stars), reticle, wraps, wood and metal, and glow for the Spark. Looks unlock by rank. Try it takes the gun to the range before buying.
 - **Settings:** music, effects and voices each have a slider. All buttons can be changed, except Menu.
-- **Music:** quiet guitar in the menus, played by code.
+
+**After stage 5: his feedback.** Not tested by the player yet.
+
+- **Workbench saving:** he said the guns he changed were not saved. A look was only kept after pressing A, and the page did not make that clear. Now every look he has goes on and is saved as soon as it is picked, with a "Saved" stamp. Looks that need a higher rank say "Locked" and are not kept. Scopes that cost stars still need a button.
+- **Menu music:** three new tunes made by code: Big sky (calm), Night watch (tense) and Gear up (a beat). Settings, Menu tune switches them. He picks one, or none.
+- **Ranks:** the menu shows the points to the next rank. The new Rank page shows where points come from and what each rank unlocks. The result page adds up the points, and the first points on the range explain themselves.
+- **Reloads:** new hand movements for the rifle and the Spark, with fingers that open and close, guns that get pushed by every click, and new sounds for every step.
+- **Pulse carbine:** the assault rifle. 30 rounds, keeps firing while the trigger is held, and overheats if held too long.
+- **Scatter blaster:** the shotgun. Eight pellets, a pump, and red shells loaded one by one. Firing stops the loading. Strong up close, weak far away.
+- Both new guns are only on the practice range for now, where three harmless scouts come close to shoot at. Mission 1 still has the rifle and the Spark.
 
 ## Not confirmed yet
 
-- How the menu music sounds to a person. Claude cannot hear it.
-- Whether stars, ranks and prices feel fair, and how the Spark feels.
+- Whether stars, ranks and prices feel fair. Ask again once the game shows how to rank up.
+- Whether his guns and progress now stay saved on his computer. It works in the checks.
 - How hard each level is for a real player. Pretend players in `tests/balance.mjs`: a decent one fails Normal once or twice and needs 7 to 10 minutes. A beginner finishes Easy in about 7 minutes but cannot finish Normal. An expert fails Hard several times.
-- Frame rate with more scouts on screen, and at the workbench
+- Frame rate with more scouts on screen, at the workbench, and with the two new guns
 
 ## Known problems
 
@@ -70,14 +79,14 @@ What the mission has:
 
 ## Next
 
-1. The player tests stage 5. Fix what he finds.
-2. Stage 6 in `PLAN.md`.
-3. Left for later from stage 5: the night scope (with the first night mission), choosing Wren's look and a call sign, and more workbench slots.
-4. Later: more natural voices, the reload again, and the stage 1 things the player wants to bring up.
+1. Fix what he finds in the new guns, reloads, ranks and music. Make the tune he picks the normal one (`tune` in `js/settings.js`), and take out the others if he wants.
+2. Then stage 6 in `PLAN.md`, starting with Mission 2, which gives out the Pulse carbine. Mission 4 gives out the Scatter blaster.
+
+Later: the night scope (with the first night mission), choosing Wren's look and a call sign, more workbench slots, more natural voices, and the stage 1 things the player wants to bring up.
 
 ## Notes for Claude Code
 
-- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices), `node tests/stage2.mjs PART` (scope, shooting, reload, extras), `node tests/stage3.mjs PART` (place, missing), `node tests/stage4.mjs PART` (mission, failing, robots, screens) and `node tests/stage5.mjs PART` (saving, damaged, bench, sidearm, buttons). `node tests/balance.mjs LEVEL` shows how hard a level is. Run the checks after a change, up to four browser parts at a time.
+- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices), `node tests/stage2.mjs PART` (scope, shooting, reload, extras), `node tests/stage3.mjs PART` (place, missing), `node tests/stage4.mjs PART` (mission, failing, robots, screens) `node tests/stage5.mjs PART` (saving, damaged, bench, sidearm, buttons) and `node tests/stage6.mjs PART` (carbine, scatter, hands, ranks). `node tests/balance.mjs LEVEL` shows how hard a level is. Run the checks after a change, up to four browser parts at a time.
 - Gun feel is in `data/weapons.js`. Its `moves` list times every hand step, and the animation, sound and rumble follow it.
 - Other numbers: targets are in `data/range.js`, graphics are in `data/graphics.js`. "100%" graphics is capped at 1080p to protect the target PC on larger screens.
 - `js/world.js` puts the place together from `sky.js`, `terrain.js`, `outpost.js` and `scenery.js`. Colors and light are in `data/looks.js`. Keep the shooting lane clear and list solid things in `solids` and rocks in `rocks`, so bullets can hit them.
@@ -91,7 +100,9 @@ What the mission has:
 - The UI sizes use rem, which follows the window height. The metal and paper pictures in `assets/ui` were made by code. Keep on-screen words short: he does not like reading.
 - Levels are in `data/enemies.js` (`LEVELS`). Enemies marked `only: 'hard'` in a mission stay away on the other levels.
 - The Y button (mark a target) is not built yet. It fits best with Mission 3.
-- `js/arms.js` holds both guns, switches between them and puts mods on. To add a gun: numbers in `data/weapons.js`, slots in `data/mods.js`, a model with `fit`, `rest`, `update`, `hands` and `gun`, and one line in `js/arms.js`.
+- `js/arms.js` holds the guns, switches between them and puts mods on. To add a gun: numbers in `data/weapons.js`, slots in `data/mods.js`, a model that extends `GunModel` (`js/gun-model.js`), and one line in `js/arms.js`. A mission's `guns` list says which ones Wren carries.
+- Hand movements are paths through a few poses (`js/motion.js`), timed by the steps in `data/weapons.js`. Every step name needs a sound in `js/foley.js`.
+- Menu tunes are written out in `js/tunes.js`, played by `js/music.js`.
 - Mods are in `data/mods.js` and ranks and points in `data/ranks.js`. `js/progress.js` saves everything. When a mission's number of steps changes, old checkpoints for it are ignored.
 - The workbench is its own small 3D scene (`js/bench.js`). It borrows the gun from Wren's hands and gives it back.
 - Hints use the normal button names in [brackets]. `js/buttons.js` swaps in the player's own buttons.
