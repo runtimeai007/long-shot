@@ -2,7 +2,7 @@
 
 ## Now
 
-Everything up to Mission 2 is tested and good. Next is Mission 3, and its models are ready. He has not picked a pistol sound yet ("snappy" is in the game, the other two are heavy and electric).
+**Mission 3, Quiet Climb, is ready to test.** Everything before it is tested and good. The pistol sound is settled: "snappy" stays.
 
 ## Done
 
@@ -86,19 +86,22 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - **Hit mark:** a small cross shows every hit, orange when something breaks.
 - **Hands:** real hand shapes with bones in every finger, in worn leather gloves and a jacket sleeve with folds. The fingers close around each gun, magazine and shell, and the wrist bends.
 
-**Models for Mission 3.** Made on 2026-12-27 and not used in the game yet. The player has not judged them.
+**Stage 7, Mission 3: Quiet Climb.** Built on 2026-12-28, not tested by the player yet.
 
-- `walker.glb`: a two-legged robot, 2.4 m tall, with a round orange eye and two glowing power cells on its back, its weak spot. Animations: Walk and Guard (stands and looks around).
-- `radio-tower.glb`: 24.5 m tall, with a relay box at its foot to hack.
-- `guard-hut.glb` (its door has an Open animation), `fence.glb` with `fence-post.glb` for the end, and `control-panel.glb`.
-- `rock-large`, `rock-medium`, `rock-small`, `dead-tree-tall` and `dead-tree-short`.
-- Still missing: the Longbow rifle, the gun Mission 3 gives out.
+- **Place:** Needle Mountain at dusk. A path winds up past boulders, a relay yard, a high ledge and a camp to the old radio tower on top.
+- **Sneaking:** crouching is silent and harder to see. Rocks hide Wren, fences do not. Juno's sock on the rifle makes it quiet, all other guns are loud. A shot into the ground lures a guard away.
+- **Walkers:** the new enemy. An eye above a walker fills up while it notices her, then turns red. One rifle shot in the glowing pack on its back breaks it. From the front it takes four, or two in the eye. If one keeps hunting for a while, it calls two scouts.
+- **Mark:** Y marks the robot she looks at, so it stays visible behind rocks. F on the keyboard. Buttons he changed before stay as they are.
+- **Longbow:** the new gun, from a long case on the ledge. Three rounds, up to 30x zoom, one hit breaks a walker, but slow and loud. Three lookouts stand 220 to 390 m away. It is on the range and the workbench too.
+- **Finale:** the tower wakes up, and walkers climb up the sides while it gathers power for 80 seconds. No more sneaking.
+- **Story:** a small robot called Pip answers from the old mine, which leads to Mission 4.
+- **Bonus star:** never get spotted (the finale does not count). Six checkpoints, all three levels, 22 new radio lines.
 
 ## Not confirmed yet
 
-- How the new Spark shot sounds inside the game.
+- Everything in Mission 3: whether sneaking feels fair, how hard it is, the speed on the target PC (at most about 267,000 triangles in a picture, like the other places), and how the Longbow and the walkers sound.
 - Whether stars and prices feel fair. He says ranking up makes sense now.
-- How hard each level is for a real player. Pretend players in `tests/balance.mjs`, Mission 1: a decent one fails Normal once or twice and needs 7 to 10 minutes. Mission 2, with the better carbine: a beginner now finishes Normal after zero to two fails (it was much harder before), and a decent one does not fail on Normal. Hard was not measured again.
+- How hard each level is for a real player. Pretend players in `tests/balance.mjs`, Mission 1: a decent one fails Normal once or twice and needs 7 to 10 minutes. Mission 2, with the better carbine: a beginner now finishes Normal after zero to two fails (it was much harder before), and a decent one does not fail on Normal. Hard was not measured again. Mission 3: a decent one finishes Normal without failing in about 5 minutes (a person will need longer), a beginner often fails at the tower on Normal and one or two times on Easy, and only an expert finishes Hard easily.
 
 ## Known problems
 
@@ -108,14 +111,14 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 
 ## Next
 
-1. Mission 3, Quiet Climb: sneaking past patrols, with Walkers as the new enemy, and Y to mark targets. It gives out the Longbow rifle, which still has to be made. Mission 4 gives out the Scatter blaster.
-2. Use the pistol sound he picks.
+1. Whatever he finds in Mission 3.
+2. Mission 4, in the old mine with Pip. It gives out the Scatter blaster, and its star needs limited ammo.
 
 Later: the night scope (with the first night mission), choosing Wren's look and a call sign, more workbench slots, more natural voices, and the stage 1 things the player wants to bring up.
 
 ## Notes for Claude Code
 
-- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices), `node tests/stage2.mjs PART` (scope, shooting, reload, extras), `node tests/stage3.mjs PART` (place, missing), `node tests/stage4.mjs PART` (mission, failing, robots, screens) `node tests/stage5.mjs PART` (saving, damaged, bench, sidearm, buttons) `node tests/stage6.mjs PART` (carbine, scatter, hands, ranks) and `node tests/stage7.mjs PART` (place, robots, mission, coming-back). `node tests/balance.mjs LEVEL MISSION SKILL` shows how hard a mission is. Run the checks after a change, up to four browser parts at a time.
+- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices), `node tests/stage2.mjs PART` (scope, shooting, reload, extras), `node tests/stage3.mjs PART` (place, missing), `node tests/stage4.mjs PART` (mission, failing, robots, screens) `node tests/stage5.mjs PART` (saving, damaged, bench, sidearm, buttons) `node tests/stage6.mjs PART` (carbine, scatter, hands, ranks) `node tests/stage7.mjs PART` (place, robots, mission, coming-back) and `node tests/stage8.mjs PART` (place, walkers, alarm, longbow, mission, coming-back). `node tests/balance.mjs LEVEL MISSION SKILL` shows how hard a mission is. Run the checks after a change, up to four browser parts at a time.
 - Gun feel is in `data/weapons.js`. Its `moves` list times every hand step, and the animation, sound and rumble follow it.
 - Other numbers: targets are in `data/range.js`, graphics are in `data/graphics.js`. "100%" graphics is capped at 1080p to protect the target PC on larger screens.
 - `js/world.js` puts the place together from `sky.js`, `terrain.js`, `outpost.js` and `scenery.js`. Colors and light are in `data/looks.js`. Keep the shooting lane clear and list solid things in `solids` and rocks in `rocks`, so bullets can hit them.
@@ -128,7 +131,9 @@ Later: the night scope (with the first night mission), choosing Wren's look and 
 - Radio recordings are made by `tools/make-voices.py`, which explains what it needs. Run it again after changing any `say` line. It needs huggingface.co and us.aws.cdn.hf.co, which the player's cloud environment now allows. A line without a recording only shows its subtitle.
 - The UI sizes use rem, which follows the window height. The metal and paper pictures in `assets/ui` were made by code. Keep on-screen words short: he does not like reading.
 - Levels are in `data/enemies.js` (`LEVELS`). Enemies marked `only: 'hard'` in a mission stay away on the other levels.
-- The Y button (mark a target) is not built yet. It fits best with Mission 3.
+- Mission 3: the path and places are in `data/mountain.js`, drawn by `js/mountain.js`. Walkers are in `js/walkers.js`, what they hear and the alarm in `js/stealth.js`, their numbers in `data/enemies.js` (`walker`, `NOISE`). Things marked `soft` in `solids`, like fences, stop Wren but not bullets or eyes.
+- A mission with `quiet: true` puts the sock on the rifle. `patrols` lists its walkers, and a step's `set` says which of them are there after a checkpoint.
+- The Longbow uses the Surveyor's reload recordings, played slower.
 - `js/arms.js` holds the guns, switches between them and puts mods on. To add a gun: numbers in `data/weapons.js`, slots in `data/mods.js`, a model that extends `GunModel` (`js/gun-model.js`), and one line in `js/arms.js`. A mission's `guns` list says which ones Wren carries.
 - Hand movements are paths through a few poses (`js/motion.js`), timed by the steps in `data/weapons.js`. Every step name of a gun needs a sound: two files in `assets/guns`, listed in `js/foley.js` and mixed by `tools/make-gun-sounds.py`, which explains what it needs.
 - Hands: `tools/make-glove.py` makes the glove and sleeve in `assets/hands` from a bare 3D hand. `node tools/fit-hands.mjs GUN PICTURE.png` closes the fingers around a gun and writes `data/grips.js`. Run it after changing a gun's shape or a pose with a hold name. "press" says how far to move that palm (use its "at").
