@@ -125,7 +125,7 @@ export function makeSky(look) {
         // The ring's shadow falls across the planet
         float along = -dot(vAt - center, pole) / dot(sun, pole);
         if (along > 0.0) lit *= 1.0 - 0.75 * min(1.0, ringAt(length(vAt - center + sun * along) / radius));
-        float rim = pow(1.0 - max(dot(n, -look), 0.0), 3.0);
+        float rim = pow(max(1.0 - max(dot(n, -look), 0.0), 0.0), 3.0);
         vec3 air = airColor(look);
         vec3 result = air * 0.85 + c * lit * 0.95 + vec3(0.9, 0.55, 0.45) * rim * smoothstep(-0.25, 0.5, day) * 0.3;
         gl_FragColor = vec4(mix(result, air, 0.55 * exp(-max(look.y, 0.0) * 9.0)), 1.0);

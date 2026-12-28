@@ -21,7 +21,7 @@ const lab = () => page.evaluate(() => {
 
 if (part === 'place') {
   await start(); await frames(4); await shot('s8-start');
-  check('Mission 3 starts on the mountain', await page.evaluate(() => game.world.name === 'mountain' && game.input.playing && game.mission.data.id === 'quiet-climb' && game.walkers.loaded && game.walkers.list.length === 1));
+  check('Mission 3 starts on the mountain', await page.evaluate(() => game.world.name === 'mountain' && game.input.playing && game.mission.data.id === 'quiet-climb' && game.walkers.loaded && game.walkers.list.length === 2));
   const r = await page.evaluate(async () => {
     const { PATH, LEDGE, POSTS } = await import('./data/mountain.js');
     const { world, player, graphics: g, walkers, mission } = game, out = {}, info = g.renderer.info;
@@ -69,7 +69,7 @@ if (part === 'walkers') {
     const { walkers, player, world, arms } = game, out = {}, V = game.camera.position.constructor;
     // ---------- Eyes ---------- A walker on open ground looks along the path, toward Wren.
     const look = (far, { crouch = false, behind = false, seconds = 6 } = {}) => { const w = one({ walk: [[-86, 100]], look: behind ? Math.PI / 2 : -Math.PI / 2 }); put(-86 - far, 100 + far * 0.1, crouch); let t = 0; go(seconds, {}, () => { if (w.state !== 'hunt') t += 1 / 60; }); return [w.state, +t.toFixed(1)]; };
-    const often = (far) => Array.from({ length: 8 }, () => look(far)).reduce((sum, [state, t]) => [state === 'hunt' ? sum[0] : state, sum[1] + t / 8], ['hunt', 0]); out.near = often(10); out.middle = often(24); out.crouched = look(27, { crouch: true }); out.behind = look(16, { behind: true });
+    const often = (far) => Array.from({ length: 16 }, () => look(far)).reduce((sum, [state, t]) => [state === 'hunt' ? sum[0] : state, sum[1] + t / 16], ['hunt', 0]); out.near = often(10); out.middle = often(34); out.crouched = look(27, { crouch: true }); out.behind = look(16, { behind: true });
     // Behind a big rock, and behind a fence
     { const w = one({ walk: [[-86, 101]], look: -Math.PI / 2 }); put(-101.5, 105.6, true); go(5); out.rock = w.state; }
     { const w = one({ walk: [[88, 74]], look: Math.PI }); put(88, 60); go(3); out.fence = w.state; }
@@ -83,6 +83,13 @@ if (part === 'walkers') {
     // ---------- Damage ----------
     const hits = (area, power) => { const w = one({ walk: [[-86, 100]] }); let n = 0; while (!w.dead && n < 50) { n++; w.takeHit(area, w.center, power); } return n; };
     const { surveyor, carbine, longbow } = arms.list; out.damage = { rifle: ['pack', 'eye', 'body'].map((a) => hits(a, surveyor.weapon.data.power)), carbine: hits('body', carbine.weapon.data.power), longbow: hits('body', longbow.weapon.data.power) };
+    // A dark battery leaves it helpless for a moment, unseen. The second shot in time, and nobody was spotted.
+    { game.mission.score.spotted = 0; const { stun } = walkers.data; let w = one({ walk: [[-86, 100]], look: Math.PI / 2 }); put(-120, 100, true); w.takeHit('pack', w.sensor, 1); go(stun - 0.3); const helpless = [w.state, game.mission.score.spotted]; w.takeHit('pack', w.sensor, 1); out.quickly = [...helpless, w.dead, game.mission.score.spotted];
+      w = one({ walk: [[-86, 100]], look: Math.PI / 2 }); w.takeHit('pack', w.sensor, 1); go(stun + 0.2); out.slowly = [w.state, game.mission.score.spotted]; }
+    // Steady hits on the armor do not keep it from shooting. A hit in the eye does, but not every time.
+    { const w = one({ walk: [[-86, 100]], look: -Math.PI / 2, hits: 0 }); w.data = { ...w.data, hits: 999 }; put(-100, 100); w.spot(); let fired = 0; const f = walkers.on.fire; walkers.on.fire = () => { fired++; }; go(6, {}, () => w.takeHit('body', w.center, 0.1)); const armor = fired; while (!w.aim) go(1 / 60); w.steady = 0; w.takeHit('eye', w.eyeAt, 0.1); out.stream = [armor, w.stunned > 0, w.aim]; walkers.on.fire = f; }
+    // One that finds her calls the ones close by
+    { game.robots.clear(); const a = walkers.add({ walk: [[-86, 100]], look: -Math.PI / 2, wait: 1e9 }), b = walkers.add({ walk: [[-74, 101]], look: Math.PI / 2, wait: 1e9 }); put(-100, 100); a.spot(); go(0.1); out.shout = b.state; }
     // Bullets find the right part, from behind and from the front
     { const w = one({ walk: [[-86, 100]], look: Math.PI / 2 }); go(0.1); const from = (x, at) => { const a = new V(-86 + x, at.y, at.z), b = new V(-86 - x, at.y, at.z); return walkers.hit(a, b)?.area; }; out.areas = [from(-20, w.sensor), from(20, w.eyeAt), from(20, new V(0, w.pos.y + 0.8, w.pos.z + 0.2))]; }
     // It breaks into pieces that are cleaned up
@@ -95,7 +102,10 @@ if (part === 'walkers') {
   check('it hears running and walking, but not sneaking', r.ears.sprint && !r.ears.far && r.ears.walk && !r.ears.walkFar && !r.ears.sneak, r.ears);
   check('the muffled rifle is quiet, other guns are not', !r.guns.quiet && r.guns.carbine && r.guns.longbow, r.guns);
   check('a shot nearby lures it away, then it calms down', /look.*search|search.*look/.test(r.lure[0]) && r.lure[1] === 'patrol', r.lure);
-  check('one rifle shot in the back breaks it, from the front it takes more', r.damage.rifle.join() === '1,2,4' && r.damage.carbine > 4 && r.damage.longbow === 1, r.damage);
+  check('two rifle shots in the back break it, from the front it takes more', r.damage.rifle.join() === '2,4,11' && r.damage.carbine > 15 && r.damage.longbow === 1, r.damage);
+  check('two quick shots in the back are silent, slow ones are not', r.quickly.join() === 'look,0,true,0' && r.slowly.join() === 'hunt,1', [r.quickly, r.slowly]);
+  check('hits on the armor do not stop its shots, the eye does', r.stream[0] >= 3 && r.stream[1] && r.stream[2] === 0, r.stream);
+  check('a walker that finds her calls the others', r.shout === 'look', r.shout);
   check('bullets hit the pack, the eye and the body', r.areas.join() === 'pack,eye,body', r.areas);
   check('a broken walker falls apart and is cleaned up', r.pieces >= 9 && r.clean[0] === 0 && r.clean[1] === 0, [r.pieces, r.clean]);
   // Every patrol on every level: it keeps moving, and never walks into a rock or off the path.
@@ -138,6 +148,12 @@ if (part === 'alarm') {
     w.marked = false; put(-114, 110, true); w.pos.set(-104, 0, 104); w.settle(); player.placeCamera(0, { up: 0, side: 0 }); out.hidden = walkers.clear(camera.position, w.center);
     // ---------- Lookouts ---------- Bullets close by wake one up in the end.
     robotsClear(); mission.sendPatrols(['lookouts']); const far = walkers.list[0]; put(86, -8); go(20); out.lookout = [far.state]; let n = 0; while (far.state !== 'hunt' && n < 20) { n++; stealth.impact(far.center); go(0.2); } out.lookout.push(n, far.dead);
+    // Awake, they shoot back, and one that falls wakes the others. That does not cost the star.
+    robotsClear(); mission.sendPatrols(['lookouts']); mission.score.spotted = 0; put(86, -8); vitals.refill(); walkers.list[1].break(); let took = false, shots = 0; const fire = walkers.on.fire; walkers.on.fire = (...a) => { shots++; fire(...a); }; go(14, {}, () => { took ||= vitals.shield < 100; vitals.health = 100; }); walkers.on.fire = fire; out.snipers = [walkers.list.every((x) => x.state === 'hunt'), shots, took, mission.score.spotted, stealth.bar]; vitals.refill(); game.bolts.clear();
+    // Wren keeps moving below the tower: some bolts still find her. Before, almost all of them hit the mountain.
+    robotsClear(); mission.loud = true; put(-75, -76); walkers.add({ climbs: [-57, -84], walk: [[-66, -89]] }); walkers.add({ climbs: [-104, -92], walk: [[-93, -96]] }); { let fired = 0, hits = 0, t = 0; const { hit } = vitals, f = walkers.on.fire; vitals.hit = () => { hits++; }; walkers.on.fire = (...a) => { fired++; f(...a); }; for (; t < 14; t += 0.9) go(0.9, { moveX: Math.round(t / 0.9) % 2 ? 1 : -1 }); vitals.hit = hit; walkers.on.fire = f; out.moving = [fired, hits]; }
+    // One that is after the tower hits the tower, until Wren shoots it
+    robotsClear(); put(-75, -64); { const { friendHit } = mission; let tower = 0; mission.friendHit = () => { tower++; }; const c = walkers.add({ climbs: [-104, -92], walk: [[-93, -96]], prey: 'beacon' }); go(12); c.takeHit('body', c.center, 1); out.prey = [tower, c.prey]; mission.friendHit = friendHit; }
     // ---------- Climbers ---------- They come up over the edge and shoot.
     robotsClear(); mission.loud = true; mission.score.spotted = 0; put(-80, -90); const def = mission.data.steps.find((s) => s.waves).waves.flatMap((v) => v.climbers || []); for (const d of def) walkers.add(d); const low = walkers.list.map((c) => c.pos.y - world.groundAt(...c.walk[0]));
     let hurt = false; go(12, {}, () => { hurt ||= vitals.shield < 100; vitals.health = 100; }); out.climb = [Math.max(...low) < -4, walkers.list.every((c) => c.climb === 0 && Math.abs(c.pos.y - world.groundAt(c.pos.x, c.pos.z)) < 0.3), hurt, mission.score.spotted];
@@ -151,6 +167,9 @@ if (part === 'alarm') {
   check('it loses Wren, searches and goes back', r.forgets === 'hunt,search,patrol', r.forgets);
   check('Y marks only the walker she looks at', !r.marked[0] && r.marked[1] && /^mark\d+ m$/.test(r.marked[2]), r.marked);
   check('lookouts wake up after a few close misses', r.lookout[0] === 'patrol' && r.lookout[1] >= 3 && r.lookout[1] <= 5 && !r.lookout[2], r.lookout);
+  check('awake lookouts shoot back, without costing the star', r.snipers[0] && r.snipers[1] >= 4 && r.snipers[2] && r.snipers[3] === 0 && !r.snipers[4], r.snipers);
+  check('walkers also hit a Wren who keeps moving', r.moving[0] > 8 && r.moving[1] / r.moving[0] > 0.2 && r.moving[1] / r.moving[0] < 0.85, r.moving);
+  check('some climbers shoot the tower, until they are hit', r.prey[0] >= 6 && r.prey[1] === null, r.prey);
   check('climbers come over the edge, fight, and do not cost the star', r.climb[0] && r.climb[1] && r.climb[2] && r.climb[3] === 0, r.climb);
   check('switched off, they stand still and stop shooting', r.off, r);
   // The signs on screen: an eye that fills up, then a red one
@@ -199,7 +218,7 @@ if (part === 'mission') {
   });
   await frames(3); await shot('s8-end');
   check('it can be played up to the relay', r.first.screen === null || r.relay[0] === 'Hack the relay', r.first);
-  check('trying again brings the walkers back', r.relay[1] >= 3 && r.again[1] === 3, [r.relay, r.again]);
+  check('trying again brings the walkers back', r.relay[1] >= 3 && r.again[1] === 4, [r.relay, r.again]);
   check('the case holds the Longbow', r.ledge[0] === 'Drop the lookouts' && r.ledge[2] === 'surveyor,carbine,longbow' && r.ledge[3] === 'longbow', r.ledge);
   check('the mission can be finished', r.stamp === 'Complete' && r.saved.done, r.end);
   check('walkers give points', r.points > 250 && /walkers/i.test(r.tally), [r.points, r.tally]);

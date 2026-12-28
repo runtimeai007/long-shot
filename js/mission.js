@@ -54,14 +54,15 @@ export class Mission {
 
   // Lets robots in. Some only come on the hard level.
   send({ scouts = [], ambush = [], rollers = [], climbers = [], patrol }) {
-    const { game } = this, comes = (def) => !def.only || def.only === game.level;
+    const { game } = this, comes = (def) => this.comes(def);
     for (const def of [...scouts, ...ambush].filter(comes)) game.robots.drones.add(def);
     for (const def of rollers.filter(comes)) game.robots.rollers.add(def);
     for (const def of climbers.filter(comes)) game.walkers.add(def);
     if (patrol) this.sendPatrols([patrol]);
   }
   // Walkers of a patrol only come once, however often they are asked for.
-  sendPatrols(names) { for (const name of names) this.game.walkers.send(name, this.data.patrols[name].filter((def) => !def.only || def.only === this.game.level)); }
+  sendPatrols(names) { for (const name of names) this.game.walkers.send(name, this.data.patrols[name].filter((def) => this.comes(def))); }
+  comes({ only, not }) { return (!only || only === this.game.level) && not !== this.game.level; }
   spotted() { if (!this.loud) this.score.spotted++; }
   // A walker had time to call for help: two armed scouts come for Wren.
   alarm() {

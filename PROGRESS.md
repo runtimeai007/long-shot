@@ -2,7 +2,7 @@
 
 ## Now
 
-**Mission 3, Quiet Climb, is ready to test.** Everything before it is tested and good. The pistol sound is settled: "snappy" stays.
+**Mission 3 was too easy and is now harder, ready to test again.** Everything before it is tested and good.
 
 ## Done
 
@@ -86,22 +86,31 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - **Hit mark:** a small cross shows every hit, orange when something breaks.
 - **Hands:** real hand shapes with bones in every finger, in worn leather gloves and a jacket sleeve with folds. The fingers close around each gun, magazine and shell, and the wrist bends.
 
-**Stage 7, Mission 3: Quiet Climb.** Built on 2026-12-28, not tested by the player yet.
+**Stage 7, Mission 3: Quiet Climb.** Tested by the player: the sounds are OK, but it was far too easy, the end most of all, and he saw a black ring around the walkers.
 
 - **Place:** Needle Mountain at dusk. A path winds up past boulders, a relay yard, a high ledge and a camp to the old radio tower on top.
 - **Sneaking:** crouching is silent and harder to see. Rocks hide Wren, fences do not. Juno's sock on the rifle makes it quiet, all other guns are loud. A shot into the ground lures a guard away.
-- **Walkers:** the new enemy. An eye above a walker fills up while it notices her, then turns red. One rifle shot in the glowing pack on its back breaks it. From the front it takes four, or two in the eye. If one keeps hunting for a while, it calls two scouts.
+- **Walkers:** the new enemy. An eye above a walker fills up while it notices her, then turns red. Weak spots: two batteries on its back, and the eye. If one keeps hunting for a while, it calls two scouts.
 - **Mark:** Y marks the robot she looks at, so it stays visible behind rocks. F on the keyboard. Buttons he changed before stay as they are.
 - **Longbow:** the new gun, from a long case on the ledge. Three rounds, up to 30x zoom, one hit breaks a walker, but slow and loud. Three lookouts stand 220 to 390 m away. It is on the range and the workbench too.
-- **Finale:** the tower wakes up, and walkers climb up the sides while it gathers power for 80 seconds. No more sneaking.
+- **Finale:** the tower wakes up, and walkers climb up the sides while it gathers power for 95 seconds. No more sneaking.
 - **Story:** a small robot called Pip answers from the old mine, which leads to Mission 4.
 - **Bonus star:** never get spotted (the finale does not count). Six checkpoints, all three levels, 22 new radio lines.
 
+**After stage 7: his feedback.** Fixed on 2026-12-28, not tested again yet.
+
+- **Why it was easy:** walkers aimed at where Wren was, so all shots missed when she kept moving. Every hit also stopped their shot, so the carbine kept them quiet. And they stood still.
+- **Walkers now:** they aim ahead, step to the side between shots, and call others close by. Only the eye spoils a shot. Each battery takes one rifle shot, and after the first one there are about two seconds for the second, or it knows where she is. From the front it takes 11 rifle hits, or four in the eye. Easy has one battery.
+- **Lookouts** shoot back when they are awake. That does not cost the star.
+- **Finale:** more climbers from six sides. Some shoot at the tower until Wren hits them.
+- One more guard at each place, except on Easy.
+- **Black ring:** the far edge of a walker's light gave broken numbers (a negative number in `pow`), which some graphics cards draw as black. It could not be seen on the test computer, so he has to check it.
+
 ## Not confirmed yet
 
-- Everything in Mission 3: whether sneaking feels fair, how hard it is, the speed on the target PC (at most about 267,000 triangles in a picture, like the other places), and how the Longbow and the walkers sound.
+- Mission 3 after the changes: if it is hard enough, and if the black ring is gone.
 - Whether stars and prices feel fair. He says ranking up makes sense now.
-- How hard each level is for a real player. Pretend players in `tests/balance.mjs`, Mission 1: a decent one fails Normal once or twice and needs 7 to 10 minutes. Mission 2, with the better carbine: a beginner now finishes Normal after zero to two fails (it was much harder before), and a decent one does not fail on Normal. Hard was not measured again. Mission 3: a decent one finishes Normal without failing in about 5 minutes (a person will need longer), a beginner often fails at the tower on Normal and one or two times on Easy, and only an expert finishes Hard easily.
+- How hard each level is for a real player. Pretend players in `tests/balance.mjs`, Mission 1: a decent one fails Normal once or twice and needs 7 to 10 minutes. Mission 2, with the better carbine: a beginner now finishes Normal after zero to two fails (it was much harder before), and a decent one does not fail on Normal. Hard was not measured again. Mission 3 after the changes: an expert finishes Normal with zero or one fail and Hard with one or two. A decent one often fails Normal. A beginner finishes Easy.
 
 ## Known problems
 

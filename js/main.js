@@ -220,6 +220,7 @@ walkers.on.charge = drones.on.charge;
 walkers.on.fire = drones.on.fire;
 walkers.on.smoke = drones.on.smoke;
 walkers.on.crash = drones.on.crash;
+walkers.on.drained = (w) => { effects.burst(w.sensor, farFrom(w.sensor)); effects.smoke(w.sensor); sound.clunk(farFrom(w.center), panOf(w.center)); };
 walkers.on.broken = (w) => stealth.noise(w.center, 'crash', 0.6);
 stealth.on.alarm = () => { sound.alarm(); mission?.alarm(); };
 
@@ -577,7 +578,7 @@ function tick(dt, actions) {
   world.move(dt);
   drones.update(dt, preyOf);
   rollers.update(dt, preyOf);
-  walkers.update(dt, { ...player.pos, height: player.height, crouching: player.crouching });
+  walkers.update(dt, { ...player.pos, height: player.height, crouching: player.crouching, vx: player.speed.x, vz: player.speed.z });
   stealth.update(dt, player);
   if (actions.mark && stealth.mark(camera.position, camera.getWorldDirection(look), weapon.scoped ? 0.02 : 0.06)) { sound.marked(); learned.marked = true; }
   bolts.update(dt, player);

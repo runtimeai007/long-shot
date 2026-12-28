@@ -16,7 +16,7 @@ export class Stealth {
   // Bullets that land close to a lookout far away make it more and more nervous.
   impact(point) {
     this.noise(point, 'hit', 0.55);
-    for (const w of this.walkers.list) if (w.far && w.center.distanceTo(point) < NOISE.hit) { w.hear(point, Math.min(0.99, w.aware + 0.36)); if (w.aware > 0.95) w.spot(); }
+    for (const w of this.walkers.list) if (w.far && w.center.distanceTo(point) < NOISE.hit) { w.hear(point, Math.min(0.99, w.aware + 0.36)); if (w.aware > 0.95) { w.last.set(...this.walkers.wrenAt); w.spot(true); } }
   }
 
   update(dt, player) {

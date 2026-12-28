@@ -185,8 +185,9 @@ export function makeTerrain(look, textures, { groundAt, xs, zs, tiles, trail }) 
   const sun = new THREE.Vector3(...look.sun).normalize();
 
   // Where a straight line from a to b goes into the ground (0 to 1), or null.
-  function groundHit(a, b) {
-    const pieces = Math.max(1, Math.ceil(a.distanceTo(b) / 7));
+  // step: how many meters may lie between two looks. Small steps also find small bumps.
+  function groundHit(a, b, step = 7) {
+    const pieces = Math.max(1, Math.ceil(a.distanceTo(b) / step));
     const above = (t) => a.y + (b.y - a.y) * t - groundAt(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t);
     if (above(0) <= 0) return null;
     for (let i = 1; i <= pieces; i++) {
