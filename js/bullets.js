@@ -84,7 +84,7 @@ export class Bullets {
     const robot = this.robots.hit(a, b);
     if (robot) offer(robot.part, 'robot', robot.target, robot.area);
     offer(this.world.groundHit(a, b), 'ground');
-    for (const box of this.world.solids) offer(crossBox(a, b, box), 'solid');
+    for (const box of this.world.solids) if (!box.soft) offer(crossBox(a, b, box), 'solid');   // soft: a fence
     const dir = new THREE.Vector3().subVectors(b, a), length = dir.length();
     if (length > 0) {
       this.ray.set(a, dir.divideScalar(length));

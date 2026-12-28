@@ -82,6 +82,29 @@ export const WEAPONS = {
     glow: [0.35, 3.6, 2.4],
     scouts: { count: 3, away: [35, 70] },   // on the practice range: how many scouts to shoot at, and how far away
   },
+  longbow: {
+    name: 'Longbow',
+    note: 'It took two of us to carry it. Use both shoulders.',
+    round: 'lance',
+    magazine: 3,
+    power: 5,                    // one hit is enough for almost anything
+    looksThrough: true,
+    moves: {
+      bolt:        { time: 1.7, steps: { boltUp: 0.42, boltBack: 0.68, boltForward: 1.12, boltDown: 1.32 } },
+      reload:      { time: 3.8, full: 'magIn', steps: { magOut: 0.74, pouch: 1.55, magIn: 2.45, magTap: 2.9 } },
+      reloadEmpty: { time: 5.2, full: 'boltDown', steps: { boltUp: 0.45, boltBack: 0.68, magOut: 1.62, pouch: 2.35, magIn: 3.2, magTap: 3.55, boltForward: 4.36, boltDown: 4.58 } },
+    },
+    muzzleSpeed: 1000,
+    drag: 0.00025,
+    zooms: [6, 12, 20, 30],
+    zero: { start: 200, min: 100, max: 1200, step: 50 },
+    scopeTime: 0.36,
+    swayMils: 1.9,
+    breathTime: 5.5,
+    recoil: { scopedMils: 24, hipMils: 80, sideMils: 7 },
+    hipSpreadMils: 26,
+    rumble: { strong: 1, weak: 1, ms: 380 },
+  },
   scatter: {
     name: 'Scatter blaster',
     note: 'If you can smell the robot, use this one.',

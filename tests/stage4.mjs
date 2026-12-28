@@ -91,8 +91,8 @@ if (part === 'robots') {
     out.broke = d.takeHit('sensor', sensor.point);
     d = drones.add(def); go(3);
     out.body = [d.takeHit('body', eye), d.takeHit('body', eye), d.takeHit('body', eye)];
-    go(0.1); out.left = drones.alive; out.pieces = drones.wrecks[0].pieces.length;
-    const before = world.stage.children.length; go(10); out.cleaned = before - world.stage.children.length; out.wrecks = drones.wrecks.length;
+    go(0.1); out.left = drones.alive; out.pieces = drones.wrecks.list[0].pieces.length;
+    const before = world.stage.children.length; go(10); out.cleaned = before - world.stage.children.length; out.wrecks = drones.wrecks.list.length;
 
     // Every flight path in the mission stays out of the buildings and above the ground.
     let inside = 0, low = 99;

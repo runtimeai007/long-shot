@@ -30,19 +30,40 @@ export const ENEMIES = {
     wrenDamage: 60,
     blast: 10,                   // meters. Robots this close are caught in the explosion.
   },
+  // Guards on two legs. They only see what is in front of them, and their power pack is on their back.
+  walker: {
+    name: 'Walker',
+    hits: 4,                     // damage it can take from the front
+    pack: 4, eye: 2,             // a hit there counts this many times. One rifle bullet in the pack is enough.
+    sight: 42,                   // how far it sees Wren standing up
+    crouch: 0.5,                 // share of that when she crouches
+    wide: 46,                    // how far to each side it sees, in degrees
+    notice: [0.5, 2.2],          // seconds until it is sure: right in front of it, and as far as it can see
+    walk: 0.95, run: 2.6,
+    turn: 1.9,                   // radians per second
+    alarm: 7,                    // seconds after it finds Wren until it calls for scouts
+    aimTime: 1.1, bolts: 3, boltGap: 0.24, rest: 1.5,
+    boltSpeed: 46, boltDamage: 13, objectDamage: 1, aimErrorMils: 12, atOnce: 2,
+    forget: 8,                   // seconds without seeing her until it gives up
+  },
   bigRoller: { hits: 12, radius: 4.4, speed: 9.5, weave: 1, objectDamage: 100, wrenDamage: 200, blast: 22 },
 };
+
+// How far away a sound is heard, in meters. Crouching makes no sound at all.
+export const NOISE = { walk: 5, sprint: 15, carbine: 70, spark: 60, scatter: 80, longbow: 170, surveyor: 120, quiet: 9, hit: 8, crash: 15 };
 
 // What each level changes. Everything not listed stays as written above and below.
 export const LEVELS = {
   easy: { label: 'Easy',
     scout: { speed: 8, hover: [2.8, 4.4], aimTime: 1.2, bolts: 2, boltSpeed: 40, boltDamage: 10, objectDamage: 1.2, aimErrorMils: 10, atOnce: 1, dodges: false },
     roller: { speed: 11, weave: 3, objectDamage: 8, wrenDamage: 40 }, bigRoller: { hits: 9, speed: 8.5 },
+    walker: { hits: 3, sight: 32, wide: 40, notice: [0.9, 3.2], run: 2.1, alarm: 11, aimTime: 1.4, bolts: 2, boltSpeed: 38, boltDamage: 10, atOnce: 1, forget: 6 },
     wren: { shieldWait: 2.5 } },
-  normal: { label: 'Normal', scout: {}, roller: {}, bigRoller: {}, wren: {} },
+  normal: { label: 'Normal', scout: {}, roller: {}, bigRoller: {}, walker: {}, wren: {} },
   hard: { label: 'Hard',
     scout: { speed: 13, hover: [1.8, 3], aimTime: 0.85, boltGap: 0.24, boltSpeed: 56, boltDamage: 15, objectDamage: 1.8, aimErrorMils: 8, dodgeSpeed: 25 },
     roller: { speed: 17, weave: 7, objectDamage: 16, wrenDamage: 75 }, bigRoller: { hits: 15, speed: 10.5 },
+    walker: { hits: 5, pack: 5, sight: 52, crouch: 0.55, wide: 54, notice: [0.35, 1.5], run: 3.1, alarm: 5, aimTime: 0.9, boltSpeed: 54, boltDamage: 16, forget: 11 },
     wren: { shieldWait: 3.5, shieldRate: 40 } },
 };
 

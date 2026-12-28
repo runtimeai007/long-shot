@@ -18,7 +18,7 @@ export class Markers {
     });
   }
 
-  // list: { point, kind: 'goal', 'friend' or 'enemy', label }
+  // list: { point, kind, label }. Kinds are goal, friend, enemy, and for walkers: mark, look (an eye that fills up) and hunt
   update(list, scoped) {
     const w = innerWidth, h = innerHeight, round = Math.min(w, h) * 0.43;
     const written = [];                              // spots with words, so no two labels cover each other
@@ -39,7 +39,10 @@ export class Markers {
         x *= shrink; y *= shrink;
       }
       el.style.transform = `translate(${(w / 2 + x).toFixed(1)}px, ${(h / 2 + y).toFixed(1)}px)`;
-      el.firstChild.style.transform = out ? `rotate(${angle.toFixed(2)}rad)` : 'rotate(180deg) translateY(0.9rem)';
+      if (out && item.kind === 'mark') { el.hidden = true; return; }   // too many arrows
+      const eye = item.fill !== undefined && item.kind !== 'mark';
+      el.firstChild.style.transform = out ? `rotate(${angle.toFixed(2)}rad)` : eye ? 'translateY(-0.9rem)' : 'rotate(180deg) translateY(0.9rem)';
+      if (eye) el.style.setProperty('--fill', `${Math.round(item.fill * 100)}%`);
       const kind = item.kind + (out ? ' out' : '');
       if (el.dataset.kind !== kind) el.dataset.kind = kind;
       const crowded = written.some(([px, py]) => Math.abs(px - x) < h * 0.09 && Math.abs(py - y) < h * 0.045);

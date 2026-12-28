@@ -50,3 +50,28 @@ export const GOLDEN = {
   dust: [1.6, 1.15, 0.7],
   road: true,
 };
+
+// Needle Mountain: just after sunset. Violet air, a thin red line on the horizon and mist in the valley.
+export const DUSK = {
+  sun: [-0.8, 0.3, 0.36],
+  sunColor: [1.0, 0.56, 0.46], sunPower: 3.3,
+  skyFill: [0.46, 0.5, 0.98], groundFill: [0.32, 0.24, 0.36], fillPower: 2.1,
+
+  zenith: [0.012, 0.014, 0.07],
+  middle: [0.085, 0.075, 0.23],
+  horizonSun: [0.95, 0.34, 0.26],
+  horizonAway: [0.2, 0.17, 0.36],
+  glow: [0.9, 0.34, 0.2],
+  cloud: [0.85, 0.36, 0.42],
+
+  air: 0.0005,
+  haze: 0.0016,
+  hazeHeight: 22,
+
+  planet: { direction: [0.42, 0.33, -0.8], size: 17, tilt: [0.2, -0.35] },
+  stars: 1,
+  dirt: [0.86, 0.8, 0.9],
+  rock: [[0.42, 0.36, 0.46], [0.86, 0.72, 0.8]],
+  boulder: [0.86, 0.8, 0.92],
+  dust: [0.9, 0.85, 1.2],
+};

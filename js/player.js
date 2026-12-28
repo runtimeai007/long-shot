@@ -1,7 +1,7 @@
 // Wren's movement and the first-person camera.
 import { MathUtils } from 'three';
 
-const WALK = 4.2, SPRINT = 7.2, CROUCH = 2.0;      // meters per second
+const WALK = 4.2, SPRINT = 7.2, CROUCH = 2.5;      // meters per second
 const SCOPED = 0.4;                                // share of normal speed while scoped
 const GRIP = 12, AIR_GRIP = 2.5;                   // how quickly speed changes
 const GRAVITY = 14, JUMP = 5.4;

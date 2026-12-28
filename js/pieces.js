@@ -1,6 +1,7 @@
 // Pictures and pieces that buildings share: metal panels, glowing paint, light on the ground and copies of a model.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Builder } from './builder.js';
 import { makeRandom } from './noise.js';
 
 export function draw(size, paint) {
@@ -59,12 +60,28 @@ export function buildingLooks() {
 }
 
 // Light on the ground around lamps. pools: [x, y, z, size]
-export function lightPools(scene, pools) {
+export function lightPools(scene, pools, color = [0.1, 0.32, 0.75]) {
   const spots = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
-    map: lightPool(), color: new THREE.Color(0.1, 0.32, 0.75), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), pools.length);
+    map: lightPool(), color: new THREE.Color(...color), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), pools.length);
   const place = new THREE.Matrix4();
   pools.forEach(([x, y, z, size], i) => spots.setMatrixAt(i, place.makeScale(size, 1, size).setPosition(x, y, z)));
   scene.add(spots);
+}
+
+// A long orange case for a gun. Returns the lid, which opens by turning around x.
+export function longCase(scene, b, { dark, orangePaint, blue }, x, y, z) {
+  b.box(dark, x, y - 0.1, z, 2.5, 0.2, 1.1);
+  b.box(orangePaint, x, y + 0.1, z, 2.4, 0.55, 1);
+  for (const s of [-1, 1]) b.box(dark, x + s * 0.8, y + 0.08, z, 0.14, 0.6, 1.06);
+  b.box(blue, x, y + 0.645, z, 2.1, 0.02, 0.74);
+  b.solidBox(x, y, z, 2.4, 0.9, 1);
+  const lid = new THREE.Group(), l = new Builder();
+  l.box(orangePaint, 0, 0, -0.5, 2.4, 0.2, 1);
+  for (const s of [-1, 1]) l.box(dark, s * 0.8, -0.02, -0.5, 0.14, 0.26, 1.06);
+  l.finish(lid);
+  lid.position.set(x, y + 0.66, z + 0.5);
+  scene.add(lid);
+  return lid;
 }
 
 // Many copies of a model, each drawn together with its twins. spots: [x, y, z, size, turn]

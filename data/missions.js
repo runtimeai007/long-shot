@@ -15,10 +15,18 @@
 // locks       shoot the locks off the bridge
 // rollers     bombs that roll down the road from x = from[0], or start somewhere else: [x, z]
 // honk        the haulers say hi
+// patrol      a group of walkers from the mission's patrols starts its round. It keeps going during the next steps.
+// walkers     break every walker of that group
+// gate        1 opens the gate, also in a use step
+// loud        from here on it does not matter if Wren is seen
 //
 // Any step with a task can have waves of robots and lines on the radio. They come at a second (at), or when
 // the convoy gets to a place (x). guard shows the health of what Wren protects. sign and high: the marker at a place.
-// checkpoint's set says how the canyon is at that moment (see reset in js/canyon.js).
+// checkpoint's set says how the place is at that moment (see reset in js/canyon.js and js/mountain.js). Its patrols are
+// the walkers that are still ahead.
+//
+// Walkers: walk lists the spots [x, z] they go to, back and forth, or round and round with loop. stop: seconds they
+// wait at each one. far: a lookout across the valley. climbers climb up from the spot in climbs, and know where Wren is.
 //
 // Scouts: from is where they fly in, around is the middle of their patrol and roam is how far
 // they wander from it. with: 'convoy' means both are measured from the middle hauler, and the scout flies along.
@@ -28,13 +36,14 @@
 // Hints: words in [brackets] are drawn as buttons.
 import { FIRING_LINE } from './range.js';
 import { BRIDGE_VIEW, CLIFF, CRATE, LAST_STOP, START, WINCH } from './canyon.js';
+import { CAMP, CASE, LEDGE, PANEL, PLUG, POSTS } from './mountain.js';
 
 const line = { ...FIRING_LINE, turn: -Math.PI / 2 };
 const BEACON = { x: 0, z: -16 };
 const WEST = Math.PI / 2, EAST = -Math.PI / 2;     // which way Wren looks at a checkpoint
 
 // The next mission on the list, which is not made yet.
-export const COMING = { number: 3, title: '???', note: 'Bring soft shoes for this one. That is all I can say.' };
+export const COMING = { number: 4, title: '???', note: 'Pack goggles. And a broom. Mostly the broom.' };
 
 export const MISSIONS = [{
   id: 'first-light',
@@ -257,5 +266,96 @@ export const MISSIONS = [{
             ['Foreman', 'Convoy lost. Marksman studied.'],
             ['Foreman', 'You hide on high places. I will send something that climbs.'],
             ['Juno', 'Okay. Nobody told me it could plan ahead.']], wait: true },
+  ],
+}, {
+  id: 'quiet-climb',
+  number: 3,
+  title: 'Quiet Climb',
+  briefing: 'The Foreman\'s new guards walk on two legs. So sneak past them, up to the old radio tower. Tiptoe, Wren!',
+  objectives: ['Sneak to the relay', 'Clear the ridge', 'Wake the tower'],
+  bonus: 'Never spotted',
+  star: 'spotted',
+  place: 'mountain',
+  quiet: true,                   // the Surveyor is muffled
+  ending: 'The tower works, the walkers are asleep, and somebody answered. We have friends out there, Wren.',
+  guns: ['surveyor', 'carbine'],
+  gives: 'longbow',
+  wind: 0.7,
+  alarm: { say: [['Juno', 'It called for help! Scouts, coming in!']] },
+  patrols: {
+    bend: [{ walk: [[-101, 98], [-80, 101]], stop: 4 }],
+    boulders: [
+      { walk: [[-31, 97], [-31, 88], [-18, 94]], stop: 3, loop: true },
+      { walk: [[-9, 104], [-9, 93], [0, 96]], stop: 3.5 },
+      { walk: [[12, 102], [22, 104]], stop: 3, only: 'hard' }],
+    relay: [
+      { walk: [[71, 76], [82, 76], [92, 79]], stop: 3 },
+      { walk: [[88, 62], [101, 63]], stop: 3.5 },
+      { walk: [[93, 53], [101, 53.5]], stop: 5 },
+      { walk: [[75, 57], [76, 69]], stop: 3, only: 'hard' }],
+    lookouts: POSTS.map(([x, z], i) => ({ walk: [[x - 4, z], [x + 4, z + 1]], stop: 5 - i, far: true })),
+    camp: [
+      { walk: [[-43, -31], [-54, -34]], stop: 3 },
+      { walk: [[-52, -41], [-65, -40]], stop: 3.5 },
+      { walk: [[-62, -50], [-64, -61], [-55, -52]], stop: 3, loop: true },
+      { walk: [[-73, -57], [-75, -68]], stop: 5 },
+      { walk: [[-34, -27], [-38, -40]], stop: 3, only: 'hard' }],
+  },
+  steps: [
+    { objective: 0 },
+    { checkpoint: true, at: { ...CAMP, turn: -1.34 }, set: { patrols: ['bend'] } },
+    { say: [['Juno', 'Shh! The Foreman said it would send something that climbs. Well, here they are. Walkers.'],
+            ['Juno', 'I put a sock on your rifle. Now it barely makes a sound.']] },
+    { go: { x: -120, z: 105 }, within: 8, sign: 'Rocks', task: 'Sneak up the path', pad: '[B] Crouch. No noise, harder to see', keys: '[C] Crouch. No noise, harder to see' },
+    { say: [['Juno', 'There\'s one. It only sees what\'s in its light, and its battery is on its back.']] },
+    { go: { x: -64, z: 104 }, within: 6, sign: 'Path', task: 'Get past the walker', pad: '[Y] Mark it  Shoot the glowing back', keys: '[F] Mark it  Shoot the glowing back' },
+
+    { checkpoint: true, at: { x: -62, z: 104, turn: -1.4 }, set: { patrols: ['boulders'] } },
+    { say: [['Juno', 'More of them. If an eye fills up yellow, hide. Red means run!']] },
+    { go: { x: 22, z: 104 }, within: 6, sign: 'Path', task: 'Get past the boulders', pad: 'Shots near a walker make it look there', keys: 'Shots near a walker make it look there' },
+
+    { checkpoint: true, at: { x: 44, z: 95, turn: -1.1 }, set: { patrols: ['relay'] } },
+    { say: [['Juno', 'That\'s the relay. It opens the gate, if you ask it nicely. For six seconds.']] },
+    { use: PANEL, within: 2.6, seconds: 6, gate: 1, sign: 'Relay', high: 2.6, busy: 'Hacking', task: 'Hack the relay', pad: 'Hold [X] at the relay', keys: 'Hold [E] at the relay' },
+    { say: [['Juno', 'You\'re in! Through the gate, quick. Something heavy is waiting for you.']] },
+
+    { objective: 1 },
+    { use: CASE, within: 3, seconds: 1, opens: true, sign: 'Case', busy: 'Opening', task: 'Open the case', pad: 'Hold [X] at the case', keys: 'Hold [E] at the case' },
+    { give: 'longbow' },
+    { checkpoint: true, at: { ...LEDGE, turn: -0.2 }, set: { gate: 1, crate: 1, patrols: ['lookouts'] } },
+    { say: [['Juno', 'The Longbow! One bullet, one walker. And the whole moon hears it.'],
+            ['Juno', 'Three lookouts, across the valley. They watch the ridge, so they have to go first.']] },
+    { walkers: 'lookouts', task: 'Drop the lookouts', pad: '[LT] + [\u25B2] Set zero. Too many misses wake them', keys: 'While aiming, [\u25B2] Set zero. Too many misses wake them' },
+    { say: [['Juno', 'Nobody shoots like that. Nobody! Now go, over the ridge.']] },
+    { go: { x: -12, z: -22 }, within: 6, sign: 'Ridge', task: 'Cross the ridge', pad: 'Click [L] Sprint', keys: '[Shift] Sprint' },
+
+    { checkpoint: true, at: { x: -14, z: -23, turn: 1.2 }, set: { gate: 1, crate: 1, patrols: ['camp'] } },
+    { say: [['Juno', 'Their camp. Four of them, and they never sleep. Leave the big gun on your back.']] },
+    { go: { x: -74.5, z: -72 }, within: 5, sign: 'Tower', task: 'Get past the camp', pad: '[RB] Quiet rifle  [Y] Mark', keys: '[Q] Quiet rifle  [F] Mark' },
+
+    { objective: 2 },
+    { checkpoint: true, at: { x: -75, z: -76, turn: 0.1 }, set: { gate: 1, crate: 1 } },
+    { say: [['Juno', 'You made it! Plug my little box into the tower.']] },
+    { use: PLUG, within: 2.6, seconds: 3, sign: 'Tower', high: 2.6, busy: 'Plugging in', task: 'Wake the tower', pad: 'Hold [X] at the tower', keys: 'Hold [E] at the tower' },
+    { loud: true },
+    { say: [['Juno', 'It\'s waking up! And so is everybody else. No more tiptoes, Wren!'],
+            ['Foreman', 'Marksman on the mountain. Climb.']] },
+    { defend: 80, guard: 'Tower', task: 'Hold the tower', pad: 'They climb up the sides. Use any gun!', keys: 'They climb up the sides. Use any gun!',
+      waves: [
+        { at: 6, climbers: [{ climbs: [-98, -112], walk: [[-90, -106]] }] },
+        { at: 15, climbers: [{ climbs: [-55, -104], walk: [[-64, -102]] }], scouts: [{ from: [-160, 60, -160], around: [-96, 14, -112], roam: [8, 3, 8], armed: true, prey: 'beacon', base: 75 }] },
+        { at: 27, say: [['Juno', 'Behind you! They really do climb.']], climbers: [{ climbs: [-104, -92], walk: [[-93, -96]] }, { climbs: [-70, -122], walk: [[-73, -112]] }] },
+        { at: 40, scouts: [
+          { from: [20, 60, -200], around: [-66, 13, -116], roam: [8, 3, 8], armed: true, base: 75 },
+          { from: [-200, 60, -60], around: [-100, 15, -90], roam: [7, 3, 8], armed: true, prey: 'beacon', base: 75 }], climbers: [{ climbs: [-88, -124], walk: [[-84, -113]], only: 'hard' }] },
+        { at: 50, say: [['Juno', 'Halfway! More than halfway! Keep going!']], climbers: [{ climbs: [-55, -96], walk: [[-64, -97]] }, { climbs: [-98, -112], walk: [[-90, -106]] }] },
+        { at: 63, climbers: [{ climbs: [-104, -92], walk: [[-93, -96]] }, { climbs: [-70, -122], walk: [[-73, -112]] }], scouts: [{ from: [20, 60, -160], around: [-62, 14, -108], roam: [8, 3, 8], armed: true, base: 75 }] }],
+      lines: [{ at: 73, say: [['Juno', 'Sending in five! Four! Oh, you know how to count.']] }] },
+    { beam: true, seconds: 6 },
+    { say: [['Juno', 'They all switched off! I told them it\'s bedtime.'],
+            ['Pip', 'Hello? Hello! Is this thing on?'],
+            ['Pip', 'This is Pip. We are hiding in the old mine. Please hurry. It\'s getting windy.'],
+            ['Foreman', 'You had friends, marksman. Now I know where.'],
+            ['Juno', 'Oh, no you don\'t. Hold on, Pip. She\'s on her way.']], wait: true },
   ],
 }];

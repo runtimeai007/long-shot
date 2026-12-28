@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { layers, noise, smooth } from './noise.js';
 import { FIRING_LINE } from '../data/range.js';
 import { CHASM, LEDGE, ROAD_CODE, ledgeHeight, roadZ } from '../data/canyon.js';
+import { PATH, POSTS, nearest } from '../data/mountain.js';
 
 const REACH = 2700;                  // meters from the middle to the edge
 const CELLS = 640;                   // the height map is CELLS x CELLS
@@ -103,10 +104,60 @@ function lines(from, to, step, reach) {
   return out;
 }
 
-export function canyonMap() {
-  const xs = lines(-190, 470, 4, 1900), zs = lines(-130, 85, 2.5, 1700), wide = xs.length;
-  const heights = new Float32Array(wide * zs.length);
-  zs.forEach((z, j) => xs.forEach((x, i) => { heights[j * wide + i] = canyonShape(x, z); }));
+export const canyonMap = () => lineMap(lines(-190, 470, 4, 1900), lines(-130, 85, 2.5, 1700), canyonShape);
+
+// A mountain with a path up its side. The land between the lower and the upper half of the path is part of the
+// mountain. Everything outside of that falls away into the valley.
+const HALF = PATH.length / 2;
+function mountainShape(x, z) {
+  // Close to the path the ground is as high as the path. In between, it is a mix.
+  let sum = 0, all = 0, inside = false, out = 1e9;
+  for (let i = 0; i < PATH.length; i++) {
+    const [ax, az, ay] = PATH[i], [bx, bz, by] = PATH[(i + 1) % PATH.length], dx = bx - ax, dz = bz - az, long = Math.hypot(dx, dz);
+    const to = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (long * long)));
+    out = Math.min(out, Math.hypot(x - ax - dx * to, z - az - dz * to));
+    if ((az > z) !== (bz > z) && x < ax + (dx * (z - az)) / dz) inside = !inside;
+    if (i === PATH.length - 1) break;
+    for (let t = 0; t < 1; t += 4 / long) { const w = 1 / ((x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2 + 7) ** 2.4; sum += w * (ay + (by - ay) * t); all += w; }
+  }
+  const near = nearest(x, z), off = Math.max(0, near.off - near.wide - 1.6), rough = smooth(0, 16, off);
+  let h = sum / all;
+  const bumps = 5 * noise(x / 23, z / 23) + 2.4 * noise(x / 9, z / 9) + 1.1 * noise(x / 4.5, z / 4.5);
+  if (inside) h += (near.piece < HALF ? 9 : -7) * smooth(0, 7, off) * (1 - smooth(22, 48, off)) + bumps * rough * 1.2;
+  else {
+    const away = Math.hypot(x + 20, z - 10);
+    h -= 9 * smooth(0, 8, off) + (30 + h * 0.9) * smooth(4, 95, out) + 22 * smooth(60, 260, out);
+    h += bumps * rough * (1 + smooth(20, 90, out)) + 16 * layers(x / 130, z / 130, 3) * smooth(20, 120, out);
+    // Sharp mountains all around
+    h += Math.max(0, 1 - Math.abs(layers(x / 430 + 5, z / 430 + 3, 5)) * 2.3) ** 2 * 330 * smooth(330, 1200, away);
+  }
+  // Tall rocks for the lookouts, flat on top
+  for (const [px, pz, py] of POSTS) {
+    const far = Math.hypot(x - px, z - pz) + 3 * noise(x / 11, z / 11) * smooth(8, 20, Math.hypot(x - px, z - pz));
+    if (far < 90) h = Math.max(h, py - 100 * smooth(8, 75, far) - 5 * smooth(8, 13, far));
+    if (far < 8) h = py;
+  }
+  return h;
+}
+
+export function mountainMap() {
+  const xs = lines(-204, 128, 3, 1900), zs = lines(-126, 140, 3, 1900);
+  // More lines around the lookouts, who stand far outside
+  const more = (list, spots) => {
+    for (const spot of spots) for (const n of [-34, -22, -14, -10, -6, -2, 2, 6, 10, 14, 22, 34]) if (!list.some((v) => Math.abs(v - spot - n) < 1.6)) list.push(spot + n);
+    list.sort((a, b) => a - b);
+    while ((list.length - 1) % TILES) list.push(list.at(-1) + 100);
+    return list;
+  };
+  // trail: 1 where Wren can walk
+  const trail = (x, z) => { const n = nearest(x, z); return 1 - smooth(-2.4, 1.6, n.off - n.wide); };
+  return { ...lineMap(more(xs, POSTS.map((p) => p[0])), more(zs, POSTS.map((p) => p[1])), mountainShape), trail };
+}
+
+// The height at every crossing of the lines, and quick ways to look it up
+function lineMap(xs, zs, shapeAt) {
+  const wide = xs.length, heights = new Float32Array(wide * zs.length);
+  zs.forEach((z, j) => xs.forEach((x, i) => { heights[j * wide + i] = shapeAt(x, z); }));
   // Which line comes before each meter, so finding one is quick
   const index = (list) => {
     const from = Math.floor(list[0]), table = new Uint16Array(Math.ceil(list.at(-1)) - from + 1);
@@ -130,7 +181,7 @@ export function canyonMap() {
   return { groundAt, xs, zs, tiles: TILES };
 }
 
-export function makeTerrain(look, textures, { groundAt, xs, zs, tiles }) {
+export function makeTerrain(look, textures, { groundAt, xs, zs, tiles, trail }) {
   const sun = new THREE.Vector3(...look.sun).normalize();
 
   // Where a straight line from a to b goes into the ground (0 to 1), or null.
@@ -172,6 +223,7 @@ export function makeTerrain(look, textures, { groundAt, xs, zs, tiles }) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(spots, 3));
   geometry.setAttribute('sunlight', new THREE.BufferAttribute(light, 1));
+  if (trail) geometry.setAttribute('trail', new THREE.BufferAttribute(new Float32Array(count).map((_, i) => trail(spots[i * 3], spots[i * 3 + 2])), 1));
   geometry.setIndex(order);
   geometry.computeVertexNormals();
   // The texture repeats every 7 meters, laid flat from above.
@@ -184,10 +236,10 @@ export function makeTerrain(look, textures, { groundAt, xs, zs, tiles }) {
   const vec = (v) => `vec3(${v.map((n) => n.toFixed(3)).join(', ')})`;
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float sunlight; varying float vSunlight; varying vec3 vPlace; varying vec3 vUp;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSunlight = sunlight; vPlace = position; vUp = normal;');
+      .replace('#include <common>', '#include <common>\nattribute float sunlight; varying float vSunlight; varying vec3 vPlace; varying vec3 vUp;' + (trail ? '\nattribute float trail; varying float vTrail;' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSunlight = sunlight; vPlace = position; vUp = normal;' + (trail ? ' vTrail = trail;' : ''));
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vSunlight; varying vec3 vPlace; varying vec3 vUp; float blur = 0.0;' + (look.road ? '\n' + ROAD_CODE : ''))
+      .replace('#include <common>', '#include <common>\nvarying float vSunlight; varying vec3 vPlace; varying vec3 vUp; float blur = 0.0;' + (trail ? '\nvarying float vTrail;' : '') + (look.road ? '\n' + ROAD_CODE : ''))
       .replace('#include <normal_fragment_maps>', `
         #ifdef USE_NORMALMAP_TANGENTSPACE
           vec3 bump = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0;
@@ -225,6 +277,10 @@ export function makeTerrain(look, textures, { groundAt, xs, zs, tiles }) {
         float track = smoothstep(0.75, 0.3, abs(side1 - 1.75));
         dirt = mix(dirt, vec3(0.16, 0.125, 0.11) * (0.55 + small * 1.6 + large), road * 0.82);
         dirt *= 1.0 - 0.42 * track * road * (0.7 + medium.r);` : ''}
+        ${trail ? `
+        // Packed dust where many metal feet have walked, with a rough edge
+        float packed = smoothstep(0.35, 0.75, vTrail + (medium.r - 0.25) * 1.2);
+        dirt = mix(dirt * mix(vec3(1.0), vec3(0.72, 0.7, 0.8), 1.0 - packed), vec3(0.36, 0.3, 0.33) * (0.45 + small * 1.1 + large * 0.7), packed * 0.72);` : ''}
         diffuseColor.rgb *= dirt * 1.7;`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vSunlight;');
   };

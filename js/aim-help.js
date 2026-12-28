@@ -10,7 +10,7 @@ export class AimHelp {
 
   // Is there nothing between Wren's eyes and that point?
   sees(eye, at) {
-    return this.world.groundHit(eye, at) === null && !this.world.solids.some((box) => !box.friend && crossBox(eye, at, box) !== null);
+    return this.world.groundHit(eye, at) === null && !this.world.solids.some((box) => !box.friend && !box.soft && crossBox(eye, at, box) !== null);
   }
 
   // Changes what the player asked for this frame.

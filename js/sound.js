@@ -135,12 +135,13 @@ export class Sound {
 
   // One sound for each thing the hands do, named like the steps in data/weapons.js.
   handle(step, gun = 'surveyor') {
-    const versions = this.ready && this.foley[`${gun}-${step}`];
+    // The Longbow is a bigger Surveyor: the same recordings, played slower and so deeper
+    const heavy = gun === 'longbow', versions = this.ready && this.foley[`${heavy ? 'surveyor' : gun}-${step}`];
     if (!versions?.length) return;
     const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
     source.buffer = versions[Math.floor(Math.random() * versions.length)];
-    source.playbackRate.value = 0.98 + Math.random() * 0.04;
-    gain.gain.value = 0.8;
+    source.playbackRate.value = (heavy ? 0.8 : 0.98) + Math.random() * 0.04;
+    gain.gain.value = heavy ? 0.95 : 0.8;
     source.connect(gain).connect(this.master);
     source.start();
   }
@@ -151,7 +152,8 @@ export class Sound {
       for (const [wait, loud] of [[0, 0.12], [0.12, 0.07], [0.2, 0.04]]) { this.tone(t + wait, loud, 0.05, 620, 380, 'triangle', 0.35); this.hiss(t + wait, loud * 0.6, 0.03, 'bandpass', 1500, 1500, 0.35); }
       return;
     }
-    for (const [wait, pitch, loud] of [[0, 4300, 0.09], [0.11, 4900, 0.05], [0.18, 4600, 0.03]]) {
+    const low = round === 'lance' ? 0.6 : 1;
+    for (const [wait, pitch, loud] of [[0, 4300 * low, 0.09], [0.11, 4900 * low, 0.05], [0.18, 4600 * low, 0.03]]) {
       this.tone(t + wait, loud, 0.16, pitch, pitch, 'sine', 0.35);
       this.tone(t + wait, loud * 0.5, 0.1, pitch * 1.62, pitch * 1.62, 'sine', 0.35);
     }
@@ -230,6 +232,58 @@ export class Sound {
   }
   shieldBroken() { if (this.ready) for (let i = 0; i < 3; i++) this.tone(this.ctx.currentTime + i * 0.13, 0.25, 0.12, 760 - i * 160, 500 - i * 120, 'square'); }
   shieldCharging() { if (this.ready) this.tone(this.ctx.currentTime, 0.14, 1.1, 260, 780, 'triangle'); }
+
+  // ---------- Walkers ----------
+  // muffled: the Surveyor with a sock on its nose
+  muffled() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.hiss(t, 0.5, 0.05, 'bandpass', 1700, 700);
+    this.hiss(t, 0.7, 0.16, 'lowpass', 1100, 180);
+    this.tone(t, 0.7, 0.16, 130, 48);
+    this.hiss(t + 0.04, 0.05, 0.7, 'lowpass', 600, 160);
+  }
+  // The Longbow: thunder that comes back from every mountain
+  thunder() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.hiss(t, 1.2, 0.1, 'highpass', 1500, 700);
+    this.hiss(t, 1.3, 0.5, 'lowpass', 2600, 130);
+    this.tone(t, 1.4, 0.55, 110, 27);
+    this.tone(t, 0.3, 0.12, 420, 80, 'sawtooth');
+    this.hiss(t + 0.06, 0.34, 3.2, 'lowpass', 900, 110);
+    for (const [wait, loud, pan] of [[0.6, 0.16, -0.6], [1.05, 0.12, 0.7], [1.7, 0.08, -0.2], [2.5, 0.05, 0.4]]) this.hiss(t + wait, loud, 1.8, 'lowpass', 620, 110, pan);
+  }
+  // A heavy foot, and the small motor that lifts it
+  stomp(distance, pan) {
+    if (!this.ready || distance > 60) return;
+    const t = this.later(distance), loud = 0.34 / (1 + (distance / 14) ** 1.5);
+    this.tone(t, loud, 0.13, 96, 44, 'sine', pan);
+    this.hiss(t, loud * 0.6, 0.07, 'bandpass', 900, 500, pan);
+    this.tone(t + 0.12, loud * 0.16, 0.22, 230, 330, 'sawtooth', pan);
+  }
+  // Huh? What was that?
+  wonder(distance, pan) {
+    if (!this.ready) return;
+    const t = this.later(Math.min(distance, 60)), loud = 0.22 / (1 + distance / 120);
+    this.tone(t, loud, 0.12, 420, 440, 'triangle', pan);
+    this.tone(t + 0.16, loud, 0.3, 520, 830, 'triangle', pan);
+  }
+  // It has found her.
+  found() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    for (const [pitch, share] of [[311, 1], [466, 0.8], [659, 0.6]]) this.tone(t, 0.2 * share, 0.9, pitch, pitch * 1.06, 'sawtooth');
+    this.tone(t, 0.5, 0.35, 90, 50);
+  }
+  shrug(distance, pan) {
+    if (!this.ready) return;
+    const t = this.later(Math.min(distance, 60)), loud = 0.16 / (1 + distance / 120);
+    this.tone(t, loud, 0.2, 620, 440, 'triangle', pan);
+    this.tone(t + 0.22, loud, 0.3, 430, 290, 'triangle', pan);
+  }
+  // A small click for a mark
+  marked() { if (this.ready) { const t = this.ctx.currentTime; this.tone(t, 0.16, 0.06, 1050, 1050, 'triangle'); this.tone(t + 0.07, 0.16, 0.1, 1570, 1570, 'triangle'); } }
 
   // ---------- Radio and mission ----------
   // Recorded lines. Each file is loaded once and kept.

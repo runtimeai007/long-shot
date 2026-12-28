@@ -192,8 +192,8 @@ export class Ui {
 
   // The rank page: how to get points, and what each rank gives
   buildRanks(progress) {
-    const { finish, star, scout, roller, eye, level } = POINTS;
-    const ways = [['Finish a mission', finish], ['Bonus star', star], ['Break a scout', scout], ['Shoot its eye', eye], ['Blow up a roller', roller], ['Hit a new plate', '5 to 80']];
+    const { finish, star, scout, roller, eye, walker, pack, level } = POINTS;
+    const ways = [['Finish a mission', finish], ['Bonus star', star], ['Break a scout', scout], ['Shoot its eye', eye], ['Blow up a roller', roller], ['Break a walker', walker], ['Hit its power pack', pack], ['Hit a new plate', '5 to 80']];
     $('rank-ways').replaceChildren(...ways.map(([name, value]) => pair(name, '+' + value)));
     $('rank-levels').textContent = `Hard gives ${level.hard} times as many.`;
     $('rank-steps').replaceChildren(...RANKS.map((rank, i) => {

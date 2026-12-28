@@ -66,7 +66,7 @@ export class Progress {
     const before = { rank: this.rank, stars: this.starsEarned }, old = this.mission(id);
     // Where the points come from, line by line, for the result page
     const tally = [['Finished', POINTS.finish], ['Bonus star', result.star ? POINTS.star : 0], [`${result.scouts} scouts`, result.scouts * POINTS.scout],
-      [`${result.eyes} eye shots`, result.eyes * POINTS.eye], [`${result.rollers} rollers`, result.rollers * POINTS.roller], ['Accuracy', result.accuracy * POINTS.accuracy]].filter(([, n]) => n > 0);
+      [`${result.eyes} eye shots`, result.eyes * POINTS.eye], [`${result.rollers} rollers`, result.rollers * POINTS.roller], [`${result.walkers} walkers`, result.walkers * POINTS.walker], [`${result.packs} power packs`, result.packs * POINTS.pack], ['Accuracy', result.accuracy * POINTS.accuracy]].filter(([, n]) => n > 0);
     const share = POINTS.level[level], points = Math.round(share * tally.reduce((sum, [, n]) => sum + n, 0));
     this.data.points += points;
     this.data.missions[id] = {
