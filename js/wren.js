@@ -101,6 +101,19 @@ class Strip {
     const p = new THREE.Vector3();
     for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) { this.pins[c].getWorldPosition(p).addScaledVector(direction, r * this.step); p.toArray(this.now, (r * this.cols + c) * 3); p.toArray(this.old, (r * this.cols + c) * 3); }
   }
+  // Pushes the cloth out of her body: every part of it is a line with a thickness (a ball when the line has no length)
+  keepOut(balls) {
+    const { now, rows, cols } = this;
+    for (const [a, size, b = a] of balls) {
+      const lx = b.x - a.x, ly = b.y - a.y, lz = b.z - a.z, long = lx * lx + ly * ly + lz * lz;
+      for (let i = cols * 3; i < rows * cols * 3; i += 3) {
+        const px = now[i] - a.x, py = now[i + 1] - a.y, pz = now[i + 2] - a.z, k = long ? Math.min(1, Math.max(0, (px * lx + py * ly + pz * lz) / long)) : 0;
+        const dx = px - lx * k, dy = py - ly * k, dz = pz - lz * k, far = Math.hypot(dx, dy, dz);
+        if (far < size) { const m = size / (far || 1e-6) - 1; now[i] += dx * m; now[i + 1] += dy * m; now[i + 2] += dz * m; }
+      }
+    }
+  }
+
   move(dt, time, wind, pull, drag, balls) {
     const { now, old, rows, cols, step, across } = this, p = new THREE.Vector3();
     for (let r = 1; r < rows; r++) for (let c = 0; c < cols; c++) {
@@ -108,8 +121,10 @@ class Strip {
       const vx = (x - old[i]) / dt, vy = (y - old[i + 1]) / dt, vz = (z - old[i + 2]) / dt, power = wind.length() * 0.55;
       // Gusts that travel along the cloth make it wave
       const g = r * 0.34, loose = Math.min(1, r / 6), a = loose * (1.5 * Math.sin(time * 9 - g * 1.5 + c * 0.35) + 0.7 * Math.sin(time * 17.7 - g * 3.1 + 1.3)), b = loose * (1.3 * Math.cos(time * 7 - g * 1.2 + 2.1) + 0.7 * Math.sin(time * 15.3 - g * 2.5 + c * 0.7));
+      // Slow swings on top, so it never hangs like a rope
+      const slow = loose * 1.15 * power / this.heavy, sa = slow * Math.sin(time * 3.1 - g * 0.55 + 0.4), sb = slow * Math.sin(time * 2.3 - g * 0.42 + 1.9);
       const k = drag / this.heavy;
-      const ax = k * (wind.x + this.waveA.x * a * power + this.waveB.x * b * power - vx), ay = k * (wind.y + this.waveA.y * a * power + this.waveB.y * b * power - vy) - pull, az = k * (wind.z + this.waveA.z * a * power + this.waveB.z * b * power - vz);
+      const ax = k * (wind.x + this.waveA.x * (a * power + sa) + this.waveB.x * (b * power + sb) - vx), ay = k * (wind.y + this.waveA.y * (a * power + sa) + this.waveB.y * (b * power + sb) - vy) - pull, az = k * (wind.z + this.waveA.z * (a * power + sa) + this.waveB.z * (b * power + sb) - vz);
       old[i] = x; old[i + 1] = y; old[i + 2] = z;
       now[i] = x + (vx + ax * dt) * dt; now[i + 1] = y + (vy + ay * dt) * dt; now[i + 2] = z + (vz + az * dt) * dt;
     }
@@ -126,11 +141,14 @@ class Strip {
         for (let c = 1; c < cols; c++) tie((r * cols + c - 1) * 3, (r * cols + c) * 3, wide, false);
         if (cols > 2) tie(r * cols * 3, (r * cols + cols - 1) * 3, wide * (cols - 1) * (this.stiff ? 1 : 0.86), false);
       }
-      for (let r = 1; r < rows; r++) for (let c = 0; c < cols; c++) for (const [ball, size] of balls) {
-        const i = (r * cols + c) * 3, dx = now[i] - ball.x, dy = now[i + 1] - ball.y, dz = now[i + 2] - ball.z, far = Math.hypot(dx, dy, dz);
-        if (far < size) { const k = size / (far || 1e-6); now[i] = ball.x + dx * k; now[i + 1] = ball.y + dy * k; now[i + 2] = ball.z + dz * k; }
-      }
+      this.keepOut(balls);
     }
+    // Cloth does not stretch: whatever is still too far from the row above is pulled in, and loses that speed
+    for (let r = 1; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const i = (r * cols + c) * 3, j = i - cols * 3, dx = now[i] - now[j], dy = now[i + 1] - now[j + 1], dz = now[i + 2] - now[j + 2], far = Math.hypot(dx, dy, dz), most = step * 1.06;
+      if (far > most) { const k = 1 - most / far; now[i] -= dx * k; now[i + 1] -= dy * k; now[i + 2] -= dz * k; old[i] -= dx * k * 0.5; old[i + 1] -= dy * k * 0.5; old[i + 2] -= dz * k * 0.5; }
+    }
+    this.keepOut(balls);
   }
   draw() {
     const { now, rows, cols } = this, a = this.spots.array, n = this.outs.array;
@@ -190,12 +208,20 @@ export async function makeWren(scene) {
       whole.updateMatrixWorld(true);
       const balls = [['Head', 0.17], ['spine_03', 0.17], ['spine_01', 0.165], ['pelvis', 0.17]].map(([b, r]) => [bones[b].getWorldPosition(new THREE.Vector3()), r]);
       balls[0][0].addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(bones.Head.getWorldQuaternion(turn)), 0.09);
+      balls.push([bones.spine_03.localToWorld(pack.clone()), 0.17]);
+      // Her legs, a little thicker on the right where the holster sits
+      for (const [s, thick] of [['l', 0.105], ['r', 0.13]]) {
+        const [hip, knee, foot] = ['thigh_', 'calf_', 'foot_'].map((n) => bones[n + s].getWorldPosition(new THREE.Vector3()));
+        balls.push([hip, thick, knee], [knee, 0.085, foot]);
+      }
+      this.body = balls;
       const along = wind.lengthSq() > 0.01 ? wind.clone().normalize() : new THREE.Vector3(0, -1, 0), a = new THREE.Vector3(0.3, 0.2, 0.93).cross(along).normalize(), b = along.clone().cross(a);
       for (const strip of this.strips) { strip.waveA = a; strip.waveB = b; if (!strip.started) { strip.start(along); strip.started = true; } strip.move(dt, time + (strip.late || 0), wind, pull, drag, balls); }
     },
     drawCloth() { this.strips.forEach((s) => s.draw()); },
     settle(seconds, wind, pull, drag, from = 0) { for (const s of this.strips) s.started = false; for (let t = 0; t < seconds; t += 1 / 120) this.blow(1 / 120, from + t, wind, pull, drag); this.drawCloth(); },
   };
+  const pack = bones.spine_03.worldToLocal(new THREE.Vector3(0, 1.27 - HIPS, -0.18).applyMatrix4(whole.matrixWorld));   // the scarf slides over her backpack
   // The light on the case with the plans. It shows where she is when she is tiny.
   wren.light = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowPicture(), color: new THREE.Color(3.2, 1.25, 0.2), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   wren.pin('spine_03', wren.light, [0, 1.478, -0.30]);

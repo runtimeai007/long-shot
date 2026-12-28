@@ -33,7 +33,8 @@ for (const name of names) {
   check(`${name}: under 300,000 triangles and 150 draw calls`, r.triangles < 300000 && r.triangles > 10000 && r.calls < 150, r);
   check(`${name}: neither black nor burnt out`, r.light > 8 && r.light < 150 && r.white < 0.06, r);
   check(`${name}: Wren is in the picture`, Math.abs(r.at[0]) < 0.8 && Math.abs(r.at[1]) < 0.85 && r.at[2] < 1, r);
-  if (name.startsWith('fall')) check(`${name}: she is tiny, but can be found`, r.tall > 7 && r.tall < 40, r);
+  if (name === 'fall2') check('fall2: the picked one, and she is easy to see', r.tall > 120 && r.tall < 300, r);
+  else if (name.startsWith('fall')) check(`${name}: she is tiny, but can be found`, r.tall > 7 && r.tall < 40, r);
   check(`${name}: her scarf keeps its shape`, !r.wild);
   await shot(`leap-${name}-${part}`);
 }

@@ -57,14 +57,15 @@ export const SHOTS = {
     wren: { at: [-3.5, 112, 79], turn: [24, 70, 0], wind: [4, 42, -4], far: true, glow: 0.35, pose: FALLING },
     beams: [{ from: [-6, 183, 25], to: [-52, 20, 96], start: 0.5, end: 9, color: [0.8, 0.9, 1.0], power: 0.4 }],
   },
-  // From above: the wall runs all the way down to the water. past: the beam goes on behind her
+  // The one he picked. From above: the wall runs all the way down to the water, and she is close enough to see well.
+  // past: the beam goes on behind her
   fall2: {
     title: 'The fall, from above', time: 9, watched: true,
-    eye: { at: [-28, 206, 64], look: [12, 40, 63], fov: 68, roll: 14, drift: [0.6, 0.5, 0] },
+    eye: { at: [-15, 177, 62], look: [10, 40, 66], fov: 68, roll: 14, drift: [0.6, 0.5, 0] },
     light: { at: [0, 110, 0], wide: 330 },
-    wren: { at: [-2, 152, 81], turn: [70, 30, 0], wind: [0, 42, -8], far: true, glow: 0.7, pose: FALLING },
-    cool: { at: [-5, 157, 84], power: 1100, reach: 30 }, rim: { at: [2, 150, 77], power: 220, reach: 22 },
-    beams: [{ from: [3, 183, 25], past: 2.6, start: 0.35, end: 9, color: [0.8, 0.9, 1.0], power: 0.34 }],
+    wren: { at: [-14.06, 169.54, 64.74], turn: [74, 24, 0], wind: [-5, 40, -12], glow: 0.32, pose: FALLING },
+    cool: { at: [-13.22, 171.61, 64.95], power: 15, reach: 12 }, rim: { at: [-14.31, 168.43, 62.19], power: 20, reach: 9 },
+    beams: [{ from: [3, 183, 25], past: 3.4, start: 0.35, end: 6, color: [0.8, 0.9, 1.0], power: 0.16 }],
   },
   // From the water, straight up the tower
   fall3: {
