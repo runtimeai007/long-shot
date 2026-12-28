@@ -119,7 +119,11 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 
 ## Next
 
-1. Mission 4, in the old mine with Pip. It gives out the Scatter blaster, and its star needs limited ammo.
+1. **Clearer starts and ends for every mission.** The player finds it confusing to be dropped somewhere without context. Plan: a short camera flight over the place with its name, Juno saying where Wren is and why, and an ending that shows where she goes next. Also for Missions 1 to 3. Needs no new models.
+2. **Mission 4, Dust Wall.** In the desert mine with Pip. It gives out the Scatter blaster, and its star needs limited ammo.
+   - The player's wish: a car chase at the start. Wren drives to the mine to get Pip, new robots chase the car, and she has to shake them off.
+   - Planned driving: left stick drives and steers, right stick aims a gun on the roof, right trigger fires, A gives a boost. Ramming works too.
+   - The user gets the models: car, chaser robot, Pip, then mine entrance, water pump, big digger, and small mine parts. Wanted as `.glb` in `assets/mission4`, front toward +z, in meters, with moving parts named. Whatever is missing gets made in code. Sounds are found by Claude.
 
 Later: the night scope (with the first night mission), choosing Wren's look and a call sign, more workbench slots, more natural voices, and the stage 1 things the player wants to bring up.
 
