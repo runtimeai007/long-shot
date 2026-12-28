@@ -70,7 +70,7 @@ export class Buggy {
     this.dir = car?.dir ?? -1;
     this.driving = !!car;
     this.parking = null;
-    Object.assign(this, { boost: 1, boosting: false, steer: 0, vy: 0, air: 0, pitch: 0, roll: 0, spin: 0, wanted: { steer: 0, brake: false, boost: false }, shaken: 0, sliding: 0, gone: false, wet: 0 });
+    Object.assign(this, { boost: 1, boosting: false, steer: 0, vy: 0, air: 0, pitch: 0, roll: 0, spin: 0, around: null, wanted: { steer: 0, brake: false, boost: false }, shaken: 0, sliding: 0, gone: false, wet: 0 });
     const slope = this.land.roadZ(x + this.dir) - z;
     this.turn = Math.atan2(-this.dir, -slope);
     if (!car) this.turn = -Math.PI / 2;                // parked with its nose toward the way out
@@ -113,11 +113,14 @@ export class Buggy {
     this.steer += (steer - this.steer) * (1 - Math.exp(-dt * 9));
     const off = Math.abs(pos.z - land.roadZ(pos.x)), soft = pos.x > 190 && off > 7;
     if (this.boosting) goal = B.top;
+    // On the way out, the ramp helps: nobody falls into the gap with an empty boost
+    const climbs = this.dir > 0 && !brake && pos.x > land.gap.from - 34 && pos.x < land.gap.from;
+    if (climbs) goal = Math.max(goal, 33);
     if (soft) goal *= B.soft;
     const sin = Math.sin(this.turn), cos = Math.cos(this.turn);
     let ahead = -sin * vel.x - cos * vel.z, side = cos * vel.x - sin * vel.z;        // side: sliding to the right
     if (this.air < 0.12) {
-      const gas = goal > ahead ? (this.boosting ? B.boostGas : B.gas) : brake ? B.brake : this.boosting ? 0 : 7;
+      const gas = goal > ahead ? (this.boosting || climbs ? B.boostGas : B.gas) : brake ? B.brake : this.boosting ? 0 : 7;
       ahead += clamp(goal - ahead, -gas * dt, gas * dt);
       const slip = Math.exp(-dt * (soft ? B.softGrip : B.grip));
       this.sliding = Math.abs(side);
@@ -129,6 +132,7 @@ export class Buggy {
     const road = Math.atan2(-this.dir, -(land.roadZ(pos.x + this.dir) - land.roadZ(pos.x))), wrong = turnTo(road, this.turn);
     if (Math.abs(wrong) > 0.95) this.turn -= Math.sign(wrong) * (Math.abs(wrong) - 0.95) * dt * 6;
     pos.x += vel.x * dt; pos.z += vel.z * dt;
+    if (this.around && (this.around.time -= dt) > 0) { pos.z += this.around.side * 9 * dt; vel.x += this.dir * 14 * dt; }
     this.bump();
     // Up and down: it follows the ground, and flies when the ground drops away faster than it can fall
     const ground = land.groundAt(pos.x, pos.z), before = land.groundAt(this.old.x, this.old.z), rise = (ground - before) / dt;
@@ -167,6 +171,8 @@ export class Buggy {
       if (far > need || pos.y > land.groundAt(thing.x, thing.z) + 1.5) continue;
       if (thing.kind === 'barrel') { this.on.smash(thing, vel.clone().multiplyScalar(0.8).add(new THREE.Vector3(0, 3, 0))); vel.multiplyScalar(0.985); continue; }
       this.push(x / far, z / far, need - far, thing.kind);
+      // It slides around the rock instead of getting stuck on it
+      if (x * this.dir < need * 0.5) this.around = { side: Math.abs(z) > 0.3 ? Math.sign(z) : -Math.sign(thing.z - land.roadZ(thing.x)) || 1, time: 0.4 };
     }
     if (pos.x > 200) {
       const off = pos.z - land.roadZ(pos.x);

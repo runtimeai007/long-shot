@@ -61,6 +61,8 @@ import { CASE as SCATTER, PARK, PUMPS, RACE, STEP_OUT } from './mine.js';
 const line = { ...FIRING_LINE, turn: -Math.PI / 2 };
 const BEACON = { x: 0, z: -16 };
 const WEST = Math.PI / 2, EAST = -Math.PI / 2;     // which way Wren looks at a checkpoint
+// The escape in Mission 4: how fast the storm comes, and how many bikes may chase the buggy at once
+const FLEE = { easy: 22.5, normal: 24, hard: 27 }, MOST = { easy: 2, normal: 3, hard: 5 };
 
 // Where walkers climb up to the tower in Mission 3
 const WEST_SIDE = { climbs: [-98, -112], walk: [[-90, -106]] }, EAST_SIDE = { climbs: [-55, -104], walk: [[-64, -102]] }, LEFT_SIDE = { climbs: [-104, -92], walk: [[-93, -96]] };
@@ -417,6 +419,7 @@ export const MISSIONS = [{
   ending: 'Everybody made it home, even the buggy. Next stop: the factory where the Foreman builds its robots.',
   guns: ['surveyor', 'spark'],
   spare: { surveyor: 20, spark: 45, scatter: 18 },     // rounds in her pockets. Guns that are not listed never run out.
+  grown: { from: 51, at: 50 },   // an update added steps after that spot. Checkpoints before it are still good
   boxWait: 45,                   // seconds until an ammo box is full again
   wind: 1,
   steps: [
@@ -513,12 +516,17 @@ export const MISSIONS = [{
       waves: [{ at: 1, bikes: [{ from: [-40, -20] }, { from: [-10, 30], not: 'easy' }] }] },
     { checkpoint: true, at: { x: PARK.x + 2, z: 0, turn: EAST }, set: { buggy: { x: PARK.x + 2, dir: 1 }, ride: true, crate: 1, found: 4, pumps: 2, valves: false, storm: { level: 0.12, at: -75 } } },
     { storm: { level: 0.12, at: -75 }, say: [['Pip', 'Everybody\'s in! Go, go, go!'], ['Juno', 'You know the way. And you know the jump!']] },
-    { race: 170, goal: RACE.home, flee: { easy: 23.5, normal: 25.5, hard: 27.5 }, task: 'Outrun the storm', pad: 'Hold [A] Boost over the gap', keys: 'Hold [Space] Boost over the gap' },
-    { race: RACE.home, goal: RACE.home, flee: { easy: 23.5, normal: 25.5, hard: 27.5 }, task: 'Outrun the storm', pad: 'Every bike you break fills the boost', keys: 'Every bike you break fills the boost',
-      waves: [{ x: 230, bikes: [{ from: [45, 6] }, { from: [60, -6] }] }, { x: 380, bikes: [{ role: 'drop', from: [40, 4] }, { from: [55, -5], not: 'easy' }] },
-        { x: 540, say: [['Pip', 'It\'s eating the road! Can it do that?']], bikes: [{ from: [-20, 6] }, { from: [55, -6] }] }, { x: 700, bikes: [{ role: 'shoot', from: [50, 5] }, { from: [60, -5] }] },
-        { x: 880, bikes: [{ role: 'drop', from: [40, -4] }, { from: [55, 6] }, { from: [60, -7], only: 'hard' }] }, { x: 1040, bikes: [{ from: [50, 6] }, { from: [60, -6] }, { role: 'shoot', from: [60, 0], not: 'easy' }] },
-        { x: 1190, bikes: [{ role: 'drop', from: [40, 3] }, { from: [58, -6], not: 'easy' }] }],
+    { race: 170, goal: RACE.home, flee: FLEE, task: 'Outrun the storm', pad: 'Hold [A] Boost over the gap', keys: 'Hold [Space] Boost over the gap' },
+    // Three parts, and the buggy is as good as new after each one. most: how many bikes there are at once
+    { race: 560, goal: RACE.home, flee: FLEE, most: MOST, task: 'Outrun the storm', pad: 'Every bike you break fills the boost', keys: 'Every bike you break fills the boost',
+      waves: [{ x: 230, bikes: [{ from: [45, 6] }, { from: [60, -6] }] }, { x: 390, bikes: [{ role: 'drop', from: [40, 4] }, { from: [55, -5], not: 'easy' }] }] },
+    { checkpoint: true, at: { x: 560, z: 0, turn: EAST }, set: { buggy: { x: 560, dir: 1, speed: 26 }, ride: true, crate: 1, found: 4, pumps: 2, valves: false, storm: { level: 0.12, at: 470 } } },
+    { race: 960, goal: RACE.home, flee: FLEE, most: MOST, task: 'Outrun the storm', pad: 'Storm too close? Hold [A] Boost', keys: 'Storm too close? Hold [Space] Boost',
+      waves: [{ x: 600, say: [['Pip', 'It\'s eating the road! Can it do that?']], bikes: [{ from: [-20, 6] }, { from: [55, -6] }] }, { x: 760, bikes: [{ role: 'shoot', from: [50, 5] }, { from: [60, -5], not: 'easy' }] },
+        { x: 860, bikes: [{ from: [55, 6], only: 'hard' }, { from: [60, -7], only: 'hard' }] }] },
+    { checkpoint: true, at: { x: 960, z: 0, turn: EAST }, set: { buggy: { x: 960, dir: 1, speed: 26 }, ride: true, crate: 1, found: 4, pumps: 2, valves: false, storm: { level: 0.12, at: 870 } } },
+    { race: RACE.home, goal: RACE.home, flee: FLEE, most: MOST, task: 'Outrun the storm', pad: 'Storm too close? Hold [A] Boost', keys: 'Storm too close? Hold [Space] Boost',
+      waves: [{ x: 1000, bikes: [{ from: [50, 6] }, { from: [60, -6] }, { role: 'shoot', from: [60, 0], only: 'hard' }] }, { x: 1180, bikes: [{ role: 'drop', from: [40, 3] }, { from: [58, -6], not: 'easy' }] }],
       lines: [{ x: 1080, say: [['Juno', 'I can see you! Keep that pedal down!']] }] },
     { storm: { to: -2000, speed: 60 }, calm: true, say: [
       ['Juno', 'You did it! The storm is turning back. And my buggy is still in one piece! Mostly.'],

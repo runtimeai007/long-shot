@@ -92,6 +92,14 @@ if (part === 'driving') {
     fresh(2900); go(8, { moveX: 1 }); out.wild = Math.abs(car.pos.z - world.roadZ(car.pos.x));
     fresh(300); go(9, () => steer({ boost: car.pos.x < 215 })()); out.jump = car.pos.x; out.fell = car.pos.y < -3;
     let fell = 0; const old = car.on.fell; car.on.fell = () => { fell++; }; fresh(230, 12); car.boost = 0; go(9, steer({ brake: true, moveY: 1 })); out.slowFell = fell; car.on.fell = old;
+    // Straight into every rock and wreck, both ways: it must slide around, not stick to it
+    out.stuck = []; for (const dir of [1, -1]) for (const rock of world.bumps.filter((b) => b.kind !== 'barrel' && b.x > 200)) for (const aside of [-1, 0, 1]) {
+      car.reset({ x: rock.x - dir * 12, dir, speed: 38 }); car.pos.z = rock.z + aside; car.turn = Math.atan2(-dir, 0); car.vel.set(dir * 38, 0, 0); let s = 0;
+      for (; s < 6 && (car.pos.x - rock.x) * dir < 8; s += 1 / 120) { car.control({ moveX: 0, moveY: 0, boost: false }); car.step(1 / 120); }
+      if (s > 3) out.stuck.push([Math.round(rock.x), dir, aside, s]);
+    }
+    // On the way out nobody falls into the gap, even with an empty boost
+    let out2 = 0; car.on.fell = () => { out2++; }; car.reset({ x: 32, dir: 1 }); for (let i = 0; i < 9 * 120 && car.pos.x < 200; i++) { car.boost = 0; car.control({ moveX: 0, moveY: 0, boost: false }); car.step(1 / 120); } car.on.fell = old; out.wayOut = car.pos.x > 190 && !out2;
     let turned = 0; fresh(1500); car.turn += Math.PI; go(4, {}, () => { turned = car.pos.x; }); out.back = turned < 1500;
     return out;
   });
@@ -101,6 +109,8 @@ if (part === 'driving') {
   check('boost is much faster and gets used up', r.boost > 33 && r.used < 2.4, r);
   check('it cannot leave the canyon', r.wild < 32, r);
   check('with boost it jumps over the gap', r.jump < 110 && !r.fell, r);
+  check('it never gets stuck on a rock', r.stuck.length === 0, r.stuck);
+  check('the way out works without boost', r.wayOut, r);
   check('it turns around by itself when it goes the wrong way', r.back, r);
 }
 
@@ -189,5 +199,10 @@ if (part === 'coming-back') {
   const r = await page.evaluate(() => ({ spare: game.arms.list.surveyor.weapon.spare, guns: game.arms.carried.length, world: game.world.name }));
   check('Continue brings back the place, the guns and the rounds', r.world === 'mine' && r.guns === 3 && r.spare === 7, r);
   await shot('s9-continue');
+  // A save from before the escape had checkpoints of its own (51 steps) still works
+  const old = await page.evaluate(async () => { const { progress, missions } = game, data = missions[3], index = data.steps.findIndex((s) => s.checkpoint && s.set?.ride);
+    progress.keepCheckpoint(data.id, 'normal', 51, { index, at: data.steps[index].at, guns: ['surveyor', 'spark', 'scatter'], objective: 3, score: {}, zero: 100, zoomStep: 0, spare: {} });
+    const c = progress.checkpointIn(missions); if (!c) return null; await game.startMission(c.data, c.level, c.saved); return { driving: game.world.buggy.driving, x: game.world.buggy.pos.x }; });
+  check('an old save at the escape still works', old?.driving && old.x < 60, old);
 }
 await finish();
