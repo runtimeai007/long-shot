@@ -314,6 +314,7 @@ function clearAll(place = 'outpost') {
   rollers.bigData = ENEMIES.bigRoller;
   walkers.data = ENEMIES.walker;
   trainWait = 0;
+  arms.rifle.model.sock.visible = false;
   sound.setHum(0);
 }
 
@@ -359,6 +360,7 @@ let whenLoaded = null;
 function startMission(data, level = settings.get('level'), saved = null) {
   if (!world.has(data.place)) return travel(data.place).then(() => startMission(data, level, saved));
   clearAll(data.place);
+  arms.rifle.model.sock.visible = !!data.quiet;
   arms.carried = [...data.guns];
   drones.data = { ...ENEMIES.scout, ...LEVELS[level].scout };
   rollers.data = { ...ENEMIES.roller, ...LEVELS[level].roller };

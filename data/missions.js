@@ -344,12 +344,14 @@ export const MISSIONS = [{
       waves: [
         { at: 6, climbers: [{ climbs: [-98, -112], walk: [[-90, -106]] }] },
         { at: 15, climbers: [{ climbs: [-55, -104], walk: [[-64, -102]] }], scouts: [{ from: [-160, 60, -160], around: [-96, 14, -112], roam: [8, 3, 8], armed: true, prey: 'beacon', base: 75 }] },
-        { at: 27, say: [['Juno', 'Behind you! They really do climb.']], climbers: [{ climbs: [-104, -92], walk: [[-93, -96]] }, { climbs: [-70, -122], walk: [[-73, -112]] }] },
-        { at: 40, scouts: [
+        { at: 27, say: [['Juno', 'Behind you! They really do climb.']], climbers: [{ climbs: [-104, -92], walk: [[-93, -96]] }, { climbs: [-70, -122], walk: [[-73, -112]], only: 'hard' }] },
+        { at: 34, climbers: [{ climbs: [-70, -122], walk: [[-73, -112]] }] },
+        { at: 42, scouts: [
           { from: [20, 60, -200], around: [-66, 13, -116], roam: [8, 3, 8], armed: true, base: 75 },
           { from: [-200, 60, -60], around: [-100, 15, -90], roam: [7, 3, 8], armed: true, prey: 'beacon', base: 75 }], climbers: [{ climbs: [-88, -124], walk: [[-84, -113]], only: 'hard' }] },
-        { at: 50, say: [['Juno', 'Halfway! More than halfway! Keep going!']], climbers: [{ climbs: [-55, -96], walk: [[-64, -97]] }, { climbs: [-98, -112], walk: [[-90, -106]] }] },
-        { at: 63, climbers: [{ climbs: [-104, -92], walk: [[-93, -96]] }, { climbs: [-70, -122], walk: [[-73, -112]] }], scouts: [{ from: [20, 60, -160], around: [-62, 14, -108], roam: [8, 3, 8], armed: true, base: 75 }] }],
+        { at: 50, say: [['Juno', 'Halfway! More than halfway! Keep going!']], climbers: [{ climbs: [-55, -96], walk: [[-64, -97]] }] },
+        { at: 57, climbers: [{ climbs: [-98, -112], walk: [[-90, -106]] }] },
+        { at: 66, climbers: [{ climbs: [-104, -92], walk: [[-93, -96]] }, { climbs: [-70, -122], walk: [[-73, -112]], only: 'hard' }], scouts: [{ from: [20, 60, -160], around: [-62, 14, -108], roam: [8, 3, 8], armed: true, base: 75 }] }],
       lines: [{ at: 73, say: [['Juno', 'Sending in five! Four! Oh, you know how to count.']] }] },
     { beam: true, seconds: 6 },
     { say: [['Juno', 'They all switched off! I told them it\'s bedtime.'],

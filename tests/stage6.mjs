@@ -177,7 +177,7 @@ if (part === 'hands') {
   await page.mouse.click(900, 300); await page.waitForTimeout(700);
   const silent = await page.evaluate(async () => { const { WEAPONS } = await import('./data/weapons.js'); const { sound } = game; if (!sound.ready) return ['no sound']; await sound.foley.ready;
     const steps = new Set(Object.entries(WEAPONS).flatMap(([id, w]) => Object.values(w.moves).flatMap((m) => Object.keys(m.steps).map((s) => `${id}-${s}`))).concat('any-swap')); sound.pulse(0.5); sound.boom(); sound.steam(); sound.tick(); sound.casing('scatter');
-    return [...steps].filter((s) => { const [gun, step] = s.split('-'); sound.handle(step, gun); return sound.foley[s]?.length !== 2 || !sound.foley[s].every((b) => { const top = Math.max(...b.getChannelData(0)); return top > 0.05 && top < 0.95; }); }); });
+    return [...steps].filter((s) => { const [gun, step] = s.split('-'); sound.handle(step, gun); const made = sound.foley[s.replace('longbow', 'surveyor')]; return made?.length !== 2 || !made.every((b) => { const top = Math.max(...b.getChannelData(0)); return top > 0.05 && top < 0.95; }); }); });
   check('every hand step of every gun has two recordings, never too loud', silent.length === 0, silent);
 }
 
@@ -210,7 +210,7 @@ if (part === 'ranks') {
   check('the result page shows where the points come from', end.rows.join('|') === 'Finished+250|Bonus star+150|19 scouts+190|12 eye shots+60|Accuracy+100|Hard× 1.6|Points+1200' && end.points === 1205, end);
   check('a new rank is announced', end.rank.startsWith('New rank: Marksman!') && await fits('screen-end'), end);
   await page.evaluate(() => { document.getElementById('btn-end-bench').click(); }); await frames(3);
-  for (let i = 0; i < 2; i++) await page.evaluate(() => game.benchPage.change('weapon', 1));
+  await page.evaluate(() => { for (let i = 0; i < 9 && game.benchPage.weapon !== 'carbine'; i++) game.benchPage.change('weapon', 1); });
   check('the bench says where the new gun is found', (await text('bench-name')) === 'Pulse carbine' && (await text('bench-price')) === 'Found in Mission 2');
   await page.evaluate(() => { game.benchPage.change('wood', 1); game.benchPage.change('wood', 1); }); await page.waitForTimeout(500); await shot('s6-bench');
   check('a locked look says how many points are missing', (await text('bench-price')) === 'Sharpshooter, 795 points to go', await text('bench-price'));

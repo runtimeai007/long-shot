@@ -165,7 +165,7 @@ class Walker {
     const { data } = this;
     this.clock = (this.clock || 0) + dt;
     this.rest -= dt;
-    if (this.rest <= 0) { this.rest += 0.1; this.view = this.sees(wren); }
+    if (this.rest <= 0) { this.rest += 0.1; this.view = this.sees(wren); this.shot = this.view > 0 && this.owner.clear(this.eyeAt, this.owner.spot.set(wren.x, wren.y + wren.height * 0.5, wren.z)); }
     this.seen = this.view > 0;
     if (this.seen) { this.last.set(wren.x, wren.y, wren.z); this.unseen = 0; } else this.unseen += dt;
     if (this.state === 'hunt') {
@@ -194,7 +194,7 @@ class Walker {
     const { pos, owner } = this, dx = x - pos.x, dz = z - pos.z, straight = Math.atan2(dx, dz);
     for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
       const way = straight + turn * (this.side || 1), ahead = 0.9;
-      if (!owner.free(pos.x + Math.sin(way) * ahead, pos.z + Math.cos(way) * ahead, pos.y)) continue;
+      if (!owner.free(pos.x + Math.sin(way) * ahead, pos.z + Math.cos(way) * ahead, pos.y, this.far)) continue;
       if (turn) this.side = Math.sign(turn * (this.side || 1));
       const off = this.face(pos.x + Math.sin(way), pos.z + Math.cos(way), dt, 1.5);
       this.want = off > 1 ? 0 : speed * (1 - off * 0.6);
@@ -257,9 +257,9 @@ class Walker {
       if (this.far || gap < 2.5 || !this.go(last.x, last.z, this.data.walk * 1.4, dt)) this.clock += dt * 2;
     } else if (this.state === 'hunt') {
       const gap = Math.hypot(last.x - pos.x, last.z - pos.z);
-      // Comes closer until it has a good shot, but never very close
-      if (!this.far && (this.seen ? gap > 17 : gap > 3) && this.left === 0 && this.aim === 0) this.go(last.x, last.z, this.data.run, dt); else this.face(last.x, last.z, dt, 1.8);
-      if (this.seen && !this.far) this.attack(dt, wren); else if (this.left === 0) this.aim = 0;
+      // Comes closer until it has a good shot. Only if something is in the way, it comes very close.
+      if (!this.far && gap > (this.shot ? 17 : 3.5) && this.left === 0 && this.aim === 0) this.go(last.x, last.z, this.data.run, dt); else this.face(last.x, last.z, dt, 1.8);
+      if (this.shot && !this.far) this.attack(dt, wren); else if (this.left === 0) this.aim = 0;
     }
 
     // Walking and standing blend into each other. Faster walking plays the same steps faster.
@@ -378,8 +378,8 @@ export class Walkers {
   // Can one point be seen from the other? Fences do not block the view.
   clear(a, b) { return this.world.groundHit(a, b) === null && !this.world.solids.some((box) => !box.soft && crossBox(a, b, box) !== null); }
   // Is there room to stand?
-  free(x, z, y) {
-    if (this.world.onPath && !this.world.onPath(x, z, 0.4)) return false;
+  free(x, z, y, far) {
+    if (!far && this.world.onPath && !this.world.onPath(x, z, 0.4)) return false;
     return !this.world.solids.some(({ min, max }) => x > min.x - HALF && x < max.x + HALF && z > min.z - HALF && z < max.z + HALF && y + 1 > min.y && y + 0.4 < max.y);
   }
 

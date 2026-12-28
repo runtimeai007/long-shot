@@ -110,6 +110,8 @@ export class RifleModel extends GunModel {
     this.magazine = this.makeMagazine();
     this.gun.add(this.magazine, this.wraps, ...Object.values(this.scopes));
     this.addWraps();
+    this.sock = this.makeSock();
+    this.gun.add(this.sock);
 
     new GLTFLoader().load(encodeURI(FILE), ({ scene }) => {
       const parts = [];
@@ -172,6 +174,18 @@ export class RifleModel extends GunModel {
     group.add(this.rounds);
     group.position.fromArray(MAG_HOME.at);
     return group;
+  }
+
+  // Juno's sock, which keeps the rifle quiet in Mission 3. It hangs down a little at the end.
+  makeSock() {
+    const sock = new THREE.Group(), look = (color) => new THREE.MeshStandardMaterial({ map: paint('cloth', color), roughness: 1 }), red = look('#b03a26'), white = look('#d9cdb2');
+    const add = (shape, material, y, z, tip = 0) => { const mesh = new THREE.Mesh(shape.rotateX(Math.PI / 2 + tip), material); mesh.position.set(0, y, z); sock.add(mesh); };
+    for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(0.0165 + i * 0.0006, 0.0165 + i * 0.0006, 0.0225, 14), i % 2 ? white : red, 0, -0.57 - i * 0.0215);
+    add(new THREE.SphereGeometry(0.0205, 14, 10).scale(1, 1.3, 1), red, -0.003, -0.7, 0.35);
+    add(new THREE.TorusGeometry(0.0165, 0.0032, 8, 18), white, 0, -0.56, -Math.PI / 2);
+    sock.position.y = 0;
+    sock.visible = false;
+    return sock;
   }
 
   addWraps() {

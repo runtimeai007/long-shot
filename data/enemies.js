@@ -42,8 +42,8 @@ export const ENEMIES = {
     walk: 0.95, run: 2.6,
     turn: 1.9,                   // radians per second
     alarm: 7,                    // seconds after it finds Wren until it calls for scouts
-    aimTime: 1.1, bolts: 3, boltGap: 0.24, rest: 1.5,
-    boltSpeed: 46, boltDamage: 13, objectDamage: 1, aimErrorMils: 12, atOnce: 2,
+    aimTime: 1.2, bolts: 3, boltGap: 0.24, rest: 1.8,
+    boltSpeed: 46, boltDamage: 11, objectDamage: 1, aimErrorMils: 12, atOnce: 2,
     forget: 8,                   // seconds without seeing her until it gives up
   },
   bigRoller: { hits: 12, radius: 4.4, speed: 9.5, weave: 1, objectDamage: 100, wrenDamage: 200, blast: 22 },
@@ -57,13 +57,13 @@ export const LEVELS = {
   easy: { label: 'Easy',
     scout: { speed: 8, hover: [2.8, 4.4], aimTime: 1.2, bolts: 2, boltSpeed: 40, boltDamage: 10, objectDamage: 1.2, aimErrorMils: 10, atOnce: 1, dodges: false },
     roller: { speed: 11, weave: 3, objectDamage: 8, wrenDamage: 40 }, bigRoller: { hits: 9, speed: 8.5 },
-    walker: { hits: 3, sight: 32, wide: 40, notice: [0.9, 3.2], run: 2.1, alarm: 11, aimTime: 1.4, bolts: 2, boltSpeed: 38, boltDamage: 10, atOnce: 1, forget: 6 },
+    walker: { hits: 3, sight: 32, wide: 40, notice: [0.9, 3.2], run: 2.1, alarm: 11, aimTime: 1.4, bolts: 2, boltSpeed: 38, boltDamage: 9, atOnce: 1, forget: 6 },
     wren: { shieldWait: 2.5 } },
   normal: { label: 'Normal', scout: {}, roller: {}, bigRoller: {}, walker: {}, wren: {} },
   hard: { label: 'Hard',
     scout: { speed: 13, hover: [1.8, 3], aimTime: 0.85, boltGap: 0.24, boltSpeed: 56, boltDamage: 15, objectDamage: 1.8, aimErrorMils: 8, dodgeSpeed: 25 },
     roller: { speed: 17, weave: 7, objectDamage: 16, wrenDamage: 75 }, bigRoller: { hits: 15, speed: 10.5 },
-    walker: { hits: 5, pack: 5, sight: 52, crouch: 0.55, wide: 54, notice: [0.35, 1.5], run: 3.1, alarm: 5, aimTime: 0.9, boltSpeed: 54, boltDamage: 16, forget: 11 },
+    walker: { hits: 5, pack: 5, sight: 52, crouch: 0.55, wide: 54, notice: [0.35, 1.5], run: 3.1, alarm: 5, aimTime: 1, rest: 1.6, boltSpeed: 52, boltDamage: 14, forget: 11 },
     wren: { shieldWait: 3.5, shieldRate: 40 } },
 };
 

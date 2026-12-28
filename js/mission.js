@@ -106,7 +106,9 @@ export class Mission {
     game.radio.clear();
     game.vitals.refill();
     game.arms.reset(saved.zero, saved.zoomStep);
-    game.world.reset(this.data.steps[saved.index].set);
+    const { set } = this.data.steps[saved.index];
+    game.world.reset(set);
+    this.sendPatrols(set?.patrols || []);
     if (saved.guns) game.arms.carried = saved.guns.filter((id) => game.arms.list[id]);
     this.score = { ...NEW_SCORE, ...saved.score };
     this.objective = saved.objective;
