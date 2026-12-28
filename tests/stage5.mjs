@@ -39,8 +39,8 @@ if (part === 'saving') {
   await shot('s5-missions');
   check('progress survives closing the page', JSON.stringify(await saved()) === JSON.stringify(won) && (await page.locator('#missions-stars .won').count()) === 2);
   check('finishing Mission 1 opens Mission 2', await page.evaluate(() => { const b = document.getElementById('mission-2'); return b.textContent.includes('Lifeline') && !b.classList.contains('locked'); }));
-  await goDown('mission-4'); await tap(0);
-  check('a mission that is not open does nothing', (await state()).screen === 'missions' && (await text('missions-note')).includes('broom'));
+  await goDown('mission-5'); await tap(0);
+  check('a mission that is not open does nothing', (await state()).screen === 'missions' && (await text('missions-note')).includes('pillow'));
 
   await tap(1); await tap(13); await tap(0); s = await state();
   check('New game asks first, with the safe answer chosen', s.screen === 'new' && s.focus === 'btn-new-no', s);

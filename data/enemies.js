@@ -53,6 +53,25 @@ export const ENEMIES = {
     // The lookouts far away. They shoot back once they are awake: one strong, fast bolt at a time.
     sniper: { aimTime: 2.1, bolts: 1, boltSize: 2.5, rest: 2.2, boltSpeed: 190, boltDamage: 45, objectDamage: 1, aimErrorMils: 2.2, lead: [0, 0.8], atOnce: 2 },
   },
+  // Robot bikes. On the road they chase the buggy, on foot they charge at Wren like a bull.
+  // role: 'ram' drives into the side, 'shoot' fires bolts, 'drop' gets ahead and leaves mines on the road
+  chaser: {
+    name: 'Bike',
+    hits: 3.6,                   // damage it can take. The roof gun does 0.6 with each hit.
+    head: 2,                     // a hit in the head counts this many times
+    radius: 0.95, headRadius: 0.42,
+    speed: 40, gas: 15,          // meters per second on the road, and how quickly it changes
+    ramDamage: 18, shove: 8,     // to the buggy, and how hard it is pushed aside
+    ramWait: [1.1, 2.4],         // seconds beside the buggy until it rams: shortest, longest
+    warn: 0.7,                   // its eyes flash this long before that
+    aimTime: 0.9, bolts: 3, boltGap: 0.16, rest: 1.9, boltSpeed: 75, boltDamage: 10, objectDamage: 3, aimErrorMils: 20,
+    dropGap: 1.7, mineDamage: 32, mineSize: 2.6,     // seconds between mines, and how close the buggy has to be
+    // In the yard: it circles, revs its engine and charges. It cannot turn well while it charges.
+    yardHits: 2.9,               // damage it can take there
+    yardRest: 3.4, yardError: 34,   // on foot, Wren gets longer pauses and wilder shots
+    circle: 24, rev: 1, charge: 17.5, turn: 0.6, bump: 27, dazed: 2.3,
+    atOnce: 2,                   // how many may charge at the same time
+  },
   bigRoller: { hits: 12, radius: 4.4, speed: 9.5, weave: 1, objectDamage: 100, wrenDamage: 200, blast: 22 },
 };
 
@@ -64,14 +83,16 @@ export const LEVELS = {
   easy: { label: 'Easy',
     scout: { speed: 8, hover: [2.8, 4.4], aimTime: 1.2, bolts: 2, boltSpeed: 40, boltDamage: 10, objectDamage: 1.2, aimErrorMils: 10, atOnce: 1, dodges: false },
     roller: { speed: 11, weave: 3, objectDamage: 8, wrenDamage: 40 }, bigRoller: { hits: 9, speed: 8.5 },
+    chaser: { hits: 2.4, yardHits: 2.4, ramDamage: 9, shove: 5, ramWait: [2.4, 4], warn: 1, rest: 3, yardRest: 4.5, yardError: 45, boltDamage: 6, dropGap: 2.4, mineDamage: 18, rev: 1.2, charge: 16, turn: 0.45, bump: 20, dazed: 2.8, atOnce: 1 },
     walker: { hits: 7, cells: 1, sight: 36, wide: 42, notice: [0.8, 3], run: 2.4, alarm: 10, shout: 14, aimTime: 1.3, bolts: 3, rest: 2, boltSpeed: 42, boltDamage: 9, atOnce: 1, lead: [0, 0.7], forget: 7, sniper: { aimTime: 2.8, boltDamage: 30 } },
-    wren: { shieldWait: 2.5 } },
-  normal: { label: 'Normal', scout: {}, roller: {}, bigRoller: {}, walker: {}, wren: {} },
+    stones: 7, wind: 0.65, wren: { shieldWait: 2.5 } },
+  normal: { label: 'Normal', scout: {}, roller: {}, bigRoller: {}, walker: {}, chaser: {}, stones: 11, wren: {} },   // stones: damage of what flies around inside the storm
   hard: { label: 'Hard',
     scout: { speed: 13, hover: [1.8, 3], aimTime: 0.85, boltGap: 0.24, boltSpeed: 56, boltDamage: 15, objectDamage: 1.8, aimErrorMils: 8, dodgeSpeed: 25 },
     roller: { speed: 17, weave: 7, objectDamage: 16, wrenDamage: 75 }, bigRoller: { hits: 15, speed: 10.5 },
+    chaser: { hits: 4.2, yardHits: 3.4, ramDamage: 21, shove: 9, ramWait: [0.9, 2], warn: 0.55, rest: 1.6, yardRest: 2.9, yardError: 30, boltSpeed: 85, boltDamage: 12, aimErrorMils: 16, dropGap: 1.3, mineDamage: 35, rev: 0.85, charge: 18.5, turn: 0.68, bump: 29, dazed: 2.1 },
     walker: { hits: 12, stun: 2, sight: 52, crouch: 0.54, wide: 52, notice: [0.35, 1.5], run: 3.7, alarm: 5, shout: 28, aimTime: 0.95, rest: 1.4, boltSpeed: 56, boltDamage: 13, lead: [0.4, 1], forget: 13, sniper: { aimTime: 1.6, boltDamage: 60 } },
-    wren: { shieldWait: 3.5, shieldRate: 40 } },
+    stones: 15, wren: { shieldWait: 3.5, shieldRate: 40 } },
 };
 
 export const WREN = {

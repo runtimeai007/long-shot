@@ -168,6 +168,9 @@ export class Input {
       tiltBy: this.mouse.y * mouseSpeed * flip,
       sprint: !scope && (this.sprintOn || shift),
       jump: tap(map.jump, 'Space'),
+      boost: this.held(map.jump) || this.keys.has('Space'),    // the buggy
+      behind: this.held(map.mark) || this.keys.has('KeyF'),
+      skip: [BTN.A, BTN.B, BTN.X, BTN.RT].some((b) => this.pressed(b)) || ['Space', 'Enter', 'MouseFire'].some((c) => this.tapped.has(c)),
       crouch: tap(map.crouch, 'KeyC'),
       scope,
       holdBreath: scope && (this.held(map.breath) || shift),

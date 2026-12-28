@@ -2,6 +2,19 @@
 // Distances are meters, speeds are meters per second, times are seconds.
 // A "mil" is a tiny angle: 1 mil covers 10 cm at 100 m, or 1 m at 1,000 m.
 
+// The gun on the roof of Juno's buggy. It never runs out, but it gets hot.
+export const ROOF_GUN = {
+  name: 'Roof gun', round: 'pulse', magazine: 1, endless: true, auto: true, power: 0.6, looksThrough: false,
+  moves: { vent: { time: 1.6, steps: {} } },
+  heat: { shot: 0.034, cool: 0.55, wait: 0.35, spreadMils: 8 },
+  fireGap: 0.1, muzzleSpeed: 260, drag: 0.0006, life: 1.1, steadyHits: true,
+  zooms: [1.45], zero: { start: 50, min: 50, max: 50, step: 50 },
+  scopeTime: 0.16, swayMils: 0, breathTime: 4.5,
+  recoil: { scopedMils: 1.6, hipMils: 2, sideMils: 1.2 }, aimSpreadMils: 3, hipSpreadMils: 6,
+  rumble: { strong: 0.25, weak: 0.4, ms: 60 }, glow: [0.7, 4.4, 2.9], scouts: null,
+  aimHelp: { cone: 7, slow: 0.5, follow: 0.75, far: 95 },
+};
+
 export const WEAPONS = {
   surveyor: {
     name: 'Surveyor',

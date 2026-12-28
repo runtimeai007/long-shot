@@ -9,12 +9,24 @@
 // use         hold a button at a place. opens: true opens the crate
 // give        Wren gets a new gun
 // defend      protect something for this many seconds, while the beacon gets power or the bridge comes down
+//             (tough: damage is divided by this)
+// calm        every robot that is left falls apart, so nothing can go wrong anymore
 // beam        the beacon lights up
 // drive       the convoy starts driving: [where to (x), how fast]. It keeps going during the next steps.
 // arrive      wait until the convoy has passed this x. clear: true also waits until every robot is gone
 // locks       shoot the locks off the bridge
 // rollers     bombs that roll down the road from x = from[0], or start somewhere else: [x, z]
 // honk        the haulers say hi
+// race        drive the buggy until it has passed this x. goal: where the road ends, for the meters on screen
+// park        the buggy parks by itself
+// flee        the storm comes after the buggy: how fast (meters per second), for each level
+// fight       break every robot that is still there
+// find        walk to a hiding friend: its number in FRIENDS in data/mine.js
+// pump        which pump the next steps are about. starts, in a use step: it runs at once
+// board       in a use step: everybody gets into the buggy
+// storm       how thick the sand is and where the dust wall stands (see set in js/storm.js)
+// wind        how strong the wind is from here on
+// card        shows the name of the place: [place, what to do]
 // patrol      a group of walkers from the mission's patrols starts its round. It keeps going during the next steps.
 // walkers     break every walker of that group
 // gate        1 opens the gate, also in a use step
@@ -29,6 +41,12 @@
 // wait at each one. far: a lookout across the valley. climbers climb up from the spot in climbs, and know where Wren is.
 // With prey: 'beacon' they shoot at the tower, until Wren hits them.
 //
+// Bikes: from is where they start: [meters ahead of the buggy, meters to the side], or in the yard [x, z]. Their roles are
+// in data/enemies.js.
+//
+// intro: the camera flight at the start. shots: the camera moves from one spot to another and looks at at, and later at
+// then. The middle number is always height above the ground. share: how much of the time this part gets.
+//
 // Scouts: from is where they fly in, around is the middle of their patrol and roam is how far
 // they wander from it. with: 'convoy' means both are measured from the middle hauler, and the scout flies along.
 // prey is what they shoot at: 'beacon' or 'convoy'. Without it, that is Wren. The middle number is always height above the ground. only: 'hard' means they
@@ -38,6 +56,7 @@
 import { FIRING_LINE } from './range.js';
 import { BRIDGE_VIEW, CLIFF, CRATE, LAST_STOP, START, WINCH } from './canyon.js';
 import { CAMP, CASE, LEDGE, PANEL, PLUG, POSTS } from './mountain.js';
+import { CASE as SCATTER, PARK, PUMPS, RACE, STEP_OUT } from './mine.js';
 
 const line = { ...FIRING_LINE, turn: -Math.PI / 2 };
 const BEACON = { x: 0, z: -16 };
@@ -48,7 +67,7 @@ const WEST_SIDE = { climbs: [-98, -112], walk: [[-90, -106]] }, EAST_SIDE = { cl
 const FAR_SIDE = { climbs: [-70, -122], walk: [[-73, -112]] }, BACK_SIDE = { climbs: [-88, -124], walk: [[-84, -113]] }, FRONT_SIDE = { climbs: [-57, -84], walk: [[-66, -89]] };
 
 // The next mission on the list, which is not made yet.
-export const COMING = { number: 4, title: '???', note: 'Pack goggles. And a broom. Mostly the broom.' };
+export const COMING = { number: 5, title: '???', note: 'A factory that never sleeps. Bring a pillow. For it.' };
 
 export const MISSIONS = [{
   id: 'first-light',
@@ -59,14 +78,18 @@ export const MISSIONS = [{
   bonus: 'Miss nothing',
   star: 'misses',                // what the bonus star needs: no 'misses', or a 'convoy' that never drops below the number in keep
   place: 'outpost',
-  ending: 'The beacon is shining over the whole moon. Now, who on earth is the Foreman?',
+  intro: { place: 'The Outpost', note: 'Home', say: [
+    ['Juno', 'Good morning, moon! This is our outpost. Just you, me and a very bad coffee machine.'],
+    ['Juno', 'The shooting range is out front. Go warm up.']],
+    shots: [{ from: [-70, 26, 66], to: [-38, 15, 44], at: [4, 5, -10], then: [40, 8, -4] },
+      { from: [-30, 7, 22], to: [-12, 3.4, 12], at: [120, 6, 6] }] },
+  ending: 'The beacon is shining over the whole moon. Next stop: Rust Canyon, where three haulers need a friend.',
   guns: ['surveyor', 'spark'],   // what Wren carries
   wind: 0.6,                     // gentle, because this is where the player learns
   steps: [
     { objective: 0 },
     { checkpoint: true, at: line },
-    { say: [['Juno', 'Morning, Wren! You\'re up before the sun. Again.'],
-            ['Juno', 'Go on then. Let\'s hear if that old rifle still sings.']] },
+    { say: [['Juno', 'Go on then. Let\'s hear if that old rifle still sings.']] },
     { plates: [50], task: 'Hit the 50 m plate', pad: '[LT] Aim  [RT] Fire', keys: '[Right mouse] Aim  [Left mouse] Fire' },
     { say: [['Juno', 'Ha! There she is! Okay, one hundred and two hundred. Breathe in, hold it, and squeeze.']] },
     { plates: [100, 200], task: 'Hit 100 m and 200 m', pad: 'Click [L] Hold breath  [\u25B6] Zoom in', keys: '[Shift] Hold breath  [Wheel] Zoom in' },
@@ -159,16 +182,20 @@ export const MISSIONS = [{
   star: 'convoy',
   keep: 70,
   place: 'canyon',
+  intro: { place: 'Rust Canyon', note: 'East of home', say: [
+    ['Juno', 'This is Rust Canyon. Three haulers are bringing us air and batteries, down that road.'],
+    ['Juno', 'You\'re up here on the ledge. Keep the Foreman\'s robots off them, all the way to the bridge.']],
+    shots: [{ from: [300, 60, -30], to: [190, 34, -28], at: [60, 6, -20], then: [-60, 10, -30] },
+      { from: [120, 14, 84], to: [150, 6, 72], at: [80, 2, 30], then: [150, 2, 60] }] },
   boltShare: 0.45,               // how much of a bolt's damage gets through to the convoy
-  ending: 'Air, batteries and three very proud haulers. But the Foreman says it is building something, just for you.',
+  ending: 'Air, batteries and three very proud haulers. Next stop: Needle Mountain, to wake the old radio tower.',
   guns: ['surveyor', 'spark'],
   gives: 'carbine',
   wind: 0.8,
   steps: [
     { objective: 0 },
     { checkpoint: true, at: { ...START, turn: WEST }, set: { convoy: 420 } },
-    { say: [['Juno', 'Welcome to Rust Canyon! Best view on the moon, worst road.'],
-            ['Juno', 'I left you a present. Look in the orange crate.']] },
+    { say: [['Juno', 'I left you a present. Look in the orange crate.']] },
     { use: CRATE, within: 3.4, seconds: 1, opens: true, sign: 'Crate', busy: 'Opening', task: 'Open the crate', pad: 'Hold [X] at the crate', keys: 'Hold [E] at the crate' },
     { give: 'carbine' },
     { say: [['Juno', 'A pulse carbine! Hold the trigger down. When it glows, let it cool.'],
@@ -281,8 +308,13 @@ export const MISSIONS = [{
   bonus: 'Never spotted',
   star: 'spotted',
   place: 'mountain',
+  intro: { place: 'Needle Mountain', note: 'North of home', say: [
+    ['Juno', 'Needle Mountain. The old radio tower is on top, and it\'s been asleep for years.'],
+    ['Juno', 'Sneak up there and wake it. But shh! The Foreman has guards on the path. Walkers.']],
+    shots: [{ from: [60, 40, -190], to: [10, 30, -150], at: [-82, 18, -103] },
+      { from: [-120, 26, 150], to: [-152, 9, 134], at: [-100, 4, 100], then: [-150, 2, 116] }] },
   quiet: true,                   // the Surveyor is muffled
-  ending: 'The tower works, the walkers are asleep, and somebody answered. We have friends out there, Wren.',
+  ending: 'The tower works, and somebody answered: Pip, stuck in the old mine. Next stop: the desert, with Juno\'s buggy.',
   guns: ['surveyor', 'carbine'],
   gives: 'longbow',
   wind: 0.7,
@@ -312,8 +344,7 @@ export const MISSIONS = [{
   steps: [
     { objective: 0 },
     { checkpoint: true, at: { ...CAMP, turn: -1.34 }, set: { patrols: ['bend'] } },
-    { say: [['Juno', 'Shh! The Foreman said it would send something that climbs. Well, here they are. Walkers.'],
-            ['Juno', 'I put a sock on your rifle. Now it barely makes a sound.']] },
+    { say: [['Juno', 'I put a sock on your rifle. Now it barely makes a sound.']] },
     { go: { x: -120, z: 105 }, within: 8, sign: 'Rocks', task: 'Sneak up the path', pad: '[B] Crouch. No noise, harder to see', keys: '[C] Crouch. No noise, harder to see' },
     { say: [['Juno', 'There\'s one. It only sees what\'s in its light, and its battery is on its back.']] },
     { go: { x: -64, z: 104 }, within: 6, sign: 'Path', task: 'Get past the walker', pad: '[Y] Mark  Shoot both batteries, quick!', keys: '[F] Mark  Shoot both batteries, quick!' },
@@ -368,5 +399,131 @@ export const MISSIONS = [{
             ['Pip', 'This is Pip. We are hiding in the old mine. Please hurry. It\'s getting windy.'],
             ['Foreman', 'You had friends, marksman. Now I know where.'],
             ['Juno', 'Oh, no you don\'t. Hold on, Pip. She\'s on her way.']], wait: true },
+  ],
+}, {
+  id: 'dust-wall',
+  number: 4,
+  title: 'Dust Wall',
+  briefing: 'Pip called from the old mine! There\'s a storm coming, and it\'s a big one. Take my buggy. Bring them all home. And my buggy.',
+  objectives: ['Race to the mine', 'Find Pip and friends', 'Fix the pumps', 'Outrun the storm'],
+  bonus: 'Open no ammo box',
+  star: 'ammo',
+  place: 'mine',
+  intro: { place: 'The Old Mine Road', note: 'Far out in the desert', say: [
+    ['Juno', 'Pip is stuck in the old mine, way out in the desert. And a dust storm is coming.'],
+    ['Juno', 'So you\'re taking my buggy. Follow the road, and get there first. Scratch it, and you\'re walking home.']],
+    shots: [{ from: [-20, 26, 74], to: [22, 15, 50], at: [-112, 6, 0], then: [-90, 14, -6] },
+      { from: [2900, 7, 62], to: [2955, 3.4, 47], at: [2990, 1.4, 46.5], share: 1.1 }] },
+  ending: 'Everybody made it home, even the buggy. Next stop: the factory where the Foreman builds its robots.',
+  guns: ['surveyor', 'spark'],
+  spare: { surveyor: 20, spark: 45, scatter: 18 },     // rounds in her pockets. Guns that are not listed never run out.
+  boxWait: 45,                   // seconds until an ammo box is full again
+  wind: 1,
+  steps: [
+    { objective: 0 },
+    { checkpoint: true, at: { x: RACE.from, z: 0, turn: WEST }, set: { buggy: { x: RACE.from, dir: -1, speed: 18 }, storm: { level: 0, at: -900 } } },
+    { race: 2900, goal: 100, task: 'Drive to the mine', pad: '[L] Steer  [R] Aim  [RT] Fire', keys: '[A D] Steer  [Left mouse] Fire' },
+    { say: [['Juno', 'Um, Wren? You\'ve got company. Bikes! Who gave robots bikes?']] },
+    { race: 2560, goal: 100, task: 'Shake off the bikes', pad: 'A red eye means it will ram. Shoot it, or bump it first', keys: 'A red eye means it will ram. Shoot it, or bump it first',
+      waves: [{ x: 2895, bikes: [{ from: [-42, -5] }] }, { x: 2790, bikes: [{ from: [-46, 6] }, { from: [-50, -7], not: 'easy' }] }],
+      lines: [{ x: 2680, say: [['Juno', 'Push them into the rocks! They drive like my uncle.']] }] },
+    { race: 2060, goal: 100, task: 'Shake off the bikes', pad: 'Hold [A] Boost', keys: 'Hold [Space] Boost',
+      waves: [{ x: 2540, bikes: [{ role: 'shoot', from: [-60, 4] }, { from: [-46, -6] }] },
+        { x: 2400, bikes: [{ from: [-46, 6] }, { from: [-52, -5] }] },
+        { x: 2260, say: [['Juno', 'That one\'s in front! It\'s dropping mines. Rude!']], bikes: [{ role: 'drop', from: [-40, 5] }, { from: [-55, 3], not: 'easy' }] },
+        { x: 2160, bikes: [{ from: [-45, -4] }, { role: 'shoot', from: [-60, 4], only: 'hard' }] }] },
+    { checkpoint: true, at: { x: 2050, z: 0, turn: WEST }, set: { buggy: { x: 2050, dir: -1, speed: 24 }, storm: { level: 0, at: -800 } } },
+    { race: 1160, goal: 100, task: 'Shake off the bikes', pad: 'Hold [Y] Look back', keys: 'Hold [F] Look back',
+      waves: [{ x: 2020, bikes: [{ from: [-44, 5] }, { from: [-48, -5] }] },
+        { x: 1880, bikes: [{ role: 'shoot', from: [-60, 5] }, { from: [-46, -6] }] },
+        { x: 1720, bikes: [{ role: 'drop', from: [-40, -5] }, { from: [-48, 6] }] },
+        { x: 1580, say: [['Foreman', 'You are fast, marksman. I made them faster.']], bikes: [{ from: [-44, 6] }, { from: [-50, -6] }, { role: 'shoot', from: [-62, 3], not: 'easy' }] },
+        { x: 1420, bikes: [{ role: 'drop', from: [-40, 4] }, { from: [-46, -5], not: 'easy' }, { from: [-52, 6], only: 'hard' }] },
+        { x: 1290, bikes: [{ role: 'shoot', from: [-58, -5] }, { from: [-46, 5] }] }],
+      lines: [{ x: 1790, say: [['Juno', 'You\'re halfway. I can hear my poor suspension from here.']] }] },
+    { checkpoint: true, at: { x: 1150, z: 0, turn: WEST }, set: { buggy: { x: 1150, dir: -1, speed: 24 }, storm: { level: 0, at: -700 } } },
+    { race: 330, goal: 100, task: 'Shake off the bikes', pad: 'Bikes in front of you break when you hit them', keys: 'Bikes in front of you break when you hit them',
+      waves: [{ x: 1120, bikes: [{ from: [-44, 5] }, { from: [-48, -5] }] },
+        { x: 1000, bikes: [{ role: 'drop', from: [-40, 3] }, { role: 'shoot', from: [-60, -4], not: 'easy' }] },
+        { x: 860, bikes: [{ from: [-44, 6] }, { from: [-46, -6] }, { from: [-54, 2], not: 'easy' }] },
+        { x: 700, bikes: [{ role: 'shoot', from: [-60, 4] }, { role: 'drop', from: [-42, -4] }] },
+        { x: 560, bikes: [{ from: [-44, 6] }, { from: [-46, -6] }, { role: 'shoot', from: [-60, 3], only: 'hard' }] }],
+      lines: [{ x: 640, say: [['Pip', 'I can see your lights! Please drive faster!']] }] },
+    { say: [['Juno', 'Okay, tiny problem. The bridge is gone. Hit the boost, and don\'t look down!']] },
+    { race: 112, goal: 100, task: 'Jump over the gap', pad: 'Hold [A] all the way up the ramp', keys: 'Hold [Space] all the way up the ramp' },
+    { say: [['Juno', 'Woo! Ha! Did you see that? Bikes can\'t jump!']] },
+    { park: true, task: 'Drive to the mine' },
+
+    { objective: 1 },
+    { checkpoint: true, at: STEP_OUT, set: { crate: 0, storm: { level: 0.42, at: -420 } } },
+    { card: ['The Old Mine', 'Find Pip'], storm: { level: 0.42, at: -420 }, say: [
+      ['Juno', 'The edge of the storm is already here. You won\'t see much, so listen for engines.'],
+      ['Juno', 'I left something in the long crate by the shed. In case of robots.']] },
+    { use: SCATTER, within: 2.6, seconds: 0.8, opens: true, sign: 'Crate', busy: 'Opening', task: 'Open the long crate', pad: 'Hold [X] at the crate', keys: 'Hold [E] at the crate' },
+    { give: 'scatter', say: [['Juno', 'The Scatter blaster! Wait until you can smell them. Then pull.']] },
+    { fight: true, task: 'Stop the bikes', pad: 'Step aside when they charge. Then shoot', keys: 'Step aside when they charge. Then shoot', storm: { level: 0.5 },
+      waves: [{ at: 1.5, bikes: [{ from: [60, 20] }, { from: [40, -50] }] }, { at: 9, bikes: [{ from: [-60, 20] }, { from: [70, -6], not: 'easy' }] }, { at: 17, bikes: [{ role: 'shoot', from: [-40, -56] }, { from: [40, 50] }, { from: [-70, 40], only: 'hard' }] }] },
+    { say: [['Pip', 'I\'m under the tanks! No, wait. I\'m behind the carts. I\'m the yellow one.']] },
+    { find: 0, task: 'Find Pip', pad: 'The storm hides robots. Listen!', keys: 'The storm hides robots. Listen!', storm: { level: 0.66 },
+      waves: [{ at: 1, scouts: [{ from: [-60, 40, 90], around: [-30, 9, 44], roam: [8, 2, 6], armed: true }] }, { at: 7, bikes: [{ from: [-80, 34] }] }] },
+    { say: [['Pip', 'You came! You really came! And you\'re much taller than I thought.'],
+            ['Pip', 'My friends are hiding too. Dot is by the old tower. Tuck is by the blue barrels.']] },
+    { checkpoint: true, at: { x: -12, z: 30, turn: WEST }, set: { crate: 1, found: 1, storm: { level: 0.66, at: -400 } } },
+    { find: 1, task: 'Find Dot', pad: 'The tower has a red light on top', keys: 'The tower has a red light on top',
+      waves: [{ at: 1, bikes: [{ from: [-100, -40] }, { from: [30, 0], not: 'easy' }] }, { at: 6, scouts: [{ from: [-120, 40, -90], around: [-72, 9, -34], roam: [7, 2, 7], armed: true }] }, { at: 14, bikes: [{ role: 'shoot', from: [-100, 20] }] }] },
+    { find: 2, task: 'Find Tuck', pad: 'Bikes that hit a wall are dizzy', keys: 'Bikes that hit a wall are dizzy', storm: { level: 0.85 },
+      waves: [{ at: 1, rollers: [{ from: [-100, 10], prey: 'wren' }, { from: [-30, 56], prey: 'wren', not: 'easy' }] }, { at: 5, bikes: [{ from: [-20, 40] }, { role: 'shoot', from: [-106, 50] }, { from: [-106, -10], only: 'hard' }] },
+        { at: 13, scouts: [{ from: [-150, 40, 80], around: [-94, 9, 48], roam: [6, 2, 6], armed: true }] }] },
+    { fight: true, task: 'Clear the yard', pad: '[B] Duck behind the walls', keys: '[C] Duck behind the walls' },
+    { say: [['Pip', 'That\'s Tuck! Now only Bean is left, deep in the tunnel. But it\'s full of water.'],
+            ['Juno', 'Then we need the pumps. The first one is stuck, because its valves are shut.'],
+            ['Juno', 'They\'re across the valley. Lucky you, the storm is taking a breath.']], storm: { level: 0.2 } },
+
+    { objective: 2 },
+    { checkpoint: true, at: { x: -84, z: 34, turn: 0.9 }, set: { crate: 1, found: 3, storm: { level: 0.2, at: -330 } }, wind: 2.3 },
+    { storm: { level: 0.16 }, wind: 2.3, go: { x: -50, z: -53 }, within: 5, sign: 'Lookout', task: 'Go to the north fence', pad: 'Click [L] Sprint', keys: '[Shift] Sprint',
+      ambush: [{ from: [-60, 40, -140], around: [-60, 13, -88], roam: [10, 3, 8], armed: true }] },
+    { say: [['Juno', 'See the red lights? Shoot all three. But look at the wind dial first. It\'s wild out there.']] },
+    { locks: true, task: 'Shoot the valves open', pad: 'Aim into the wind. Set zero with [\u25B2]', keys: 'Aim into the wind. Set zero with [\u25B2]',
+      waves: [{ at: 7, scouts: [{ from: [60, 40, -160], around: [-20, 13, -96], roam: [10, 3, 8], armed: true }] }, { at: 20, bikes: [{ from: [20, -50] }, { from: [-100, -50], not: 'easy' }] },
+        { at: 38, scouts: [{ from: [-160, 40, -160], around: [-90, 13, -92], roam: [9, 3, 8], armed: true }], bikes: [{ role: 'shoot', from: [20, -20] }] }, { at: 62, bikes: [{ from: [20, -50] }, { from: [-100, -30] }] }] },
+    { pump: 0, use: { x: PUMPS[0].x, z: PUMPS[0].z + 2 }, within: 2.6, seconds: 1.6, starts: true, sign: 'Pump', busy: 'Starting', task: 'Start the first pump', pad: 'Hold [X] at the pump', keys: 'Hold [E] at the pump' },
+    { say: [['Juno', 'One down! That sound is the most beautiful thing. Now the other one.'],
+            ['Juno', 'Um. The storm is done breathing. Hurry!']], storm: { level: 0.6 } },
+    { checkpoint: true, at: { x: -44, z: -40, turn: Math.PI }, set: { crate: 1, found: 3, pumps: 1, valves: false, storm: { level: 0.6, at: -300 } }, wind: 1.4 },
+    { pump: 1, use: { x: PUMPS[1].x, z: PUMPS[1].z - 2 }, within: 2.6, seconds: 1.6, sign: 'Pump', busy: 'Starting', task: 'Start the second pump', pad: 'Hold [X] at the pump', keys: 'Hold [E] at the pump',
+      ambush: [{ from: [-60, 40, 120], around: [-50, 10, 20], roam: [8, 2, 8], armed: true }], waves: [{ at: 3, bikes: [{ from: [0, 10] }, { from: [-100, 20], not: 'easy' }] }] },
+    { say: [['Juno', 'It needs a minute to drink all of that. Don\'t let them break it!']] },
+    { checkpoint: true, at: { x: -63, z: 41, turn: 0 }, set: { crate: 1, found: 3, pumps: 1, valves: false, storm: { level: 0.75, at: -290 } }, wind: 1.4 },
+    { defend: 70, guard: 'Pump', pump: 1, tough: 1.5, task: 'Protect the pump', pad: 'Stay close. You only see them late', keys: 'Stay close. You only see them late', storm: { level: 0.8 },
+      waves: [
+        { at: 2, bikes: [{ from: [-10, 50] }, { from: [-104, 20] }], scouts: [{ from: [-60, 40, 130], around: [-62, 10, 72], roam: [8, 2, 6], armed: true, prey: 'beacon' }] },
+        { at: 14, rollers: [{ from: [-12, 20], prey: 'beacon' }, { from: [-104, 30], prey: 'beacon' }], scouts: [{ from: [0, 40, 80], around: [-40, 9, 50], roam: [6, 2, 6], armed: true }] },
+        { at: 25, bikes: [{ role: 'shoot', from: [-20, -10] }, { from: [-90, -30] }, { from: [0, 30], only: 'hard' }] },
+        { at: 36, say: [['Foreman', 'This mine is mine.'], ['Juno', 'Was that a joke? Did it just make a joke?']], rollers: [{ from: [-70, -20], prey: 'beacon' }, { from: [-30, 0], prey: 'beacon' }, { from: [-100, 56], prey: 'beacon', not: 'easy' }], scouts: [{ from: [-120, 40, 100], around: [-86, 10, 58], roam: [7, 2, 6], armed: true, prey: 'beacon' }] },
+        { at: 48, bikes: [{ from: [-10, 50] }, { from: [-104, 10] }] },
+        { at: 57, rollers: [{ from: [-10, 34], prey: 'beacon' }, { from: [-104, 44], prey: 'beacon', not: 'easy' }], scouts: [{ from: [-60, 40, 130], around: [-62, 10, 72], roam: [8, 2, 6], armed: true, prey: 'beacon', not: 'easy' }] }] },
+    { say: [['Juno', 'The tunnel is dry! Go and get Bean.']] },
+    { find: 3, task: 'Get Bean out of the tunnel', pad: 'Follow the rails', keys: 'Follow the rails', storm: { level: 0.55 }, waves: [{ at: 2, bikes: [{ from: [-60, 10] }, { from: [-60, -40], not: 'easy' }] }] },
+
+    { objective: 3 },
+    { checkpoint: true, at: { x: -105.3, z: 4.3, turn: EAST }, set: { crate: 1, found: 4, pumps: 2, valves: false, storm: { level: 0.45, at: -260 } } },
+    { storm: { level: 0.45, at: -260, to: -118, speed: 7 }, say: [['Juno', 'Wren, look behind you. That\'s not a hill. That\'s the storm!']] },
+    { use: { x: PARK.x, z: PARK.z + 1.4 }, within: 3.6, seconds: 0.35, board: true, sign: 'Buggy', busy: 'Getting in', task: 'Run to the buggy', pad: 'Click [L] Sprint. Hold [X] to get in', keys: '[Shift] Sprint. Hold [E] to get in',
+      waves: [{ at: 1, bikes: [{ from: [-40, -20] }, { from: [-10, 30], not: 'easy' }] }] },
+    { checkpoint: true, at: { x: PARK.x + 2, z: 0, turn: EAST }, set: { buggy: { x: PARK.x + 2, dir: 1 }, ride: true, crate: 1, found: 4, pumps: 2, valves: false, storm: { level: 0.12, at: -75 } } },
+    { storm: { level: 0.12, at: -75 }, say: [['Pip', 'Everybody\'s in! Go, go, go!'], ['Juno', 'You know the way. And you know the jump!']] },
+    { race: 170, goal: RACE.home, flee: { easy: 23.5, normal: 25.5, hard: 27.5 }, task: 'Outrun the storm', pad: 'Hold [A] Boost over the gap', keys: 'Hold [Space] Boost over the gap' },
+    { race: RACE.home, goal: RACE.home, flee: { easy: 23.5, normal: 25.5, hard: 27.5 }, task: 'Outrun the storm', pad: 'Every bike you break fills the boost', keys: 'Every bike you break fills the boost',
+      waves: [{ x: 230, bikes: [{ from: [45, 6] }, { from: [60, -6] }] }, { x: 380, bikes: [{ role: 'drop', from: [40, 4] }, { from: [55, -5], not: 'easy' }] },
+        { x: 540, say: [['Pip', 'It\'s eating the road! Can it do that?']], bikes: [{ from: [-20, 6] }, { from: [55, -6] }] }, { x: 700, bikes: [{ role: 'shoot', from: [50, 5] }, { from: [60, -5] }] },
+        { x: 880, bikes: [{ role: 'drop', from: [40, -4] }, { from: [55, 6] }, { from: [60, -7], only: 'hard' }] }, { x: 1040, bikes: [{ from: [50, 6] }, { from: [60, -6] }, { role: 'shoot', from: [60, 0], not: 'easy' }] },
+        { x: 1190, bikes: [{ role: 'drop', from: [40, 3] }, { from: [58, -6], not: 'easy' }] }],
+      lines: [{ x: 1080, say: [['Juno', 'I can see you! Keep that pedal down!']] }] },
+    { storm: { to: -2000, speed: 60 }, calm: true, say: [
+      ['Juno', 'You did it! The storm is turning back. And my buggy is still in one piece! Mostly.'],
+      ['Pip', 'We found something in the tunnel, Wren. A map. It shows a factory. The lights are on.'],
+      ['Foreman', 'Bikes. Walkers. Scouts. I can make more every night. Can you?'],
+      ['Juno', 'Robots building robots. Okay. That\'s where we go next.']], wait: true },
   ],
 }];

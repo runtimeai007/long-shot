@@ -25,7 +25,7 @@ import { Wind } from './wind.js';
 import { Sound } from './sound.js';
 import { Rumble } from './rumble.js';
 import { Hud } from './hud.js';
-import { Hints } from './hints.js';
+import { Hints, writeHint } from './hints.js';
 import { Drones } from './drones.js';
 import { Rollers } from './rollers.js';
 import { Walkers } from './walkers.js';
@@ -35,12 +35,17 @@ import { Bolts } from './bolts.js';
 import { Vitals } from './vitals.js';
 import { Radio } from './radio.js';
 import { Markers } from './markers.js';
+import { Chasers } from './chasers.js';
+import { Driving } from './driving.js';
+import { Glide } from './glide.js';
+import { Intro } from './intro.js';
 import { Mission } from './mission.js';
 import { MISSIONS, COMING } from '../data/missions.js';
 import { ENEMIES, LEVELS, WREN } from '../data/enemies.js';
 import { VOICES } from '../data/voices.js';
 import { RANKS } from '../data/ranks.js';
 import { WEAPONS } from '../data/weapons.js';
+import { BUGGY } from '../data/mine.js';
 
 const STEP = 1 / 120;             // physics runs 120 small steps per second
 const LONGEST_FRAME = 0.1;        // after a freeze, do not try to catch up all at once
@@ -62,11 +67,14 @@ const targets = new Targets(world.scene);         // these stay at the outpost
 const drones = new Drones(world.stage, world);
 const rollers = new Rollers(world.stage, world);
 const walkers = new Walkers(world.stage, world);
-const robots = new Robots(drones, rollers, walkers, world);
+const chasers = new Chasers(world.stage, world);
+const robots = new Robots(drones, rollers, walkers, chasers, world);
 const stealth = new Stealth(walkers, world);
 const aimHelp = new AimHelp(robots, world);
 const bolts = new Bolts(world.stage, world);
 const bullets = new Bullets(world.stage, world, targets, robots);
+const drive = new Driving(camera, player, world, bullets);
+const glide = new Glide(camera);
 const effects = new Effects(world.stage);
 const casings = new Casings(world.stage);
 const arms = new Arms(camera, progress);
@@ -80,6 +88,7 @@ const hints = new Hints(buttons);
 const vitals = new Vitals();
 const radio = new Radio(settings, sound);
 const markers = new Markers(camera);
+const intro = new Intro(camera, world, radio);
 let mission = null;               // null on the practice range
 let shaking = 0;                  // seconds of camera shake left
 const learned = { scoped: false, shots: 0, zoomed: false, dialed: false, swapped: false };
@@ -152,6 +161,7 @@ for (const [id, { weapon, model }] of Object.entries(arms.list)) {
       casings.throw(from, vel, player.pos.y, weapon.data.round);
     }
   };
+  weapon.on.dry = () => { sound.dryClick(); hud.toast('Out of ammo!', false); };
   weapon.on.dial = () => sound.dial();
   weapon.on.heartbeat = () => { sound.heartbeat(); rumble.play(0.28, 0.05, 90); };
 }
@@ -180,7 +190,7 @@ bullets.onRobotHit = (report) => {
   const { target, point, distance, broke, first } = report, pan = panOf(point);
   effects.sparks(point, distance);
   if (target.kind === 'lock') { effects.burst(target.center, distance); sound.clunk(distance, pan); sound.clank(distance, pan); rumble.play(0.5, 0.5, 180); }
-  else if (broke && target.isRoller) { /* the blast below takes care of it */ }
+  else if (broke && (target.isRoller || target.isMine)) { /* the blast below takes care of it */ }
   else if (broke) { effects.burst(target.center, distance); sound.burst(distance, pan); rumble.play(0.45, 0.6, 160); }
   else if (first) { sound.clank(distance, pan); rumble.play(0.1, 0.4, 70); }
   mission?.robotHit(distance, broke, report.area, target);
@@ -191,13 +201,13 @@ bullets.onMiss = (report) => {
   mission?.shotMissed(report.aimedAt);
   const { aimedAt: near, passed } = report;
   // A stream of misses would keep a scout dodging forever, so it only does that for single shots.
-  if (near?.isDrone && passed && !arms.weapon.data.steadyHits && Math.hypot(passed.up, passed.right) < 3) near.dodge();
+  if (near?.isDrone && passed && !held().data.steadyHits && Math.hypot(passed.up, passed.right) < 3) near.dodge();
   if (report.point) {
     effects.dust(report.point, report.distance);
     sound.dirt(report.distance, panOf(report.point));
     stealth.impact(report.point);
   }
-  if (!arms.weapon.data.scouts) hud.miss(report);   // the fast guns miss too often to explain each one
+  if (!drive.active && !arms.weapon.data.scouts) hud.miss(report);   // the fast guns miss too often to explain each one
 };
 
 drones.on.chirp = (drone) => sound.chirp(farFrom(drone.center), panOf(drone.center));
@@ -246,6 +256,83 @@ rollers.on.reached = (roller) => {
 rollers.on.beep = (roller, near) => sound.beep(farFrom(roller.center), panOf(roller.center), near);
 rollers.on.bump = (roller) => { effects.dust(roller.center, 60); sound.crash(farFrom(roller.center), panOf(roller.center)); };
 
+// ---------- The buggy and the bikes ----------
+const held = () => (drive.active ? drive.gun : arms.weapon);
+drive.on.shot = (from, dir, data) => {
+  bullets.fire(from, dir, data, aimedAt(from, dir));
+  mission?.shotFired();
+  sound.pulse(drive.gun.heat);
+  if (drive.gun.heat > 0.7) sound.tick();
+  const { strong, weak, ms } = data.rumble;
+  rumble.play(strong, weak, ms);
+};
+drive.gun.on.step = () => {};
+drive.getIn = () => { glide.start(1.1); arms.hide(); drive.align(); };
+function wireBuggy(buggy) {
+  Object.assign(buggy.on, {
+    crash(into, kind, point) {
+      const hard = Math.min(1, into / 24);
+      sound.crunch(hard); rumble.play(0.4 + hard * 0.6, 0.6, 200 + hard * 250);
+      shaking = Math.max(shaking, 0.2 + hard * 0.6);
+      effects.sparks(puff.copy(point), 5); effects.dust(puff.copy(point), 6);
+      if (kind !== 'side' || into > 9) vitals.hit(Math.max(0, into - 3) * BUGGY.crash * (kind === 'side' ? 0.5 : 1), point);
+    },
+    land(hard) { sound.thud(hard); rumble.play(0.3 + hard * 0.6, 0.3, 180); effects.dust(buggy.center, 8); },
+    fell() { sound.crunch(1); mission?.fail('Too slow for the jump. Boost all the way up the ramp.'); },
+    smash(barrel, push) { world.smash(barrel, push); sound.crunch(0.25); rumble.play(0.3, 0.4, 120); },
+    slide() { sound.setLoop('skid', 0.3); },
+    stopped(at) {
+      glide.start(1.5);
+      player.wide = 0;
+      player.place(at.x, world.groundAt(at.x, at.z), at.z, at.turn);
+      arms.reset(); arms.carry(mission?.data.spare);
+    },
+  });
+  world.on.barrel = (point) => { sound.crash(farFrom(point), panOf(point)); effects.dust(point, 10); };
+  world.on.steam = (point) => { if (farFrom(point) < 60) effects.steam(puff.copy(point).add({ x: 0.6, y: 1.2, z: 0 }), { x: 0.2, y: 1.6, z: 0 }); };
+}
+const bikeHurts = (damage, from, hard) => { vitals.hit(damage, from); sound.crunch(hard, panOf(from)); rumble.play(0.8, 0.7, 260); shaking = Math.max(shaking, 0.5); };
+Object.assign(chasers.on, {
+  rev: (bike) => sound.rev(farFrom(bike.center), panOf(bike.center)),
+  charge: (bike) => sound.charge(farFrom(bike.center), panOf(bike.center)),
+  fire: (bike, from, dir) => { bolts.fire(from, dir, bike.data); sound.bolt(farFrom(from), panOf(from)); },
+  rammed: (bike, damage) => { bikeHurts(damage, bike.center, 0.5); effects.sparks(bike.center, 6); },
+  gored: (bike, damage) => bikeHurts(damage, bike.center, 0.7),
+  bumped: (bike) => { sound.crunch(0.35, panOf(bike.center)); effects.sparks(bike.center, 6); rumble.play(0.35, 0.4, 120); },
+  broken(bike, bumped) {
+    const far = farFrom(bike.center);
+    effects.burst(bike.center, far);
+    if (world.buggy.driving) world.buggy.boost = Math.min(1, world.buggy.boost + BUGGY.boostGift);
+    if (!bumped) return;                             // a bullet makes its own noise
+    sound.burst(far, panOf(bike.center)); rumble.play(0.5, 0.6, 180);
+    mission?.robotHit(0, true, 'body', bike);
+    hud.robotHit({ target: bike, broke: true, area: 'body', distance: far });
+  },
+  blast: (mine) => explode({ center: mine.center, data: {}, big: false }),
+  mined: (mine, damage) => vitals.hit(damage, mine.center),
+  beep: (mine, near) => sound.beep(farFrom(mine.center), panOf(mine.center), near),
+  smoke: (point) => effects.smoke(point),
+  crash: (point) => { effects.dust(point, farFrom(point) * 0.5); sound.crash(farFrom(point), panOf(point)); },
+});
+// Dust behind the wheels, and the sounds that follow the buggy, the bikes and the storm
+let puffWait = 0;
+function rideAlong(dt) {
+  const { buggy, storm } = world;
+  if (!buggy) return;
+  const target = drive.active ? buggy.center : chest.set(player.pos.x, player.pos.y + 1, player.pos.z);
+  chasers.update(dt, target, puff.set(player.speed.x, 0, player.speed.z));
+  sound.setEngine(buggy.driving ? buggy : null);
+  let near = null, gap = 90;
+  for (const bike of chasers.list) { const far = farFrom(bike.center); if (far < gap) { gap = far; near = bike; } }
+  sound.setBikes(near ? 1 / (1 + (gap / 16) ** 2) : 0, near ? near.pace : 0, near ? panOf(near.center) : 0);
+  sound.setStorm(Math.min(1, storm.thick / 0.03));
+  if ((puffWait -= dt) > 0) return;
+  puffWait = 0.05;
+  const kick = (x, z, y, amount) => { if (Math.random() < amount) effects.dust(new Vector3(x, y + 0.2, z), 7); };
+  if (buggy.driving && buggy.air < 0.05) for (const s of [-0.8, 0.8]) kick(buggy.pos.x + Math.sin(buggy.turn) * 1.5 + Math.cos(buggy.turn) * s, buggy.pos.z + Math.cos(buggy.turn) * 1.5 - Math.sin(buggy.turn) * s, buggy.pos.y, 0.25 + buggy.sliding * 0.15);
+  for (const bike of chasers.list) if (bike.pace > 9 && farFrom(bike.center) < 60) kick(bike.center.x - Math.sin(bike.turn), bike.center.z - Math.cos(bike.turn), bike.center.y - 0.7, 0.3);
+}
+
 bolts.on.wren = (damage, from) => vitals.hit(damage, from);
 bolts.on.friend = (damage, point) => { effects.splash(point); sound.splash(farFrom(point), panOf(point)); mission?.friendHit(damage, true); };
 bolts.on.wall = (point) => { effects.splash(point); sound.splash(farFrom(point), panOf(point)); };
@@ -260,7 +347,7 @@ vitals.on.hit = (from, shielded) => {
 };
 vitals.on.broken = () => sound.shieldBroken();
 vitals.on.charging = () => sound.shieldCharging();
-vitals.on.down = () => mission?.fail('Shot down. Duck behind a wall and let your shield fill up.');
+vitals.on.down = () => mission?.fail(drive.active ? 'The buggy fell apart. Shoot the bikes that flash, or bump them off the road.' : 'Shot down. Duck behind a wall and let your shield fill up.');
 
 // Where a robot goes or shoots: Wren's chest, or the thing she protects
 const chest = new Vector3();
@@ -278,7 +365,7 @@ function preyOf(robot) {
 const look = new Vector3(), far = new Vector3();
 let range = 0, rangeWait = 0;
 function measure(dt) {
-  const { weapon } = arms;
+  const weapon = held();
   rangeWait -= dt;
   if (!weapon.scoped || rangeWait > 0) return;
   rangeWait = 0.12;
@@ -301,7 +388,10 @@ function clearAll(place = 'outpost') {
   trying = '';
   robots.clear(); stealth.clear(); bolts.clear(); bullets.clear(); radio.clear();
   vitals.refill();
-  arms.reset();
+  arms.reset(); arms.carry();
+  intro.stop(); glide.stop();
+  player.wide = 0;
+  for (const name of Object.keys(sound.loops || {})) sound.setLoop(name, 0);
   shaking = 0;
   wind.strength = 1;
   world.reset();
@@ -314,6 +404,7 @@ function clearAll(place = 'outpost') {
   rollers.data = ENEMIES.roller;
   rollers.bigData = ENEMIES.bigRoller;
   walkers.data = ENEMIES.walker;
+  chasers.data = ENEMIES.chaser;
   trainWait = 0;
   arms.rifle.model.sock.visible = false;
   sound.setHum(0);
@@ -339,12 +430,15 @@ function train(dt) {
 // ---------- Going to another place ----------
 function arrive(place) {
   if (place === 'mountain') walkers.load();
+  if (place === 'mine') chasers.load();
   world.go(place);
+  if (world.buggy) wireBuggy(world.buggy);
   graphics.apply();                                  // light, shadows and detail for this place
 }
 // The first visit takes a few seconds, because the land has to be made and its models loaded.
-async function travel(place) {
+async function travel(place, name = '') {
   if (world.has(place)) return;
+  $('travel-to').textContent = name ? `On the way to ${name}...` : 'On the way...';
   $('travel').hidden = false;
   await new Promise((ok) => { requestAnimationFrame(() => requestAnimationFrame(ok)); });
   const loaded = new Promise((ok) => { whenLoaded = ok; setTimeout(ok, 15000); });
@@ -358,8 +452,9 @@ async function travel(place) {
 let whenLoaded = null;
 
 // saved: a checkpoint from an earlier visit, to go on from there
-function startMission(data, level = settings.get('level'), saved = null) {
-  if (!world.has(data.place)) return travel(data.place).then(() => startMission(data, level, saved));
+// flight: show the place first. The checks leave it out.
+function startMission(data, level = settings.get('level'), saved = null, flight = false) {
+  if (!world.has(data.place)) return travel(data.place, data.intro.place).then(() => startMission(data, level, saved, flight));
   clearAll(data.place);
   arms.rifle.model.sock.visible = !!data.quiet;
   arms.carried = [...data.guns];
@@ -367,8 +462,9 @@ function startMission(data, level = settings.get('level'), saved = null) {
   rollers.data = { ...ENEMIES.roller, ...LEVELS[level].roller };
   rollers.bigData = { ...ENEMIES.bigRoller, ...LEVELS[level].bigRoller };
   walkers.data = { ...ENEMIES.walker, ...LEVELS[level].walker };
+  chasers.data = { ...ENEMIES.chaser, ...LEVELS[level].chaser };
   vitals.data = { ...WREN, ...LEVELS[level].wren };
-  mission = new Mission(data, { level, player, arms, weapon: arms.rifle.weapon, targets, robots, walkers, stealth, bolts, bullets, radio, world, wind, vitals, sound,
+  mission = new Mission(data, { level, player, arms, weapon: arms.rifle.weapon, targets, robots, walkers, stealth, bolts, bullets, radio, world, wind, vitals, sound, drive,
     shake(seconds) { shaking = seconds; rumble.play(0.9, 0.6, seconds * 700); } });
   mission.on.checkpoint = () => hud.toast('Checkpoint', true);
   mission.on.save = (spot) => progress.keepCheckpoint(data.id, level, data.steps.length, spot);
@@ -379,16 +475,22 @@ function startMission(data, level = settings.get('level'), saved = null) {
     sound.chime();
     hud.toast(`New gun: ${WEAPONS[id].name}`, true);
   };
+  mission.on.card = (place, note) => intro.showCard(place, note, 3.6);
+  mission.on.box = () => { sound.ammoBox(); hud.toast('Ammo filled up', true); };
+  mission.on.stones = () => { vitals.hit(LEVELS[level].stones, { x: player.pos.x - 5, y: 0, z: player.pos.z }); shaking = Math.max(shaking, 0.5); };
   mission.on.tooSlow = () => { hud.toast('Too slow. Again!', false); sound.shieldBroken(); };
   mission.on.failed = (reason) => finish({ won: false, reason, data });
   mission.on.done = (result) => {
     const gained = progress.finishMission(data.id, level, result);
-    finish({ won: true, result, data, gained, best: progress.mission(data.id), level: LEVELS[level].label });
+    finish({ won: true, result, data, next: nextOf(data), gained, best: progress.mission(data.id), level: LEVELS[level].label });
   };
-  if (saved) mission.resume(saved);
+  if (saved) mission.resume(saved); else mission.next();      // straight to the first checkpoint, where everything is in place
   play();
+  if (flight && !saved) { intro.start(data.intro, () => { glide.start(1.3); input.clear(); }); arms.hide(); } else if (flight) intro.showCard(data.intro.place, data.objectives[mission.objective], 4);
   if (sound.ctx) for (const text of linesOf(data)) if (VOICES[text]) sound.loadVoice(VOICES[text].file);
 }
+
+const nextOf = (data) => MISSIONS[MISSIONS.indexOf(data) + 1];
 
 function finish(outcome) {
   stopPlaying();
@@ -441,7 +543,7 @@ function quit() {
 // Goes on where the player stopped: at the last checkpoint, or in the mission list.
 function goOn() {
   const spot = progress.checkpointIn(MISSIONS);
-  if (spot) startMission(spot.data, spot.level, spot.saved); else openMissions();
+  if (spot) startMission(spot.data, spot.level, spot.saved, true); else openMissions();
 }
 function newGame() {
   progress.erase();
@@ -521,11 +623,12 @@ $('btn-set-controls').addEventListener('click', () => openControls(true));
 $('btn-controls').addEventListener('click', () => openControls(false));
 $('btn-buttons-reset').addEventListener('click', () => controls.reset());
 $('btn-controls-back').addEventListener('click', back);
-$('btn-begin').addEventListener('click', () => startMission(ui.briefed));
+$('btn-begin').addEventListener('click', () => startMission(ui.briefed, undefined, null, true));
+$('btn-next').addEventListener('click', () => { const next = nextOf(mission.data); clearAll(world.name); ui.showBriefing(next); });
 $('btn-brief-back').addEventListener('click', back);
 $('btn-checkpoint').addEventListener('click', retry);
 $('btn-retry').addEventListener('click', retry);
-$('btn-again').addEventListener('click', () => startMission(mission.data));
+$('btn-again').addEventListener('click', () => startMission(mission.data, undefined, null, true));
 $('btn-end-menu').addEventListener('click', quit);
 $('btn-end-bench').addEventListener('click', () => { clearAll(); openBench(); });
 $('btn-quit').addEventListener('click', quit);
@@ -562,12 +665,11 @@ let leftover = 0;
 // Moves the whole game forward a little. The checks also use this to play without drawing.
 function tick(dt, actions) {
   if (mission?.usable) actions.reload = false;       // the same button is used for the beacon
-  player.look(actions, dt);
-  arms.update(dt, actions, player);
-  const { weapon } = arms;
+  const driving = drive.active;
+  if (driving) { player.wide = 1.3; drive.update(dt, actions); } else { player.look(actions, dt); arms.update(dt, actions, player); }
   leftover += dt;
   while (leftover >= STEP) {
-    player.step(actions, STEP);
+    if (drive.active) drive.step(STEP); else player.step(actions, STEP);
     bullets.step(STEP, wind);
     casings.step(STEP);
     leftover -= STEP;
@@ -578,15 +680,17 @@ function tick(dt, actions) {
   world.move(dt);
   drones.update(dt, preyOf);
   rollers.update(dt, preyOf);
+  rideAlong(dt);
   walkers.update(dt, { ...player.pos, height: player.height, crouching: player.crouching, vx: player.speed.x, vz: player.speed.z });
   stealth.update(dt, player);
-  if (actions.mark && stealth.mark(camera.position, camera.getWorldDirection(look), weapon.scoped ? 0.02 : 0.06)) { sound.marked(); learned.marked = true; }
+  if (actions.mark && stealth.mark(camera.position, camera.getWorldDirection(look), held().scoped ? 0.02 : 0.06)) { sound.marked(); learned.marked = true; }
   bolts.update(dt, player);
   effects.update(dt, wind);
   bullets.fadeTrails(dt);
   shaking = Math.max(0, shaking - dt);
+  const weapon = held();
   measure(dt);
-  steam(dt);
+  if (!driving) steam(dt);
   hud.update(dt, { weapon, wind, player, range });
 
   // The bridge groans while it comes down.
@@ -619,7 +723,7 @@ let signs = [];
 
 // The gun's sway and kick, plus a shake when something big happens
 function shaken() {
-  const { weapon } = arms;
+  const weapon = held();
   if (shaking <= 0) return weapon.offset;
   const size = Math.min(1, shaking) * 0.006, t = performance.now() / 1000;
   return { up: weapon.offset.up + Math.sin(t * 61) * size, side: weapon.offset.side + Math.sin(t * 47 + 1) * size };
@@ -661,21 +765,33 @@ function frame(now) {
 
   if (input.playing) {
     $('mouse-hint').hidden = input.device === 'pad' || input.mouseLocked;
-    const actions = input.readActions({ scoped: arms.weapon.aiming, aimScale: arms.weapon.aimScale });
-    aimHelp.apply(actions, player, camera.position, input.device === 'pad' && settings.get('aimHelp') && arms.weapon.data.aimHelp);
-    tick(dt, actions);
+    const gun = held(), actions = input.readActions({ scoped: gun.aiming, aimScale: gun.aimScale });
+    if (intro.on) {                                  // the mission starts when the camera has landed
+      writeHint($('skip'), input.device === 'pad' ? '[A] Skip' : '[Space] Skip');
+      radio.update(dt);
+      if (actions.skip) intro.skip();
+    } else {
+      aimHelp.apply(actions, player, camera.position, input.device === 'pad' && settings.get('aimHelp') && gun.data.aimHelp);
+      tick(dt, actions);
+    }
+    intro.update(dt);
   }
-  const { weapon } = arms;
-  const scenic = ui.screen === 'end' || (!mission && !onRange);
-  if (scenic) world.scenic(now / 1000, camera); else player.placeCamera(leftover / STEP, shaken());
-  if (camera.fov !== weapon.fov) {
-    camera.fov = weapon.fov;
+  const weapon = held(), scenic = ui.screen === 'end' || (!mission && !onRange), driving = drive.active;
+  let fov = driving && !scenic ? drive.fov : weapon.fov;
+  if (scenic) world.scenic(now / 1000, camera);
+  else if (intro.on) fov = intro.place();
+  else {
+    if (driving) drive.place(leftover / STEP, shaken()); else player.placeCamera(leftover / STEP, shaken());
+    fov = glide.apply(input.playing ? dt : 0, fov);
+  }
+  if (camera.fov !== fov) {
+    camera.fov = fov;
     camera.near = weapon.scoped ? 1 : 0.05;          // sharper sorting of far things through the scope
     camera.updateProjectionMatrix();
   }
-  if (input.playing) markers.update(signs, weapon.scoped);
+  if (input.playing) markers.update(intro.on ? [] : signs, weapon.scoped);
   if (ui.screen !== 'bench') arms.draw(input.playing ? dt : 0, player);
-  if (scenic) arms.hide();
+  if (scenic || driving || intro.on || glide.on && glide.time < glide.total * 0.75) arms.hide();
   scopeView.update(weapon);
   world.update(input.playing ? dt : dt * 0.3, camera, wind, canvas.height);
   graphics.setScoped(weapon.scoped);
@@ -698,10 +814,11 @@ function warmUp() {
   const { x, y, z } = world.spawn, only = { from: [x, y + 14, z], around: [x, y + 14, z], roam: [1, 1, 1] };
   drones.add(only);
   if (!onOutpost()) rollers.add({ from: [x, z] });
+  if (world.buggy) { chasers.add({ role: 'shoot', from: [x + 6, z] }); chasers.dropMine(x + 5, z); world.buggy.flare = 0.5; world.buggy.move(0); effects.blast(puff.set(x, y + 20, z), 200, false); }
   if (world.name === 'mountain') for (const state of ['patrol', 'look', 'hunt']) walkers.add({ walk: [[x + 8, z]] }).change(state);
   graphics.prepare(bench);
   robots.clear();
 }
 DefaultLoadingManager.onLoad = begin;
-window.game = { walkers, stealth, player, input, settings, graphics, ui, bullets, targets, wind, sound, rumble, rollers, robots, aimHelp, arms, progress, buttons, bench, benchPage, music, casings, world, camera, drones, bolts, vitals, radio, tick, startRange, startMission, missions: MISSIONS, get mission() { return mission; }, get weapon() { return arms.weapon; }, get rifle() { return arms.rifle.model; } };   // for tests and the browser console
+window.game = { chasers, drive, intro, glide, walkers, stealth, player, input, settings, graphics, ui, bullets, targets, wind, sound, rumble, rollers, robots, aimHelp, arms, progress, buttons, bench, benchPage, music, casings, world, camera, drones, bolts, vitals, radio, tick, startRange, startMission, missions: MISSIONS, get mission() { return mission; }, get weapon() { return arms.weapon; }, get rifle() { return arms.rifle.model; } };   // for tests and the browser console
 requestAnimationFrame(frame);

@@ -61,7 +61,7 @@ export class Bolts {
     const offer = (part, kind, friend) => { if (part !== null && (!best || part < best.part)) best = { part, kind, friend }; };
     offer(this.world.groundHit(a, b), 'wall');
     for (const box of this.world.solids) if (!box.soft) offer(crossBox(a, b, box), 'wall', box.friend);   // the beacon, or a hauler
-    const { x, y, z } = player.pos, r = 0.38;
+    const { x, y, z } = player.pos, r = player.wide || 0.38;   // wider in the buggy
     offer(crossBox(a, b, { min: { x: x - r, y, z: z - r }, max: { x: x + r, y: y + player.height, z: z + r } }), 'wren');
     return best;
   }

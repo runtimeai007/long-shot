@@ -16,7 +16,9 @@ export function skyCode(look) {
       float s = max(dot(d, ${vec(sun)}), 0.0);
       float s4 = s * s * s * s;
       return c + ${vec(look.glow)} * (s4 * s4 * 0.55);
-    }`;
+    }
+    // How bright flying sand is in a direction: brighter toward the sun and higher up
+    float sandLight(vec3 d) { float s = max(dot(d, ${vec(sun)}), 0.0); return 0.72 + 0.4 * s * s * s + 0.35 * max(d.y, 0.0); }`;
 }
 
 // Replaces the plain fog in Three.js for every material. Each place has its own air, so a material that
@@ -50,5 +52,6 @@ export function useAir(look) {
       vec3 airDir = vAir / max(airFar, 0.001);
       airDir.y = max(airDir.y, 0.015);
       gl_FragColor.rgb = mix(gl_FragColor.rgb, airColor(airDir), airLost);
+      ${look.storm ? '// Flying sand on top of that. js/storm.js changes how thick it is while playing.\n gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * sandLight(airDir), 1.0 - exp(-airFar * fogDensity));' : ''}
     #endif`;
 }

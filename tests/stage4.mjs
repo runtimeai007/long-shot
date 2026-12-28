@@ -20,7 +20,7 @@ if (part === 'mission') {
   check('a decent player finishes the mission', run.screen === 'end' && (await page.textContent('#end-stamp')) === 'Complete', run);
   check('missed shots cost the star', run.score.misses > 0 && !(await page.evaluate(() => document.querySelector('#end-stars li:nth-child(2)').classList.contains('won'))), run);
   await page.waitForTimeout(300); await shot('s4-end');
-  await tap(0); await frames(3);
+  await goDown('btn-again'); await tap(0); await frames(3); await tap(0); await frames(6);      // and A skips the flight
   check('play again starts over', (await state()).playing && await page.evaluate(() => game.mission.index < 5 && game.mission.score.shots === 0));
   const best = await page.evaluate(() => play({ skill: 1, seed: 9 })); await frames(5);
   console.log('      perfect player:', JSON.stringify({ ...best, log: 0 }));
@@ -29,7 +29,7 @@ if (part === 'mission') {
   const normal = await page.evaluate(() => { game.settings.set('level', 'normal'); game.startMission(game.missions[0]); return play({ skill: 0.9, seed: 3 }); }); await frames(5);
   console.log('      good player on normal:', JSON.stringify({ ...normal, log: 0 }));
   check('a good player can beat normal', normal.screen === 'end' && (await page.textContent('#end-stamp')) === 'Complete', normal);
-  await tap(13); await tap(13); await tap(0);
+  await goDown('btn-end-menu'); await tap(0);
   check('back to the menu', (await state()).screen === 'menu');
   await goDown('btn-missions'); await tap(0); await goDown('btn-range'); await tap(0);
   await frames(5);
@@ -154,7 +154,8 @@ if (part === 'screens') {
   await page.waitForTimeout(900);
   check('radio subtitle is shown', (await page.textContent('#subtitle')).startsWith('Juno'), await page.textContent('#subtitle'));
   await tap(9); await tap(9); await page.waitForTimeout(300);
-  check('a radio line starts again after a pause', (await page.textContent('#subtitle')).includes('Morning, Wren'));
+  check('a radio line starts again after a pause', (await page.textContent('#subtitle')).includes('Good morning, moon'));      // the flight over the outpost, at the start
+  await tap(0); await frames(6);                     // A skips it
   await page.evaluate(() => { game.radio.clear(); play({ until: () => game.mission.step?.task?.includes('before the alarm') }); });
   await page.evaluate(() => { play({ idle: true, seconds: 14 }); }); await frames(4); await shot('s4-scouts');
   check('signs show the scouts', (await page.locator('.marker:not([hidden])').count()) >= 2);

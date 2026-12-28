@@ -11,6 +11,7 @@ export class Weapon {
     this.data = data;
     this.camera = camera;
     this.ammo = data.magazine;
+    this.spare = Infinity;        // rounds Wren carries besides those in the gun. A mission can limit them.
     this.zoomStep = 0;
     this.zero = data.zero.start;
     this.raise = 0;               // 0 = at the hip, 1 = looking through the scope
@@ -27,7 +28,7 @@ export class Weapon {
     this.kick = { up: 0, side: 0, upSpeed: 0, sideSpeed: 0 };
     this.swayUp = this.swaySide = 0;
     this.offset = { up: 0, side: 0 };                 // added to where the camera points, in radians
-    this.on = { fire() {}, step() {}, dial() {}, heartbeat() {} };
+    this.on = { fire() {}, step() {}, dial() {}, heartbeat() {}, dry() {} };
   }
 
   // New numbers after a visit to the workbench
@@ -101,17 +102,20 @@ export class Weapon {
       if (job.time < at || job.done.has(step)) continue;
       job.done.add(step);
       // Rounds only count once the gun is really ready: magazine in, and bolt closed if it was open.
-      if (step === job.full) this.ammo = this.data.magazine;
-      if (step === 'shellIn') this.ammo++;
+      if (step === job.full) this.load(this.data.magazine - this.ammo);
+      if (step === 'shellIn') this.load(1);
       this.on.step(step, job);
     }
     if (job.time < job.total) return;
     this.job = null;
     // Loading by hand: one shell after another, until the gun is full or Wren wants to shoot.
-    if (job.move === 'open' || job.move === 'load') this.start('reload', this.ammo < this.data.magazine && !this.enough ? 'load' : this.wasEmpty ? 'closeEmpty' : 'close');
+    if (job.move === 'open' || job.move === 'load') this.start('reload', this.ammo < this.data.magazine && !this.enough && this.spare > 0 ? 'load' : this.wasEmpty ? 'closeEmpty' : 'close');
     // The next move starts right where this one ended, so the hands keep going.
     if (this.job) this.job.time = job.time - job.total;
   }
+
+  // Takes rounds from Wren's pockets, as far as there are any
+  load(count) { const taken = Math.min(count, this.spare); this.ammo += taken; this.spare -= taken; }
 
   // Guns that shoot fast get hot. Too hot, and Wren has to open the vents and wait.
   cool(dt) {
@@ -157,7 +161,7 @@ export class Weapon {
   fire() {
     const { recoil, hipSpreadMils, aimSpreadMils = 0 } = this.data;
     const spread = (this.aiming ? aimSpreadMils : hipSpreadMils) + this.heat * (this.data.heat?.spreadMils || 0);
-    this.ammo--;
+    if (!this.data.endless) this.ammo--;
     this.rested = 0;
     if (this.data.heat) this.heat = Math.min(1, this.heat + this.data.heat.shot);
     const aim = new Vector3(0, 0, -1);
@@ -181,6 +185,7 @@ export class Weapon {
 
   startReload() {
     const { moves } = this.data;
+    if (this.spare <= 0) { this.on.dry(); this.job = { kind: 'pause', move: '', time: 0, total: 0.4, steps: {}, done: new Set() }; return; }
     this.wasEmpty = this.ammo === 0;
     this.enough = false;
     // An empty rifle still has the last fired case inside, so the bolt must be opened first.

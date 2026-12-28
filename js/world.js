@@ -1,16 +1,18 @@
 // The places in the game. Each has its own land, sky, buildings and light.
 // The world always shows one of them, and everything else asks the world where the ground and walls are.
 import * as THREE from 'three';
-import { DUSK, GOLDEN, SUNRISE } from '../data/looks.js';
+import { DUSK, DUST, GOLDEN, SUNRISE } from '../data/looks.js';
 import { FIRING_LINE } from '../data/range.js';
 import { useAir } from './atmosphere.js';
 import { makeSky } from './sky.js';
-import { flatness, makeTerrain, outpostMap, canyonMap, mountainMap } from './terrain.js';
+import { flatness, makeTerrain, outpostMap, canyonMap, mineMap, mountainMap } from './terrain.js';
 import { makeOutpost } from './outpost.js';
 import { makeCanyon } from './canyon.js';
 import { makeMountain } from './mountain.js';
+import { makeMine } from './mine.js';
 import { makeRocks, makeDust } from './scenery.js';
 import { CAMP, PATH, nearest, onPath } from '../data/mountain.js';
+import * as MINE from '../data/mine.js';
 import { backEdge, frontEdge, roadZ, START, WALK, ledgeHeight, CHASM } from '../data/canyon.js';
 
 function loadTexture(file, isColor) {
@@ -42,8 +44,8 @@ function makePlace({ look, map, light, stones, build }) {
   sun.shadow.autoUpdate = false;
   scene.add(sun, sun.target, new THREE.HemisphereLight(new THREE.Color(...look.skyFill), new THREE.Color(...look.groundFill), look.fillPower));
 
-  const built = build(scene, terrain);
-  const { rocks, material: rockLook } = makeRocks(scene, terrain, textures, built.solids, { color: look.boulder, ...stones });
+  const built = build(scene, terrain, look, sky);
+  const { rocks, pebbles, material: rockLook } = makeRocks(scene, terrain, textures, built.solids, { color: look.boulder, ...stones });
   const dust = makeDust(scene, look.dust);
   return {
     move() {},                                       // things that move while playing
@@ -70,8 +72,13 @@ function makePlace({ look, map, light, stones, build }) {
       }
     },
     update(dt, camera, wind, pixelsHigh) {
+      if (map.long) {                                // the mine: things too far away to see through the dust are not drawn
+        const { x } = camera.position;
+        for (const mesh of pebbles) mesh.visible = x < 600;
+        for (const tile of terrain.group.children) if (tile.geometry?.boundingBox) tile.visible = x > 110 || tile.geometry.boundingBox.min.x < x + 1200;
+      }
       sky.update(dt, camera);
-      built.update(dt);
+      built.update(dt, camera, wind);
       dust.update(dt, wind, pixelsHigh);
     },
   };
@@ -179,6 +186,34 @@ const PLACES = {
           const drift = Math.sin(seconds * 0.05);
           camera.position.set(-52 + drift * 3, 72.5, -31 + drift * 2);
           camera.lookAt(-84, 84, -106);
+        } };
+    } },
+
+  mine: { look: DUST, map: mineMap, light: { at: [-20, 0, 0], far: 240, box: { left: -110, right: 110, top: 90, bottom: -90, far: 480 } },
+    stones: {
+      few: 0.6, small: 0.35, round: 2,
+      near: () => false,
+      pebble(random) {
+        for (;;) { const x = -114 + random() * 200, z = -66 + random() * 132; if (Math.abs(z) > 5 || x < 40) return { x, z, size: 0.05 + random() ** 4 * 0.3 }; }
+      },
+      // Boulders out in the desert, where the buggy cannot go, and none in the view to the valves
+      boulder(random) {
+        for (;;) {
+          const x = -400 + random() ** 1.3 * 3700, off = (random() < 0.5 ? -1 : 1) * (MINE.EDGE + 9 + random() ** 2 * 220), z = MINE.roadZ(x) + off;
+          if (x < 190 && x > -150 && z > -430 && z < 74) continue;
+          return { x, z, size: 1 + random() ** 3 * 6 };
+        }
+      },
+    },
+    build(scene, terrain, look, sky) {
+      const { YARD, STEP_OUT } = MINE;
+      return { ...makeMine(scene, terrain.groundAt, look, sky.clouds),
+        spawn: { x: STEP_OUT.x, y: terrain.groundAt(STEP_OUT.x, STEP_OUT.z), z: STEP_OUT.z }, spawnTurn: STEP_OUT.turn,
+        keep(pos) { pos.x = clamp(pos.x, YARD.left, YARD.right); pos.z = clamp(pos.z, YARD.top, YARD.bottom); },
+        scenic(seconds, camera) {
+          const drift = Math.sin(seconds * 0.05);
+          camera.position.set(38 + drift * 3, 6.5, 30 + drift * 2);
+          camera.lookAt(-40, 5, -6);
         } };
     } },
 };

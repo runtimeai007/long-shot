@@ -26,6 +26,7 @@ export class Sound {
       this.foley = loadFoley(this.ctx);
       this.startWind();
       this.startHum();
+      this.startEngines();
     }
     this.ctx.resume().catch(() => { /* a click will try again */ });
   }
@@ -37,7 +38,7 @@ export class Sound {
   applyVolume() {
     if (!this.ctx) return;
     this.master.gain.setTargetAtTime(this.settings.get('volume') ** 1.5, this.ctx.currentTime, 0.02);
-    for (const gain of [this.windGain, this.humGain]) if (this.quiet) gain?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
+    for (const gain of [this.windGain, this.humGain, ...(this.quiet ? Object.values(this.loops || {}).map((l) => l.gain) : [])]) if (this.quiet) gain?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
   }
 
   makeNoise() {
@@ -384,6 +385,69 @@ export class Sound {
     }
     soft.connect(this.humGain).connect(this.master);
   }
+
+  // ---------- The buggy, the bikes and the storm ----------
+  // Sounds that go on all the time. Each one is silent until it is needed.
+  startEngines() {
+    const loop = (pitches, kind, cut, pan = false) => {
+      const gain = this.ctx.createGain(), soft = this.ctx.createBiquadFilter(), side = this.ctx.createStereoPanner();
+      gain.gain.value = 0; soft.type = 'lowpass'; soft.frequency.value = cut; soft.Q.value = 1.2;
+      const tones = pitches.map(([ratio, loud]) => { const source = this.ctx.createOscillator(), part = this.ctx.createGain(); source.type = kind; source.frequency.value = 50 * ratio; part.gain.value = loud; source.connect(part).connect(soft); source.start(); return { source, ratio }; });
+      soft.connect(gain).connect(side).connect(this.master);
+      return { gain, soft, side, tones };
+    };
+    const rush = (filter, pitch, q) => {
+      const source = this.ctx.createBufferSource(), soft = this.ctx.createBiquadFilter(), gain = this.ctx.createGain();
+      source.buffer = this.noise; source.loop = true; soft.type = filter; soft.frequency.value = pitch; soft.Q.value = q; gain.gain.value = 0;
+      source.connect(soft).connect(gain).connect(this.master); source.start();
+      return { gain, soft, tones: [] };
+    };
+    this.loops = { engine: loop([[1, 0.6], [0.503, 0.7], [1.51, 0.25], [2.02, 0.16]], 'sawtooth', 500), bikes: loop([[1, 0.5], [2.01, 0.5], [3.03, 0.3]], 'sawtooth', 900), road: rush('lowpass', 420, 0.5), skid: rush('bandpass', 950, 2.2), jet: rush('bandpass', 1500, 0.7), roar: rush('lowpass', 190, 0.8), sand: rush('highpass', 3800, 0.4) };
+  }
+  // loud: 0 to 1, pitch: of the lowest tone, cut: how bright it is
+  setLoop(name, loud, pitch, cut, pan = 0) {
+    if (!this.ready || !this.loops) return;
+    const { gain, soft, tones, side } = this.loops[name], t = this.ctx.currentTime;
+    if (loud === 0 && gain.gain.value < 0.0005) { gain.gain.value = 0; return; }
+    gain.gain.setTargetAtTime(loud, t, 0.06);
+    if (pitch) for (const { source, ratio } of tones) source.frequency.setTargetAtTime(pitch * ratio, t, 0.05);
+    if (cut) soft.frequency.setTargetAtTime(cut, t, 0.08);
+    if (side) side.pan.setTargetAtTime(Math.max(-0.9, Math.min(0.9, pan)), t, 0.08);
+  }
+  // car: the buggy, or nothing when nobody drives it
+  setEngine(car) {
+    if (!car) { for (const name of ['engine', 'road', 'skid', 'jet']) this.setLoop(name, 0); return; }
+    // Four gears: the tone climbs, drops and climbs again
+    const speed = car.speed, gear = Math.min(3, Math.floor(speed / 8.5)), rev = (speed - gear * 8.5) / 8.5, flying = car.air > 0.15, flare = car.flare || 0;
+    this.setLoop('engine', 0.17 + flare * 0.05, 44 + rev * 26 + gear * 9 + (flying ? 22 : 0) + flare * 14, 420 + speed * 16 + flare * 500);
+    this.setLoop('road', flying ? 0 : Math.min(0.22, speed * 0.008), 0, 260 + speed * 9);
+    this.setLoop('skid', flying ? 0 : Math.min(0.3, Math.max(0, car.sliding - 2.2) * 0.07));
+    this.setLoop('jet', flare * 0.3, 0, 1100 + flare * 900);
+  }
+  // near: 0 far away to 1 beside Wren. speed: meters per second
+  setBikes(near, speed, pan) { this.setLoop('bikes', near * 0.15, 78 + speed * 3.1, 700 + near * 1300, pan); }
+  setStorm(level) { this.setLoop('roar', level * 0.5, 0, 130 + level * 130); this.setLoop('sand', level ** 1.5 * 0.075); }
+  // Metal against a rock or a robot. hard: 0 to 1
+  crunch(hard, pan = 0) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime, loud = 0.35 + hard * 0.8;
+    this.hiss(t, loud, 0.28, 'lowpass', 1900, 160, pan);
+    this.tone(t, loud, 0.3, 105, 38, 'sine', pan);
+    for (const [pitch, share] of [[233, 0.5], [377, 0.4], [612, 0.3], [981, 0.18]]) this.tone(t, loud * share * 0.6, 0.32, pitch, pitch * 0.9, 'triangle', pan);
+    for (let i = 0; i < 4; i++) this.hiss(t + 0.05 + Math.random() * 0.25, loud * 0.16, 0.05, 'bandpass', 2400 + Math.random() * 2500, 1800, pan);
+  }
+  // The buggy lands on its wheels
+  thud(hard) { if (this.ready) { const t = this.ctx.currentTime; this.tone(t, 0.3 + hard * 0.7, 0.26, 92, 36); this.hiss(t, 0.2 + hard * 0.4, 0.22, 'lowpass', 900, 160); this.tone(t + 0.05, 0.08, 0.2, 340, 210, 'triangle'); } }
+  // A bike is about to charge
+  rev(distance, pan) {
+    if (!this.ready) return;
+    const t = this.later(Math.min(distance, 60)), loud = 0.3 / (1 + distance / 45);
+    for (const wait of [0, 0.3]) { this.tone(t + wait, loud, 0.27, 120, 290, 'sawtooth', pan); this.tone(t + wait, loud * 0.5, 0.27, 243, 590, 'square', pan); }
+  }
+  // Pip and the others: happy little beeps
+  friendly() { if (this.ready) [[660, 0], [880, 0.1], [740, 0.2], [1175, 0.32]].forEach(([pitch, wait]) => this.tone(this.ctx.currentTime + wait, 0.13, 0.11, pitch, pitch * 1.06, 'triangle')); }
+  dryClick() { if (this.ready) this.click(this.ctx.currentTime, 2100, 0.3); }
+  ammoBox() { if (this.ready) { const t = this.ctx.currentTime; this.click(t, 700, 0.5); for (let i = 0; i < 5; i++) this.click(t + 0.12 + i * 0.07, 1900 + Math.random() * 900, 0.2); } }
 
   heartbeat() {
     if (!this.ready) return;

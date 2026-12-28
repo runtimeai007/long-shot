@@ -35,8 +35,36 @@ export const addPlayer = async () => { await page.evaluate(async () => {
       const next = Math.max(0, Math.min(PATH.length - 1.001, at + Math.sign(to - at) * Math.min(Math.abs(to - at), 0.25))), i = Math.floor(next), [ax, az] = PATH[i], [bx, bz] = PATH[i + 1];
       return { x: ax + (bx - ax) * (next - i), z: az + (bz - az) * (next - i) };
     };
-    let waited = 0, stuck = 0;
-    let ducking = false, react = 0, step = -1, t = 0;
+    let waited = 0, stuck = 0, careless = 0;
+    // At the wheel: stays on the road, goes around things, and shoots whatever is close
+    const driving = (a) => {
+      const { drive, chasers, world: { buggy: car, bumps, roadZ, gap } } = game, { dir } = car, off = (x, z) => z - roadZ(x);
+      drive.place(1, { up: 0, side: 0 });
+      // The free lane closest to where it is, looking ahead
+      const seenAhead = [...bumps.filter((b) => !b.gone && b.kind !== 'barrel'), ...chasers.mines.map((m) => ({ x: m.center.x, z: m.center.z, r: 2.6 }))].filter((b) => (b.x - car.pos.x) * dir > 0 && (b.x - car.pos.x) * dir < 20 + 45 * skill);
+      const mine = off(car.pos.x, car.pos.z), lanes = [0, -2, 2, -4, 4, -6, 6, -8, 8].filter((lane) => seenAhead.every((b) => Math.abs(off(b.x, b.z) - lane) > b.r + 1.7));
+      let lane = lanes.length ? lanes.reduce((p, q) => (Math.abs(q - mine) + Math.abs(q) * 0.4 < Math.abs(p - mine) + Math.abs(p) * 0.4 ? q : p)) : 0;
+      const beside = chasers.list.find((b) => b.flash > 0 && b.role === 'ram' && Math.abs(b.along - car.pos.x * dir) < 3);
+      if (beside && skill > 0.5 && !seenAhead.length) lane = beside.side;
+      const x = car.pos.x + dir * 15, want = Math.atan2(car.pos.x - x, car.pos.z - roadZ(x) - lane), turn = ((want - car.turn + Math.PI * 5) % (Math.PI * 2)) - Math.PI;
+      a.moveX = Math.max(-1, Math.min(1, -turn * 3));
+      const toGap = dir < 0 ? car.pos.x - gap.to : gap.from - car.pos.x;
+      a.boost = toGap > -40 && toGap < 75 || !!m0().step?.flee && toGap < 0 && car.boost > 0.5;
+      if (toGap > 75 && toGap < 220) a.boost = false;
+      const foe = chasers.list.filter((b) => !b.gone && b.center.distanceTo(car.center) < 45).sort((p, q) => (q.flash > 0) - (p.flash > 0) || p.center.distanceTo(car.center) - q.center.distanceTo(car.center))[0] || chasers.mines.find((b) => (b.center.x - car.pos.x) * dir > 8 && b.center.distanceTo(car.center) < 50);
+      if (!foe) { react = 0; return; }
+      react += 1 / 60;
+      if (Math.floor(t * 1.2) !== Math.floor((t - 1 / 60) * 1.2)) careless = Math.random() > skill ? (Math.random() - 0.5) * 0.3 : 0;
+      for (let i = 0; i < 3; i++) {
+        const eye = game.camera.position, at = foe.center;
+        const goal = Math.atan2(eye.x - at.x, eye.z - at.z) + careless, d = ((goal - player.turn + Math.PI * 7) % (Math.PI * 2)) - Math.PI;
+        player.turn += Math.max(-0.05, Math.min(0.05, d)); player.tilt += Math.max(-0.05, Math.min(0.05, Math.atan2(at.y - eye.y, Math.hypot(at.x - eye.x, at.z - eye.z)) - player.tilt));
+        drive.place(1, { up: 0, side: 0 });
+      }
+      a.trigger = react > 0.35 * speed && drive.gun.heat < 0.85;
+    };
+    const m0 = () => game.mission;
+    let lateShots = 0, ducking = false, react = 0, step = -1, t = 0;
     for (; t < seconds && input.playing && !until(); t += 1 / 60) {
       const m = game.mission, a = { ...still };
       // How fast everything moves, to aim ahead of it
@@ -46,8 +74,8 @@ export const addPlayer = async () => { await page.evaluate(async () => {
       }
       if (m.index !== step) { step = m.index; log.push([Math.round(t), step]); }
       // The camera is normally placed when drawing.
-      player.placeCamera(0, game.arms.weapon.offset);
-      if (!idle) {
+      if (game.drive.active) { if (!idle) driving(a); } else player.placeCamera(0, game.arms.weapon.offset);
+      if (!idle && !game.drive.active) {
         const now = m.step, close = robots.drones.list.some((d) => d.wait > 0.5 && d.center.distanceTo(game.camera.position) < 95 && inSight(d.center));
         // It stops to fight when scouts are around, except in Mission 1, where it always ran on
         const eye = game.camera.position, sneaky = game.world.name === 'mountain', { walkers } = game;
@@ -56,30 +84,35 @@ export const addPlayer = async () => { await page.evaluate(async () => {
         const back = (w) => w.facing.x * (eye.x - w.pos.x) + w.facing.z * (eye.z - w.pos.z) < -0.35 * Math.hypot(eye.x - w.pos.x, eye.z - w.pos.z);
         const danger = seenWalkers.find((w) => w.state === 'hunt'), open = seenWalkers.find((w) => w.far || back(w));
         waited = seenWalkers.length ? waited + 1 / 60 : 0;
-        const goal = seenWalkers.length || game.mission.data.place !== 'outpost' && close ? null : now?.go || now?.use;
+        const pressed = m.data.spare && robots.list.some((r) => (r.isChaser || r.isRoller) && r.center.distanceTo(eye) < 48);
+        // Out of rounds: off to the closest ammo box
+        const have = (id) => game.arms.carried.includes(id) && game.arms.list[id].weapon.ammo + game.arms.list[id].weapon.spare > 0;
+        const box = m.data.spare && !have('spark') && (!have('scatter') || !have('surveyor')) && game.world.ammo.filter((b) => !b.wait).sort((p, q) => Math.hypot(p.x - eye.x, p.z - eye.z) - Math.hypot(q.x - eye.x, q.z - eye.z))[0];
+        const goal = box ? box : seenWalkers.length || pressed || game.mission.data.place !== 'outpost' && close ? null : now?.go || now?.use || now?.find !== undefined && game.world.friends[now.find].center;
         const plate = now?.plates && targets.list.find((p) => m.plates.has(p.distance));
         // Rolling bombs first, then the closest scout, then the locks
         const near = (p, q) => p.center.distanceTo(eye) - q.center.distanceTo(eye);
         // but a scout that hurts Wren comes before anything else
         const order = (robot) => (robot.isDrone && robot.prey !== 'convoy' && vitals.shield < 80 ? -1 : robot.isRoller ? 0 : robot.isWalker ? (robot.state === 'hunt' ? 0 : 3) : robot.isDrone ? 1 : 2);
-        const foe = robots.list.filter((d) => (d.isWalker ? d === danger || (!danger && (d === open || waited > 14 && seenWalkers.includes(d))) || m.loud && seenWalkers.includes(d) : d.isDrone ? d.wait > 0.5 : true) && d.center.distanceTo(eye) < (d.far ? 500 : 330) && (game.world.name === 'outpost' || inSight(d.center))).sort((p, q) => order(p) - order(q) || near(p, q))[0];
+        const foe = robots.list.filter((d) => (d.isWalker ? d === danger || (!danger && (d === open || waited > 14 && seenWalkers.includes(d))) || m.loud && seenWalkers.includes(d) : d.isDrone ? d.wait > 0.5 : true) && d.center.distanceTo(eye) < (d.far || d.label === 'Valve' ? 500 : 330) && (game.world.name === 'outpost' || inSight(d.center))).sort((p, q) => order(p) - order(q) || near(p, q))[0];
         const mark = plate ? plate.center : foe && (foe.isWalker ? (!foe.far && (back(foe) || foe.stunned > 0 && !walkers.clear(eye, foe.eyeAt)) ? foe.sensor : foe.state === 'hunt' && !foe.far ? foe.eyeAt : foe.center) : foe.sensor || foe.center);
         const gap = mark ? mark.distanceTo(eye) : 0, carbine = game.arms.carried.includes('carbine');
         // The carbine for everything close, the rifle for the rest
-        const want = foe?.far ? 'longbow' : foe?.isWalker && !m.loud && foe.state !== 'hunt' ? 'surveyor' : carbine && gap && gap < (foe?.big ? 130 : 62) ? 'carbine' : 'surveyor';
+        const want = m.data.spare ? (foe?.kind === 'lock' ? 'surveyor' : gap < 17 && have('scatter') ? 'scatter' : have('spark') && gap < 75 || !have('surveyor') ? 'spark' : 'surveyor') : foe?.far ? 'longbow' : foe?.isWalker && !m.loud && foe.state !== 'hunt' ? 'surveyor' : carbine && gap && gap < (foe?.big ? 130 : 62) ? 'carbine' : 'surveyor';
         if (mark && !goal && game.arms.held !== want && !game.arms.swap) game.arms.take(want);
         const weapon = game.arms.weapon;
-        if (vitals.shield < 45 && !foe?.isRoller) ducking = true; else if (vitals.shield > 95) ducking = false;
+        if (vitals.shield < 45 && !foe?.isRoller && !foe?.isChaser) ducking = true; else if (vitals.shield > 95 || foe?.isChaser) ducking = false;
         const hide = ducking && !goal;
         const low = hide || sneaky && !m.loud && !danger && walkers.list.some((w) => !w.far && w.center.distanceTo(eye) < 48);
         if (low !== player.crouching) a.crouch = true;
-        if (goal && !m.near({ go: goal, within: now.go ? 5 : 2.4 })) {
+        if (goal && !m.near({ go: goal, within: box ? 1.6 : now.go ? Math.min(5, now.within) : now.find !== undefined ? 2 : 2.2 })) {
           const to = sneaky ? along(goal) : goal;
           player.turn = Math.atan2(player.pos.x - to.x, player.pos.z - to.z);
           a.moveY = -1; a.sprint = true;
           if (Math.hypot(player.speed.x, player.speed.z) < 0.5) stuck = 0.5;
           if ((stuck -= 1 / 60) > 0) a.moveX = 0.8;   // slides around things in the way
-        } else if (now?.use && (goal || !sneaky)) a.use = true;
+        } else if (box) a.use = true;
+        else if (now?.use && (goal || !sneaky && !pressed)) a.use = true;
         else if (mark && !hide) {
           a.scope = true;
           react += 1 / 60;
@@ -87,6 +120,10 @@ export const addPlayer = async () => { await page.evaluate(async () => {
           const aim = mark.clone();
           if (plate?.kind === 'slide') aim.z = plate.homeZ + plate.travel * Math.sin(((plate.time + fly) / plate.seconds) * Math.PI * 2);
           if (foe) aim.addScaledVector(seen.get(foe).vel, fly + 1 / 60);
+          if (foe?.kind === 'lock' && m.data.spare) {
+            const late = far / 640 - far / 700, know = Math.min(1, (skill > 0.5 ? 0.9 : 0.6) + lateShots * 0.08);      // the note after a miss teaches it
+            aim.x -= game.wind.x * late * know; aim.z -= game.wind.z * late * know;
+          }
           player.turn = Math.atan2(eye.x - aim.x, eye.z - aim.z) + weapon.offset.side;
           player.tilt = Math.atan2(aim.y - eye.y, Math.hypot(aim.x - eye.x, aim.z - eye.z)) - weapon.offset.up;
           weapon.zero = weapon.data.looksThrough ? Math.max(100, Math.min(weapon.data.zero.max, far)) : weapon.zero;
@@ -96,12 +133,15 @@ export const addPlayer = async () => { await page.evaluate(async () => {
             a.trigger = weapon.aiming && weapon.heat < 0.85 && t % 1.4 > Math.min(0.9, 0.3 * speed);
           }
           const need = plate ? 1.5 : speed;
-          if (react > need && weapon.aiming && !weapon.data.auto && !weapon.job && weapon.ammo > 0) {
+          const hip = foe?.isChaser && far < 14;      // close bikes are shot without aiming down the sights
+          if (react > (hip ? Math.min(need, 0.45 * speed) : need) && (weapon.aiming || hip) && !weapon.data.auto && !weapon.job && weapon.ammo > 0) {
             if (Math.random() > skill) player.turn += 0.03;
             player.placeCamera(0, weapon.offset);
-            a.fire = true; react = 0;
+            a.fire = true; react = 0; if (foe?.kind === 'lock') lateShots++;
           }
           if (weapon.ammo === 0) a.reload = true;
+          // A bike that charges: a step to the side, if it notices in time
+          if (foe?.isChaser) { a.scope = far > 14; if (foe.state === 'charge' && far < 16) { foe.seen ??= Math.random() < 0.25 + skill * 0.6; if (foe.seen) { a.moveX = 1; a.sprint = true; } } else foe.seen = undefined; }
         } else react = Math.max(0, react - 1 / 60);
       }
       const hurt = m.score.hurt;
