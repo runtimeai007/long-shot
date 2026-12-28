@@ -1,4 +1,4 @@
-// Empty cases, brass from the rifle and red from the blaster: thrown out by the bolt or pump, bounce once or twice, then lie on the ground.
+// Empty cases, brass from the rifles and red from the blaster: thrown out by the bolt or pump, bounce once or twice, then lie on the ground.
 import * as THREE from 'three';
 
 const COUNT = 10;
@@ -8,7 +8,8 @@ export class Casings {
     const shape = new THREE.CylinderGeometry(0.0055, 0.0065, 0.06, 10);
     const brass = new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.3, metalness: 0.5 });
     const card = new THREE.CylinderGeometry(0.0092, 0.0092, 0.048, 12), red = new THREE.MeshStandardMaterial({ color: 0xa8281a, roughness: 0.55 });
-    this.looks = { shell: [shape, brass], scatter: [card, red] };
+    const lance = new THREE.CylinderGeometry(0.0085, 0.0105, 0.1, 12);
+    this.looks = { shell: [shape, brass], lance: [lance, brass], scatter: [card, red] };
     this.next = 0;
     this.onLand = () => {};
     this.list = Array.from({ length: COUNT }, () => {

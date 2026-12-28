@@ -1,14 +1,16 @@
 // The places in the game. Each has its own land, sky, buildings and light.
 // The world always shows one of them, and everything else asks the world where the ground and walls are.
 import * as THREE from 'three';
-import { GOLDEN, SUNRISE } from '../data/looks.js';
+import { DUSK, GOLDEN, SUNRISE } from '../data/looks.js';
 import { FIRING_LINE } from '../data/range.js';
 import { useAir } from './atmosphere.js';
 import { makeSky } from './sky.js';
-import { flatness, makeTerrain, outpostMap, canyonMap } from './terrain.js';
+import { flatness, makeTerrain, outpostMap, canyonMap, mountainMap } from './terrain.js';
 import { makeOutpost } from './outpost.js';
 import { makeCanyon } from './canyon.js';
+import { makeMountain } from './mountain.js';
 import { makeRocks, makeDust } from './scenery.js';
+import { CAMP, PATH, nearest, onPath } from '../data/mountain.js';
 import { backEdge, frontEdge, roadZ, START, WALK, ledgeHeight, CHASM } from '../data/canyon.js';
 
 function loadTexture(file, isColor) {
@@ -145,6 +147,38 @@ const PLACES = {
           const drift = Math.sin(seconds * 0.05);
           camera.position.set(-78 + drift * 3, 21, 40 + drift * 2);
           camera.lookAt(-124, 13, -16);
+        } };
+    } },
+
+  mountain: { look: DUSK, map: mountainMap, light: { at: [-40, 36, 6], far: 260, box: { left: -180, right: 180, top: 150, bottom: -130, far: 560 } },
+    stones: {
+      few: 0.6,
+      near: (x, z) => nearest(x, z).off < 34,
+      // Small stones on and beside the path
+      pebble(random) {
+        const i = Math.floor(random() * (PATH.length - 1)), t = random(), [ax, az, , ar] = PATH[i], [bx, bz, , br] = PATH[i + 1], angle = random() * 7, away = Math.sqrt(random()) * (ar + (br - ar) * t + 4);
+        return { x: ax + (bx - ax) * t + Math.cos(angle) * away, z: az + (bz - az) * t + Math.sin(angle) * away, size: 0.05 + random() ** 3 * 0.34 };
+      },
+      // Boulders lie on the slopes, never on the path or in front of the view from the ledge
+      boulder(random) {
+        for (;;) {
+          const x = -40 + (random() - 0.5) * 520, z = 5 + (random() - 0.5) * 480, { off, wide } = nearest(x, z), size = 0.8 + random() ** 3 * 5.5;
+          if (off < wide + 2 + size * 1.1 || (x > 40 && z < 0)) continue;
+          return { x, z, size };
+        }
+      },
+    },
+    build(scene, terrain) {
+      return { ...makeMountain(scene, terrain.groundAt),
+        onPath, spawn: { ...CAMP, y: terrain.groundAt(CAMP.x, CAMP.z) }, spawnTurn: -1.34,
+        keep(pos) {
+          const n = nearest(pos.x, pos.z), most = n.wide - 0.3;
+          if (n.off > most) { pos.x = n.x + ((pos.x - n.x) * most) / n.off; pos.z = n.z + ((pos.z - n.z) * most) / n.off; }
+        },
+        scenic(seconds, camera) {
+          const drift = Math.sin(seconds * 0.05);
+          camera.position.set(-52 + drift * 3, 72.5, -31 + drift * 2);
+          camera.lookAt(-84, 84, -106);
         } };
     } },
 };

@@ -20,6 +20,7 @@ RATE = 24000
 # Each voice is a mix of voices from the model, so nobody else has exactly the same one.
 CAST = {
     "Juno": {"mix": {"af_heart": 0.7, "af_bella": 0.3}, "calm": 0.98, "excited": 1.08, "pause": 0.2},
+    "Pip": {"mix": {"af_bella": 0.6, "af_heart": 0.4}, "calm": 0.9, "excited": 0.98, "pause": 0.22},
     "Foreman": {"mix": {"am_onyx": 0.75, "bm_george": 0.25}, "calm": 0.92, "excited": 0.92, "pause": 0.4},
 }
 
@@ -56,7 +57,20 @@ def foreman(sound, rng):
     return np.tanh(level(long) * 2.2) / 1.7
 
 
-EFFECTS = {"Juno": juno, "Foreman": foreman}
+def pip(sound, rng):
+    """A small, shy robot far away: higher, with a thin metal ring and a weak radio."""
+    high = resample(sound, int(len(sound) / 1.24))
+    t = np.arange(len(high)) / RATE
+    ring = high * np.sin(2 * np.pi * 88 * t)
+    step = int(0.006 * RATE)
+    tin = high.copy()
+    tin[step:] += high[:-step] * 0.55
+    sound = level(band(tin * 0.8 + ring * 0.5, 420, 4300))
+    static = band(rng.normal(0, 1, len(sound)), 900, 4200) * (1 + 0.8 * np.sin(2 * np.pi * 0.7 * t))
+    return np.tanh(sound * 2.2) / 1.8 + static * 0.007
+
+
+EFFECTS = {"Juno": juno, "Pip": pip, "Foreman": foreman}
 
 
 def parts(text):

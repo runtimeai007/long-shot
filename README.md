@@ -2,7 +2,7 @@
  
 A futuristic 3D shooting game with sniping at its heart, played in the browser with an Xbox controller.
  
-**Status:** in development. Stages 1 to 5 of 8 are done. Stage 6, the campaign, has two of its eight missions. Mission 2 is ready to test.
+**Status:** in development. Stages 1 to 5 of 8 are done. Stage 6, the campaign, has three of its eight missions. Mission 3 is ready to test.
  
 ## Story
  
@@ -36,7 +36,7 @@ In 2150, a corrupted program called the Foreman takes over the mining robots on 
 | Left bumper | Previous weapon |
 | Right bumper | Next weapon |
 | D-pad | Left and right: zoom. Up and down: zero distance |
-| A / B / X / Y | Jump / Crouch / Reload, or hold to use / Mark a target (planned) |
+| A / B / X / Y | Jump / Crouch / Reload, or hold to use / Mark a robot |
 | Menu | Pause and settings |
  
 You can change the buttons in Settings, under Controls.
@@ -46,8 +46,9 @@ You can change the buttons in Settings, under Controls.
 | Gun | What it does | Where |
 | --- | --- | --- |
 | Surveyor | Sniper rifle, five shots | Everywhere |
-| Spark | Sidearm, ten shots | Everywhere |
-| Pulse carbine | Keeps firing, but overheats | Practice range, and Mission 2 |
+| Spark | Sidearm, ten shots | Practice range, Missions 1 and 2 |
+| Pulse carbine | Keeps firing, but overheats | Practice range, Missions 2 and 3 |
+| Longbow | Heavy sniper rifle: one shot is enough, but slow and loud | Practice range, and Mission 3 |
 | Scatter blaster | Shotgun, best up close | Practice range, later Mission 4 |
  
 ## Saving

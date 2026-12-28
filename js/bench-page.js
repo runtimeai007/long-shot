@@ -22,7 +22,7 @@ export class BenchPage {
   constructor({ progress, arms, bench, sound }) {
     Object.assign(this, { progress, arms, bench, sound });
     this.weapon = 'surveyor';
-    this.found = MISSIONS.flatMap((m) => m.guns);
+    this.found = MISSIONS[0].guns;                 // what Wren owns from the start
     this.showing = {};                             // the choice on screen for each slot. It may not be fitted yet.
     this.rows = [this.makeRow('Weapon', 'weapon')];
     $('bench-weapon').replaceWith(this.rows[0]);

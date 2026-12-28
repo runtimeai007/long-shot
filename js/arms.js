@@ -4,6 +4,7 @@ import { Weapon } from './weapon.js';
 import { RifleModel } from './rifle-model.js';
 import { SidearmModel } from './sidearm-model.js';
 import { CarbineModel } from './carbine-model.js';
+import { LongbowModel } from './longbow-model.js';
 import { ScatterModel } from './scatter-model.js';
 import { withMods } from './progress.js';
 
@@ -13,7 +14,7 @@ export class Arms {
   constructor(camera, progress) {
     this.progress = progress;
     this.onSwap = () => {};
-    const MODELS = { surveyor: RifleModel, spark: SidearmModel, carbine: CarbineModel, scatter: ScatterModel };
+    const MODELS = { surveyor: RifleModel, spark: SidearmModel, carbine: CarbineModel, longbow: LongbowModel, scatter: ScatterModel };
     this.list = Object.fromEntries(Object.entries(MODELS).map(([id, Model]) => [id, { weapon: new Weapon(WEAPONS[id], camera), model: new Model(camera) }]));
     this.carried = Object.keys(this.list);         // on the practice range Wren has them all
     this.held = 'surveyor';
@@ -36,7 +37,7 @@ export class Arms {
   }
 
   refill() { for (const { weapon } of Object.values(this.list)) weapon.refill(); }
-  // zero and zoom are for the rifle, when going back to a checkpoint
+  // zero and zoom are for the Surveyor, when going back to a checkpoint
   reset(zero, zoomStep) {
     this.held = 'surveyor';
     this.swap = null;

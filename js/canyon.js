@@ -1,7 +1,7 @@
 // Rust Canyon: the guard rail along the ledge, old mining gear, the locked bridge and the crate with the new gun.
 import * as THREE from 'three';
 import { Builder } from './builder.js';
-import { buildingLooks, copies, CRANE_FILE, CRATE_FILE, crateLook, lightPools } from './pieces.js';
+import { buildingLooks, copies, CRANE_FILE, CRATE_FILE, crateLook, lightPools, longCase } from './pieces.js';
 import { Convoy } from './convoy.js';
 import { BRIDGE, BRIDGE_VIEW, CLIFF, CRATE, LEDGE, LOCKS, START, WINCH, backEdge, ledgeHeight, roadZ } from '../data/canyon.js';
 
@@ -110,18 +110,7 @@ export function makeCanyon(scene, groundAt) {
   b.solidBox(163, cy, 64.6, 4.4, 2.6, 3.6);
   b.pipe(dark, [159.6, cy, 65.5], [159.6, cy + 6.5, 65.5], 0.06); b.box(orangePaint, 160.35, cy + 5.5, 65.5, 1.5, 0.9, 0.04);
 
-  // The long case with Juno's present
-  const cy2 = groundAt(CRATE.x, CRATE.z);
-  b.box(dark, CRATE.x, cy2 - 0.1, CRATE.z, 2.5, 0.2, 1.1);
-  b.box(orangePaint, CRATE.x, cy2 + 0.1, CRATE.z, 2.4, 0.55, 1);
-  for (const s of [-1, 1]) b.box(dark, CRATE.x + s * 0.8, cy2 + 0.08, CRATE.z, 0.14, 0.6, 1.06);
-  b.box(blue, CRATE.x, cy2 + 0.645, CRATE.z, 2.1, 0.02, 0.74);
-  b.solidBox(CRATE.x, cy2, CRATE.z, 2.4, 0.9, 1);
-  const lid = new THREE.Group(), l = new Builder();
-  l.box(orangePaint, 0, 0, -0.5, 2.4, 0.2, 1); for (const s of [-1, 1]) l.box(dark, s * 0.8, -0.02, -0.5, 0.14, 0.26, 1.06);
-  l.finish(lid);
-  lid.position.set(CRATE.x, cy2 + 0.66, CRATE.z + 0.5);
-  scene.add(lid);
+  const lid = longCase(scene, b, looks, CRATE.x, groundAt(CRATE.x, CRATE.z), CRATE.z);   // with Juno's present
 
   // ---------- Old mining gear ----------
   // A conveyor crosses the canyon high above the road, with a few broken lights.

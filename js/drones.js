@@ -4,11 +4,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ENEMIES } from '../data/enemies.js';
 import { crossBox } from './bullets.js';
+import { Wrecks } from './wrecks.js';
 
 const FILE = 'assets/Bot Drone by Dave404 - 2iyQx2YscRq.glb';
 const MIDDLE = [0.17, 0, 0.16], FACE = -Math.atan2(0.73, 0.47);   // moves and turns the model so its eye looks along +z
 const EYE = new THREE.Vector3(0, 0.08, 0.84);
-const WRECK_TIME = 9;
 const UP = new THREE.Vector3(0, 1, 0);
 
 const between = ([low, high]) => low + Math.random() * (high - low);
@@ -128,7 +128,12 @@ class Drone {
     this.face(this.goal, 1);
   }
 
-  spot(x, y, z) { return this.owner.above(x + this.anchor.x, y, z + this.anchor.z); }
+  // base: heights are measured from there, not from the ground. For places next to a deep drop.
+  spot(x, y, z) {
+    const at = this.owner.above(x + this.anchor.x, y, z + this.anchor.z);
+    if (this.base !== undefined) at.y = Math.max(at.y - y + 6, this.base + y);
+    return at;
+  }
   // Moves along with the convoy
   follow() {
     const { leader, anchor, goal, center } = this, x = leader.x - anchor.x, z = leader.z - anchor.z;
@@ -260,13 +265,13 @@ export class Drones {
     this.world = world;
     this.data = ENEMIES.scout;                       // changed by the level
     this.list = [];
-    this.wrecks = [];
     this.on = { fire() {}, charge() {}, chirp() {}, smoke() {}, crash() {} };
     this.looks = {
       body: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.25 }),
       eye: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.4, 0.1) }),
       jets: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, 1.1, 0.2) }),
     };
+    this.wrecks = new Wrecks(scene, world, this.on);
     this.parts = simpleParts();
     this.loaded = false;
     new GLTFLoader().load(encodeURI(FILE), ({ scene: model }) => { this.parts = sortParts(model); this.loaded = true; },
@@ -289,8 +294,7 @@ export class Drones {
   update(dt, preyOf) {
     for (const drone of this.list) drone.update(dt, preyOf(drone));
     this.list = this.list.filter((d) => !d.dead);
-    for (const wreck of this.wrecks) this.fallApart(wreck, dt);
-    this.wrecks = this.wrecks.filter((w) => w.time < WRECK_TIME);
+    this.wrecks.update(dt);
   }
 
   hit(a, b) {
@@ -304,51 +308,19 @@ export class Drones {
 
   // Swaps the drone for its pieces and throws them outward.
   wreck({ model, vel }) {
-    const pieces = this.parts.pieces.map(({ shape, middle }) => {
+    this.wrecks.add(model.position, vel, this.parts.pieces.map(({ shape, middle }) => {
       const mesh = new THREE.Mesh(shape, this.looks.body);
-      const out = middle.clone().applyQuaternion(model.quaternion);
-      mesh.position.copy(model.position).add(out);
+      mesh.position.copy(middle).applyQuaternion(model.quaternion).add(model.position);
       mesh.quaternion.copy(model.quaternion);
-      this.scene.add(mesh);
-      const away = out.normalize().multiplyScalar(2 + Math.random() * 4);
-      return { mesh, vel: away.add(vel).add(new THREE.Vector3(0, 1.5 + Math.random() * 2, 0)), still: false,
-        axis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), spin: 2 + Math.random() * 6 };
-    });
-    this.wrecks.push({ pieces, time: 0, smoke: 0, landed: false });
-  }
-
-  fallApart(wreck, dt) {
-    wreck.time += dt;
-    wreck.smoke -= dt;
-    for (const [i, piece] of wreck.pieces.entries()) {
-      const { mesh, vel } = piece;
-      if (!piece.still) {
-        vel.y -= 9 * dt;
-        mesh.position.addScaledVector(vel, dt);
-        mesh.rotateOnWorldAxis(piece.axis, piece.spin * dt);
-        const floor = this.world.groundAt(mesh.position.x, mesh.position.z) + 0.2;
-        if (mesh.position.y < floor) {
-          mesh.position.y = floor;
-          if (!wreck.landed) { wreck.landed = true; this.on.crash(mesh.position); }
-          if (Math.abs(vel.y) < 2) piece.still = true;
-          vel.set(vel.x * 0.45, -vel.y * 0.3, vel.z * 0.45);
-          piece.spin *= 0.4;
-        }
-      }
-      if (i < 2 && wreck.smoke <= 0 && wreck.time < 5) this.on.smoke(mesh.position);
-      const left = WRECK_TIME - wreck.time;
-      if (left < 1) mesh.scale.setScalar(Math.max(0.001, left));
-      if (left <= 0) this.scene.remove(mesh);
-    }
-    if (wreck.smoke <= 0) wreck.smoke = 0.12;
+      return mesh;
+    }));
   }
 
   breakAll() { for (const drone of this.list) drone.break(); this.list = []; }
 
   clear() {
     for (const drone of this.list) { this.scene.remove(drone.model); drone.eyeLook.dispose(); drone.dead = true; }
-    for (const wreck of this.wrecks) for (const { mesh } of wreck.pieces) this.scene.remove(mesh);
+    this.wrecks.clear();
     this.list = [];
-    this.wrecks = [];
   }
 }

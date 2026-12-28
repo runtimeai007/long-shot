@@ -62,6 +62,11 @@ export const SLOTS = {
     { id: 'wood', label: 'Wood', mods: WOOD },
     { id: 'metal', label: 'Metal', mods: METAL },
   ],
+  longbow: [
+    { id: 'wrap', label: 'Wraps', mods: CLOTH },
+    { id: 'wood', label: 'Wood', mods: WOOD },
+    { id: 'metal', label: 'Metal', mods: METAL },
+  ],
   scatter: [
     { id: 'glow', label: 'Glow', mods: [{ id: 'ember', label: 'Ember', note: 'Like a campfire. A very loud one.', glow: [5, 1.9, 0.3] }, ...GLOW] },
     { id: 'wrap', label: 'Wraps', mods: CLOTH },

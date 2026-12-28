@@ -1,6 +1,6 @@
 // Automatic checks for stage 4 (Mission 1): node tests/stage4.mjs PART [folder for screenshots]
 // PART is mission, failing, robots or screens. The parts are independent, so they can run at the same time.
-import { part, page, check, frames, tap, state, shot, openGame, finish } from './harness.mjs';
+import { part, page, check, frames, tap, state, shot, openGame, goDown, finish } from './harness.mjs';
 import { addPlayer } from './player.mjs';
 
 await openGame();
@@ -31,7 +31,7 @@ if (part === 'mission') {
   check('a good player can beat normal', normal.screen === 'end' && (await page.textContent('#end-stamp')) === 'Complete', normal);
   await tap(13); await tap(13); await tap(0);
   check('back to the menu', (await state()).screen === 'menu');
-  for (const button of [13, 13, 0, 13, 13, 13, 0]) await tap(button);
+  await goDown('btn-missions'); await tap(0); await goDown('btn-range'); await tap(0);
   await frames(5);
   check('the practice range still works after a mission', (await state()).playing && await page.isHidden('#objective') && await page.isHidden('#vitals'));
 }
@@ -91,8 +91,8 @@ if (part === 'robots') {
     out.broke = d.takeHit('sensor', sensor.point);
     d = drones.add(def); go(3);
     out.body = [d.takeHit('body', eye), d.takeHit('body', eye), d.takeHit('body', eye)];
-    go(0.1); out.left = drones.alive; out.pieces = drones.wrecks[0].pieces.length;
-    const before = world.stage.children.length; go(10); out.cleaned = before - world.stage.children.length; out.wrecks = drones.wrecks.length;
+    go(0.1); out.left = drones.alive; out.pieces = drones.wrecks.list[0].pieces.length;
+    const before = world.stage.children.length; go(10); out.cleaned = before - world.stage.children.length; out.wrecks = drones.wrecks.list.length;
 
     // Every flight path in the mission stays out of the buildings and above the ground.
     let inside = 0, low = 99;
@@ -144,7 +144,7 @@ if (part === 'robots') {
     const dir = d.center.clone().addScaledVector(right, 1.5).sub(from).normalize();
     game.wind.update = () => { game.wind.x = game.wind.z = 0; };
     bullets.fire(from, dir, { muzzleSpeed: 700, drag: 0 }, d);
-    setTimeout(() => ok(document.getElementById('toast').textContent), 1500);
+    const start = performance.now(), look = setInterval(() => { const said = document.getElementById('toast').textContent; if (said || performance.now() - start > 15000) { clearInterval(look); ok(said); } }, 50);
   }));
   check('misses are explained for scouts too', /1\.\d m right/.test(text), text);
 }

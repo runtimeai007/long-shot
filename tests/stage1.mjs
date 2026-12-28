@@ -1,7 +1,7 @@
 // Automatic checks for stage 1, run by Claude Code with a pretend controller.
 // Players do not need this file. To run it: node tests/stage1.mjs PART [folder for screenshots]
 // PART is play, menus or devices. The parts are independent, so they can run at the same time.
-import { part, page, check, frames, tap, axes, state, shot, openGame, enterRange, finish } from './harness.mjs';
+import { part, page, check, frames, tap, axes, state, shot, openGame, enterRange, goDown, finish } from './harness.mjs';
 
 await openGame();
 
@@ -16,7 +16,8 @@ if (part === 'play') {
   await page.evaluate(() => press(0, 0)); await frames();
   await tap(0);
   check('A opens the menu', (await state()).screen === 'menu');
-  for (const button of [13, 0, 13, 13, 13, 0]) await tap(button);
+  for (const button of [13, 0]) await tap(button);
+  await goDown('btn-range'); await tap(0);
   let s = await state();
   check('A starts the practice range', s.playing && s.screen === null, s);
   check('starting does not also jump', s.ground);

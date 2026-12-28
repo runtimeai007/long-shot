@@ -48,8 +48,8 @@ export function makeRocks(scene, terrain, textures, solids, { color, pebble, bou
 
   scatter(420, 1, 3, pebble, false);
   scatter(420, 1, 9, pebble, false);
-  scatter(90 * few, 3, 5, boulder, true);
-  scatter(90 * few, 3, 14, boulder, true);
+  scatter(Math.round(90 * few), 3, 5, boulder, true);
+  scatter(Math.round(90 * few), 3, 14, boulder, true);
   return { rocks: big, material: look };
 }
 

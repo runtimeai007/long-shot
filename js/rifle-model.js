@@ -8,8 +8,8 @@ import { makeScope } from './scopes.js';
 import { paint } from './paint.js';
 
 const FILE = 'assets/Sniper Rifle by Zsky - ZkwSIy3JOV.glb';
-const SHIFT = 0.12;
-const SCALE = 0.13;                                // makes the model about 1.2 meters long
+export const SHIFT = 0.12;
+export const SCALE = 0.13;                                // makes the model about 1.2 meters long
 
 // Lays a texture along the length of the gun, because the model's own layout is for plain colors.
 function layAlong(shape) {
@@ -53,7 +53,7 @@ function pullOut(shape, pick) {
 }
 
 // Places on the gun, in meters
-const BOLT_AXIS = new THREE.Vector3(-0.005, 0.08, 0);          // in the model's own units
+export const BOLT_AXIS = new THREE.Vector3(-0.005, 0.08, 0);          // in the model's own units
 const BOLT_TRAVEL = 0.72, BOLT_LIFT = 1.05;
 const FRONT_GRIP = pose([-0.0032, -0.0575, -0.1212], [0, 0.6, 0.25], 1, 'rifleFront');                  // left hand, holding the wood
 const REAR_GRIP = pose([0.0329, -0.0799, 0.2789], sideGrip('right', -0.15, 0.05, 0.25), 1, 'rifleGrip');                 // right hand, by the trigger
@@ -66,33 +66,52 @@ const KNOB_IN_HAND = new THREE.Vector3(-0.052, 0.024, -0.03), LEVEL = sideGrip('
 const onKnob = (knob, up) => { const turn = new THREE.Quaternion().setFromAxisAngle(ALONG, 0.55 - up * 0.5).multiply(LEVEL); return pose(knob.clone().sub(KNOB_IN_HAND.clone().applyQuaternion(turn)), turn, 1, 'bolt'); };
 
 export class RifleModel extends GunModel {
-  constructor(camera) {
+  // other: numbers that are different for a gun with the same moves
+  constructor(camera, other = {}) {
     super(camera, {
       hip: [0.16, -0.185, -0.46], eye: [0, -0.105, -0.3], drop: 0.42, kick: [0.09, 0.09], calm: 9,
       left: FRONT_GRIP, right: REAR_GRIP, leftArm: armTo(-0.5, -0.62, 0.6), rightArm: armTo(0.5, -0.75, 0.5),
-      flash: [0, 0, -0.68, 0.05, [8, 4.5, 1.8]],
+      flash: [0, 0, -0.68, 0.05, [8, 4.5, 1.8]], ...other,
     });
     this.jolts = {
       boltUp: [0, 0, 0, 0, 0, 1.5], boltBack: [0, 0, 0.75, 1.5, 0, 0.3], boltForward: [0, 0, -0.75, -1.1, 0, 0], boltDown: [0, -0.22, 0, 0, 0, -1.8],
       magOut: [0, -0.3, 0.1, -0.9, 0, 0.5], magIn: [0.05, 0.55, -0.15, 1.9, 0, -0.8], magTap: [0, 0.6, 0, 1.6, 0, 0.5],
     };
 
+    this.scopes = {};
+    this.wraps = new THREE.Group();
+    this.bolt = new THREE.Group();
+    this.knob = new THREE.Object3D();                // follows the bolt handle, for the right hand
+    this.build();
+
+    // For tools/fit-hands.mjs. grabs: more things a hand holds. tips: where the thumb and the trigger finger go
+    this.grabs = [['left', MAG_HOLD], ['right', () => { this.holder.updateWorldMatrix(true, true); return onKnob(this.gun.worldToLocal(this.knob.getWorldPosition(new THREE.Vector3())), 0); }]];
+    this.tips = {
+      rifleFront: { thumb: [-0.03, -0.014, -0.16] }, rifleGrip: { index: [-0.002, -0.055, 0.186], thumb: [0.024, -0.035, 0.225] },
+      rifleMag: { thumb: [-0.024, -0.062, 0.085] }, bolt: { press: false, thumb: [0.036, -0.004, 0.19] },
+    };
+    this.port = new THREE.Object3D();                // where empty cases fly out
+    this.port.position.set(0.02, 0.018, 0.105);
+    this.gun.add(this.port);
+  }
+
+  // The shape of this gun. The Longbow has its own.
+  build() {
     this.metal = new THREE.MeshStandardMaterial({ map: paint('metal', '#33383e'), roughness: 0.5, metalness: 0.35 });
     this.brass = new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.3, metalness: 0.5 });
     this.wood = new THREE.MeshStandardMaterial({ map: paint('wood', '#6e4325'), roughness: 0.65 });
     this.cloth = new THREE.MeshStandardMaterial({ map: paint('cloth', '#8c7c5e'), roughness: 1 });
-    this.wraps = new THREE.Group();
     this.scopes = { field: new THREE.Group(), quick: makeScope('quick', this.metal), long: makeScope('long', this.metal) };
     const looks = {
       Green_Sniper_02: this.wood,
       Black_Sniper02: this.metal,
       Silver_Sniper02: new THREE.MeshStandardMaterial({ color: 0xaab2ba, roughness: 0.35, metalness: 0.4 }),
     };
-    this.bolt = new THREE.Group();
-    this.knob = new THREE.Object3D();                // follows the bolt handle, for the right hand
     this.magazine = this.makeMagazine();
     this.gun.add(this.magazine, this.wraps, ...Object.values(this.scopes));
     this.addWraps();
+    this.sock = this.makeSock();
+    this.gun.add(this.sock);
 
     new GLTFLoader().load(encodeURI(FILE), ({ scene }) => {
       const parts = [];
@@ -127,16 +146,6 @@ export class RifleModel extends GunModel {
       plain.position.z = -0.2;
       this.gun.add(plain);
     });
-
-    // For tools/fit-hands.mjs. grabs: more things a hand holds. tips: where the thumb and the trigger finger go
-    this.grabs = [['left', MAG_HOLD], ['right', () => { this.holder.updateWorldMatrix(true, true); return onKnob(this.gun.worldToLocal(this.knob.getWorldPosition(new THREE.Vector3())), 0); }]];
-    this.tips = {
-      rifleFront: { thumb: [-0.03, -0.014, -0.16] }, rifleGrip: { index: [-0.002, -0.055, 0.186], thumb: [0.024, -0.035, 0.225] },
-      rifleMag: { thumb: [-0.024, -0.062, 0.085] }, bolt: { press: false, thumb: [0.036, -0.004, 0.19] },
-    };
-    this.port = new THREE.Object3D();                // where empty cases fly out
-    this.port.position.set(0.02, 0.018, 0.105);
-    this.gun.add(this.port);
   }
 
   // A steel box with a few brass rounds showing at the top.
@@ -165,6 +174,18 @@ export class RifleModel extends GunModel {
     group.add(this.rounds);
     group.position.fromArray(MAG_HOME.at);
     return group;
+  }
+
+  // Juno's sock, which keeps the rifle quiet in Mission 3. It hangs down a little at the end.
+  makeSock() {
+    const sock = new THREE.Group(), look = (color) => new THREE.MeshStandardMaterial({ map: paint('cloth', color), roughness: 1 }), red = look('#b03a26'), white = look('#d9cdb2');
+    const add = (shape, material, y, z, tip = 0) => { const mesh = new THREE.Mesh(shape.rotateX(Math.PI / 2 + tip), material); mesh.position.set(0, y, z); sock.add(mesh); };
+    for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(0.0165 + i * 0.0006, 0.0165 + i * 0.0006, 0.0225, 14), i % 2 ? white : red, 0, -0.57 - i * 0.0215);
+    add(new THREE.SphereGeometry(0.0205, 14, 10).scale(1, 1.3, 1), red, -0.003, -0.7, 0.35);
+    add(new THREE.TorusGeometry(0.0165, 0.0032, 8, 18), white, 0, -0.56, -Math.PI / 2);
+    sock.position.y = 0;
+    sock.visible = false;
+    return sock;
   }
 
   addWraps() {

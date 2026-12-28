@@ -111,6 +111,7 @@ kbd[data-key="Y"] { background: linear-gradient(#dba63a, #8f6410); border-radius
 #hud-ammo[data-round="cell"] svg { width: 1.3rem; height: 3.9rem; }
 #hud-ammo[data-round="pulse"] { gap: 0.16rem; }
 #hud-ammo[data-round="pulse"] svg { width: 0.6rem; height: 2.9rem; }
+#hud-ammo[data-round="lance"] svg { width: 1.9rem; height: 9.2rem; }
 #hud-ammo[data-round="scatter"] svg { width: 2rem; height: 4.67rem; }
 #hud-ammo svg.used { transform: translate(1.6rem, -3.4rem) rotate(75deg); opacity: 0; transition: transform 0.4s ease-out, opacity 0.35s 0.08s; }
 
@@ -157,6 +158,8 @@ kbd[data-key="Y"] { background: linear-gradient(#dba63a, #8f6410); border-radius
 #subtitle b { margin-right: 0.6em; font-weight: 400; color: #ff8a4a; }
 #subtitle[data-who="Foreman"] { color: #ff6f59; border-color: #7d2c1f; }
 #subtitle[data-who="Foreman"] b { color: #ff3b20; }
+#subtitle[data-who="Pip"] { color: #9fe8d2; }
+#subtitle[data-who="Pip"] b { color: #4fd0ae; }
 #subtitle[data-size="large"] { font-size: 1.85rem; max-width: min(56rem, 64vw); }
 #subtitle[data-size="off"] { display: none; }
 #hint { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); white-space: nowrap; font: 1.35rem var(--stencil); color: #fff6e2; text-shadow: 0 0.1rem 0.2rem #000, 0 0 0.6rem rgba(0, 0, 0, 0.8); }
@@ -167,7 +170,15 @@ kbd[data-key="Y"] { background: linear-gradient(#dba63a, #8f6410); border-radius
 .marker { position: fixed; left: 0; top: 0; width: 0; height: 0; color: #f2e4c2; }
 .marker[data-kind^="enemy"] { color: #f0672a; }
 .marker[data-kind^="friend"] { color: #58b8f2; }
+.marker[data-kind^="look"] { color: #ffd23c; }
+.marker[data-kind^="hunt"] { color: #ff3a1c; }
 .marker i { position: absolute; left: -0.75rem; top: -0.6rem; width: 1.5rem; height: 1.2rem; background: currentColor; clip-path: polygon(50% 0, 100% 72%, 86% 100%, 50% 42%, 14% 100%, 0 72%); }
+.marker[data-kind="look"] i, .marker[data-kind="hunt"] i {     /* an eye that fills up */
+  left: -1.5rem; width: 3rem; height: 1.8rem; clip-path: none;
+  background: linear-gradient(to top, currentColor var(--fill), rgba(255, 255, 255, 0.75) var(--fill));
+  -webkit-mask: var(--eye) center / contain no-repeat; mask: var(--eye) center / contain no-repeat;
+  --eye: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 24'%3E%3Cpath fill-rule='evenodd' d='M1 12Q20-9 39 12Q20 33 1 12zM20 3.6a8.4 8.4 0 1 0 .01 0zM20 7.6a4.4 4.4 0 1 1-.01 0z'/%3E%3C/svg%3E");
+}
 .marker span { position: absolute; left: 0; bottom: 1.75rem; transform: translateX(-50%); font: 1.15rem var(--stencil); white-space: nowrap; color: #fff; text-shadow: 0 0 0.25rem #000, 0 0 0.25rem #000, 0 0.1rem 0.2rem #000; }
 #hurt { position: fixed; left: calc(50% - 21vmin); top: calc(50% - 21vmin); width: 42vmin; height: 42vmin; opacity: 0; fill: #ffd08a; }
 #hurt[data-kind="health"] { fill: #ff4a26; }

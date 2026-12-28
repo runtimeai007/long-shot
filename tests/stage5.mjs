@@ -1,6 +1,6 @@
 // Automatic checks for stage 5 (saving, menus, workbench, sidearm): node tests/stage5.mjs PART [folder for screenshots]
 // PART is saving, damaged, bench, sidearm or buttons. The parts are independent, so they can run at the same time.
-import { part, page, check, frames, tap, axes, state, shot, openGame, enterRange, finish } from './harness.mjs';
+import { part, page, check, frames, tap, axes, state, shot, openGame, enterRange, goDown, finish } from './harness.mjs';
 import { addPlayer } from './player.mjs';
 
 const text = (id) => page.textContent('#' + id);
@@ -39,8 +39,8 @@ if (part === 'saving') {
   await shot('s5-missions');
   check('progress survives closing the page', JSON.stringify(await saved()) === JSON.stringify(won) && (await page.locator('#missions-stars .won').count()) === 2);
   check('finishing Mission 1 opens Mission 2', await page.evaluate(() => { const b = document.getElementById('mission-2'); return b.textContent.includes('Lifeline') && !b.classList.contains('locked'); }));
-  await tap(13); await tap(13); await tap(0);
-  check('a mission that is not open does nothing', (await state()).screen === 'missions' && (await text('missions-note')).includes('shoes'));
+  await goDown('mission-4'); await tap(0);
+  check('a mission that is not open does nothing', (await state()).screen === 'missions' && (await text('missions-note')).includes('broom'));
 
   await tap(1); await tap(13); await tap(0); s = await state();
   check('New game asks first, with the safe answer chosen', s.screen === 'new' && s.focus === 'btn-new-no', s);

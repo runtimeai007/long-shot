@@ -28,6 +28,8 @@ import { Hud } from './hud.js';
 import { Hints } from './hints.js';
 import { Drones } from './drones.js';
 import { Rollers } from './rollers.js';
+import { Walkers } from './walkers.js';
+import { Stealth } from './stealth.js';
 import { Robots } from './robots.js';
 import { Bolts } from './bolts.js';
 import { Vitals } from './vitals.js';
@@ -59,7 +61,9 @@ const wind = new Wind();
 const targets = new Targets(world.scene);         // these stay at the outpost
 const drones = new Drones(world.stage, world);
 const rollers = new Rollers(world.stage, world);
-const robots = new Robots(drones, rollers, world);
+const walkers = new Walkers(world.stage, world);
+const robots = new Robots(drones, rollers, walkers, world);
+const stealth = new Stealth(walkers, world);
 const aimHelp = new AimHelp(robots, world);
 const bolts = new Bolts(world.stage, world);
 const bullets = new Bullets(world.stage, world, targets, robots);
@@ -120,8 +124,9 @@ const onOutpost = () => world.name === 'outpost';
 
 // How each gun sounds when it fires
 const GUN_SOUNDS = {
-  surveyor: () => sound.shot(), spark: () => sound.pistol(), carbine: (weapon) => sound.pulse(weapon.heat), scatter: () => sound.boom(),
+  surveyor: () => (quiet() ? sound.muffled() : sound.shot()), longbow: () => sound.thunder(), spark: () => sound.pistol(), carbine: (weapon) => sound.pulse(weapon.heat), scatter: () => sound.boom(),
 };
+const quiet = () => !!mission?.data.quiet;              // Juno muffled the Surveyor
 const puff = new Vector3();
 for (const [id, { weapon, model }] of Object.entries(arms.list)) {
   const fire = GUN_SOUNDS[id];
@@ -130,6 +135,7 @@ for (const [id, { weapon, model }] of Object.entries(arms.list)) {
     mission?.shotFired();
     model.fire();
     fire(weapon);
+    stealth.noise(from, id === 'surveyor' && quiet() ? 'quiet' : id, 0.9);
     if (weapon.heat > 0.7) sound.tick();             // slow down, or it has to cool
     const { strong, weak, ms } = weapon.data.rumble;
     rumble.play(strong, weak, ms);
@@ -180,7 +186,7 @@ bullets.onRobotHit = (report) => {
   mission?.robotHit(distance, broke, report.area, target);
   if (first || broke) hud.robotHit(report);
 };
-bullets.onDust = ({ point, distance }) => effects.dust(point, distance * 0.4);
+bullets.onDust = ({ point, distance }) => { effects.dust(point, distance * 0.4); stealth.impact(point); };
 bullets.onMiss = (report) => {
   mission?.shotMissed(report.aimedAt);
   const { aimedAt: near, passed } = report;
@@ -189,6 +195,7 @@ bullets.onMiss = (report) => {
   if (report.point) {
     effects.dust(report.point, report.distance);
     sound.dirt(report.distance, panOf(report.point));
+    stealth.impact(report.point);
   }
   if (!arms.weapon.data.scouts) hud.miss(report);   // the fast guns miss too often to explain each one
 };
@@ -198,6 +205,23 @@ drones.on.charge = (drone) => sound.charge(farFrom(drone.center), panOf(drone.ce
 drones.on.fire = (drone, from, dir) => { bolts.fire(from, dir, drone.data); sound.bolt(farFrom(from), panOf(from)); };
 drones.on.smoke = (point) => effects.smoke(point);
 drones.on.crash = (point) => { effects.dust(point, farFrom(point) * 0.5); sound.crash(farFrom(point), panOf(point)); };
+
+walkers.on.step = (w) => sound.stomp(farFrom(w.center), panOf(w.center));
+walkers.on.notice = (w) => sound.wonder(farFrom(w.center), panOf(w.center));
+walkers.on.lost = (w) => sound.shrug(farFrom(w.center), panOf(w.center));
+walkers.on.spotted = (w) => {
+  if (w.climbs) return;
+  if (!mission?.loud) hud.toast('Spotted!', false);
+  sound.found();
+  rumble.play(0.6, 0.4, 220);
+  mission?.spotted();
+};
+walkers.on.charge = drones.on.charge;
+walkers.on.fire = drones.on.fire;
+walkers.on.smoke = drones.on.smoke;
+walkers.on.crash = drones.on.crash;
+walkers.on.broken = (w) => stealth.noise(w.center, 'crash', 0.6);
+stealth.on.alarm = () => { sound.alarm(); mission?.alarm(); };
 
 // A roller explodes. Scouts and Wren feel it when they are close.
 function explode({ center, data, big }) {
@@ -274,7 +298,7 @@ function clearAll(place = 'outpost') {
   mission = null;
   onRange = false;
   trying = '';
-  robots.clear(); bolts.clear(); bullets.clear(); radio.clear();
+  robots.clear(); stealth.clear(); bolts.clear(); bullets.clear(); radio.clear();
   vitals.refill();
   arms.reset();
   shaking = 0;
@@ -288,7 +312,9 @@ function clearAll(place = 'outpost') {
   drones.data = ENEMIES.scout;
   rollers.data = ENEMIES.roller;
   rollers.bigData = ENEMIES.bigRoller;
+  walkers.data = ENEMIES.walker;
   trainWait = 0;
+  arms.rifle.model.sock.visible = false;
   sound.setHum(0);
 }
 
@@ -311,6 +337,7 @@ function train(dt) {
 
 // ---------- Going to another place ----------
 function arrive(place) {
+  if (place === 'mountain') walkers.load();
   world.go(place);
   graphics.apply();                                  // light, shadows and detail for this place
 }
@@ -333,12 +360,14 @@ let whenLoaded = null;
 function startMission(data, level = settings.get('level'), saved = null) {
   if (!world.has(data.place)) return travel(data.place).then(() => startMission(data, level, saved));
   clearAll(data.place);
+  arms.rifle.model.sock.visible = !!data.quiet;
   arms.carried = [...data.guns];
   drones.data = { ...ENEMIES.scout, ...LEVELS[level].scout };
   rollers.data = { ...ENEMIES.roller, ...LEVELS[level].roller };
   rollers.bigData = { ...ENEMIES.bigRoller, ...LEVELS[level].bigRoller };
+  walkers.data = { ...ENEMIES.walker, ...LEVELS[level].walker };
   vitals.data = { ...WREN, ...LEVELS[level].wren };
-  mission = new Mission(data, { level, player, arms, weapon: arms.rifle.weapon, targets, robots, bolts, bullets, radio, world, wind, vitals, sound,
+  mission = new Mission(data, { level, player, arms, weapon: arms.rifle.weapon, targets, robots, walkers, stealth, bolts, bullets, radio, world, wind, vitals, sound,
     shake(seconds) { shaking = seconds; rumble.play(0.9, 0.6, seconds * 700); } });
   mission.on.checkpoint = () => hud.toast('Checkpoint', true);
   mission.on.save = (spot) => progress.keepCheckpoint(data.id, level, data.steps.length, spot);
@@ -548,6 +577,9 @@ function tick(dt, actions) {
   world.move(dt);
   drones.update(dt, preyOf);
   rollers.update(dt, preyOf);
+  walkers.update(dt, { ...player.pos, height: player.height, crouching: player.crouching });
+  stealth.update(dt, player);
+  if (actions.mark && stealth.mark(camera.position, camera.getWorldDirection(look), weapon.scoped ? 0.02 : 0.06)) { sound.marked(); learned.marked = true; }
   bolts.update(dt, player);
   effects.update(dt, wind);
   bullets.fadeTrails(dt);
@@ -665,9 +697,10 @@ function warmUp() {
   const { x, y, z } = world.spawn, only = { from: [x, y + 14, z], around: [x, y + 14, z], roam: [1, 1, 1] };
   drones.add(only);
   if (!onOutpost()) rollers.add({ from: [x, z] });
+  if (world.name === 'mountain') for (const state of ['patrol', 'look', 'hunt']) walkers.add({ walk: [[x + 8, z]] }).change(state);
   graphics.prepare(bench);
   robots.clear();
 }
 DefaultLoadingManager.onLoad = begin;
-window.game = { player, input, settings, graphics, ui, bullets, targets, wind, sound, rumble, rollers, robots, aimHelp, arms, progress, buttons, bench, benchPage, music, casings, world, camera, drones, bolts, vitals, radio, tick, startRange, startMission, missions: MISSIONS, get mission() { return mission; }, get weapon() { return arms.weapon; }, get rifle() { return arms.rifle.model; } };   // for tests and the browser console
+window.game = { walkers, stealth, player, input, settings, graphics, ui, bullets, targets, wind, sound, rumble, rollers, robots, aimHelp, arms, progress, buttons, bench, benchPage, music, casings, world, camera, drones, bolts, vitals, radio, tick, startRange, startMission, missions: MISSIONS, get mission() { return mission; }, get weapon() { return arms.weapon; }, get rifle() { return arms.rifle.model; } };   // for tests and the browser console
 requestAnimationFrame(frame);

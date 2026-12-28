@@ -14,6 +14,7 @@ export const ACTIONS = [
   { id: 'swap', label: 'Next gun', button: BTN.RB, keys: 'Q' },
   { id: 'swapBack', label: 'Last gun', button: BTN.LB, keys: 'Q' },
   { id: 'crouch', label: 'Crouch', button: BTN.B, keys: 'C' },
+  { id: 'mark', label: 'Mark a walker', button: BTN.Y, keys: 'F' },
   { id: 'jump', label: 'Jump', button: BTN.A, keys: 'Space' },
   { id: 'zoomIn', label: 'Zoom in', button: BTN.RIGHT, keys: 'Wheel' },
   { id: 'zoomOut', label: 'Zoom out', button: BTN.LEFT, keys: 'Wheel' },
@@ -31,6 +32,8 @@ export class Buttons {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch { /* use the normal buttons */ }
     if (!saved || typeof saved !== 'object') return;
+    // An action that was added later gets its normal button, or the first free one.
+    for (const { id, button } of ACTIONS) if (saved[id] === undefined) saved[id] = [button, ...Object.values(BTN)].find((b) => b !== BTN.MENU && !Object.values(saved).includes(b));
     const map = Object.fromEntries(ACTIONS.map(({ id }) => [id, saved[id]])), used = Object.values(map);
     if (used.every(canUse) && new Set(used).size === used.length) this.map = map;   // each button does one thing
   }
