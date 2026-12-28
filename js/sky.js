@@ -51,8 +51,8 @@ export function makeSky(look) {
         float there = smoothstep(0.5, 0.82, puff) * smoothstep(0.015, 0.14, d.y) * (1.0 - smoothstep(0.35, 0.8, d.y));
         vec3 lit = vec3(${look.cloud}) * (0.32 + 1.1 * pow(s, 5.0));
         c = mix(c, lit, there * 0.6);
-        c += vec3(1.0, 0.72, 0.42) * (pow(s, 90.0) * 0.55 + pow(s, 900.0) * 1.3);
-        c += vec3(1.0, 0.86, 0.66) * smoothstep(0.99955, 0.99975, s) * 14.0;
+        c += vec3(${look.halo || '1.0, 0.72, 0.42'}) * (pow(s, 90.0) * 0.55 + pow(s, 900.0) * 1.3);
+        c += vec3(${look.disc || '14.0, 12.04, 9.24'}) * smoothstep(0.99955, 0.99975, s);
         gl_FragColor = vec4(c, 1.0);
       }`,
   }, 10);
@@ -127,7 +127,7 @@ export function makeSky(look) {
         if (along > 0.0) lit *= 1.0 - 0.75 * min(1.0, ringAt(length(vAt - center + sun * along) / radius));
         float rim = pow(max(1.0 - max(dot(n, -look), 0.0), 0.0), 3.0);
         vec3 air = airColor(look);
-        vec3 result = air * 0.85 + c * lit * 0.95 + vec3(0.9, 0.55, 0.45) * rim * smoothstep(-0.25, 0.5, day) * 0.3;
+        vec3 result = air * 0.85 + c * lit * ${(look.planet.light ?? 0.95).toFixed(3)} + vec3(0.9, 0.55, 0.45) * rim * smoothstep(-0.25, 0.5, day) * 0.3;
         gl_FragColor = vec4(mix(result, air, 0.55 * exp(-max(look.y, 0.0) * 9.0)), 1.0);
       }`,
   }, 12);
@@ -154,7 +154,7 @@ export function makeSky(look) {
   }, 13);
 
   // ---------- A small moon ----------
-  const moonAt = new THREE.Vector3(0.62, 0.5, 0.52).normalize().multiplyScalar(FAR);
+  const moonAt = new THREE.Vector3(...(look.moon || [0.62, 0.5, 0.52])).normalize().multiplyScalar(FAR);
   layer(new THREE.SphereGeometry(26, 28, 20).translate(moonAt.x, moonAt.y, moonAt.z), {
     uniforms: { ...shared, center: { value: moonAt } }, vertexShader: placed,
     fragmentShader: `uniform vec3 sun, center; uniform sampler2D clouds; varying vec3 vAt; ${code}

@@ -13,6 +13,7 @@ export function skyCode(look) {
       vec3 low = mix(${vec(look.horizonAway)}, ${vec(look.horizonSun)}, side * side * side);
       vec3 c = mix(low, ${vec(look.middle)}, smoothstep(0.0, 0.3, h));
       c = mix(c, ${vec(look.zenith)}, smoothstep(0.12, 0.8, h));
+      ${look.below ? `c = mix(c, ${vec(look.below)}, smoothstep(0.0, 0.7, -d.y));` : ''}
       float s = max(dot(d, ${vec(sun)}), 0.0);
       float s4 = s * s * s * s;
       return c + ${vec(look.glow)} * (s4 * s4 * 0.55);
@@ -50,7 +51,7 @@ export function useAir(look) {
       float airHigh = max(cameraPosition.y + vAir.y, 0.0);
       float airLost = 1.0 - exp(-airFar * (${look.air.toFixed(6)} + ${look.haze.toFixed(6)} * exp(-airHigh / ${look.hazeHeight.toFixed(1)})));
       vec3 airDir = vAir / max(airFar, 0.001);
-      airDir.y = max(airDir.y, 0.015);
+      ${look.below ? '' : 'airDir.y = max(airDir.y, 0.015);'}
       gl_FragColor.rgb = mix(gl_FragColor.rgb, airColor(airDir), airLost);
       ${look.storm ? '// Flying sand on top of that. js/storm.js changes how thick it is while playing.\n gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * sandLight(airDir), 1.0 - exp(-airFar * fogDensity));' : ''}
     #endif`;

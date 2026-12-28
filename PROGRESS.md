@@ -2,7 +2,9 @@
 
 ## Now
 
-Everything up to Mission 3 is tested and good. Mission 4 is merged, and its last part is "way better" after the fix. Mission 5 is planned. The user gets the models first.
+Missions 1 to 4 are tested and merged. The finale of Mission 5, **The Leap**, comes first. Its plan is approved, and its first step is done: four test pictures, with three versions of the fall. **He looks at them and picks a fall before anything else is built.**
+
+To see them live, open `leap.html` in the game folder, the same way as the game (on the website: add `leap.html` to the address). 1 to 6 or the d-pad changes the picture, G or Y the graphics.
 
 ## Done
 
@@ -151,7 +153,15 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 
 ## Next
 
-**Mission 5, Night Shift.** Only a plan. Do not build it until the user says so. They get the models first.
+**The Leap (end of Mission 5).** Approved on 28 December 2026. He approves each step before the next one starts.
+
+- **Steps:** 1 test pictures (done, waiting for him), 2 finish Wren, 3 Mission 5 up to the roof, 4 roof run, jump and fall, 5 water, 6 ending with music and voices, 7 polish.
+- **What happens:** Wren runs over the roof (he plays), stops at the edge, press A, jump, long fall, silence, splash, swim up, come up in front of the factory. Pip: "You made it." Wren: "Got the plans, didn't I?" Fade to black, and only then Mission Complete.
+- **Rules:** one camera move without visible cuts from the jump until she comes up. Orange is danger, blue is free. The roof is 180 m high. The robots stop at the edge and look down. Her path is calculated, not physics.
+- The first time it can be paused but not skipped. Later, holding A skips it. Checkpoints are before the roof and at the edge.
+- **For PC only**, not for a Chromebook: 1080p and 60 FPS on Medium on the target PC. High may look better, Low must still work.
+
+**The rest of Mission 5, Night Shift.** Only a plan. Do not build it until the user says so. They get the models first.
 
 - **Story:** Pip's map leads to the factory where the Foreman builds its robots. It is night. Sneak in, cut the power, steal the Foreman's plans, get out.
 - **1. Outside:** Wren lies on a hill in the dark with the new night scope. She shoots out lamps and cameras to make a dark path to a side door. Pip opens it.
@@ -167,7 +177,7 @@ Later: choosing Wren's look and a call sign, more workbench slots, more natural 
 
 ## Notes for Claude Code
 
-- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices), `node tests/stage2.mjs PART` (scope, shooting, reload, extras), `node tests/stage3.mjs PART` (place, missing), `node tests/stage4.mjs PART` (mission, failing, robots, screens) `node tests/stage5.mjs PART` (saving, damaged, bench, sidearm, buttons) `node tests/stage6.mjs PART` (carbine, scatter, hands, ranks) `node tests/stage7.mjs PART` (place, robots, mission, coming-back) `node tests/stage8.mjs PART` (place, walkers, alarm, longbow, mission, coming-back) and `node tests/stage9.mjs PART` (starts, place, driving, bikes, yard, mission, coming-back). `node tests/balance.mjs LEVEL MISSION SKILL` shows how hard a mission is. Run the checks after a change, up to four browser parts at a time.
+- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices), `node tests/stage2.mjs PART` (scope, shooting, reload, extras), `node tests/stage3.mjs PART` (place, missing), `node tests/stage4.mjs PART` (mission, failing, robots, screens) `node tests/stage5.mjs PART` (saving, damaged, bench, sidearm, buttons) `node tests/stage6.mjs PART` (carbine, scatter, hands, ranks) `node tests/stage7.mjs PART` (place, robots, mission, coming-back) `node tests/stage8.mjs PART` (place, walkers, alarm, longbow, mission, coming-back) and `node tests/stage9.mjs PART` (starts, place, driving, bikes, yard, mission, coming-back). `node tests/stage10.mjs PART` (low, medium, high) checks The Leap's pictures. `node tests/balance.mjs LEVEL MISSION SKILL` shows how hard a mission is. Run the checks after a change, up to four browser parts at a time.
 - Gun feel is in `data/weapons.js`. Its `moves` list times every hand step, and the animation, sound and rumble follow it.
 - Other numbers: targets are in `data/range.js`, graphics are in `data/graphics.js`. "100%" graphics is capped at 1080p to protect the target PC on larger screens.
 - `js/world.js` puts the place together from `sky.js`, `terrain.js`, `outpost.js` and `scenery.js`. Colors and light are in `data/looks.js`. Keep the shooting lane clear and list solid things in `solids` and rocks in `rocks`, so bullets can hit them.
@@ -208,3 +218,6 @@ Later: choosing Wren's look and a call sign, more workbench slots, more natural 
 - Do not start Wren exactly on a line of the ground grid while she looks straight ahead: on the test computer the ground lost its texture there.
 - When a pretend player does badly, first check that it can play that part at all. It once held its fire while bikes ran it over.
 - A pretend driver that steers perfectly while it looks back hides problems. Real people cannot see the road while they aim behind them.
+- The Leap: pictures, cameras, light and Wren's poses are in `data/leap.js`. `js/leap.js` puts the stage together from `factory.js`, `water.js`, `mist.js`, `wren.js` and `deep.js` (under water, its own scene). `leap.html` shows it. None of it is in the game yet.
+- Wren's outside model is `assets/wren/wren.glb`, made by `tools/make-wren.py`, which explains what it needs. Her scarf and coat tails are cloth in `js/wren.js`, not part of the file.
+- `js/sky.js` and `js/atmosphere.js` have a few extra settings for The Leap. Without them the older places look the same as before.
