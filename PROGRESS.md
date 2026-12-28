@@ -106,8 +106,16 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - One more guard at each place, except on Easy.
 - **Black ring:** the far edge of a walker's light gave broken numbers (a negative number in `pow`), which some graphics cards draw as black. It could not be seen on the test computer, so he has to check it.
 
+**Models for Mission 4.** Made on 2026-12-28, not used in the game yet. He has not said what he thinks of them.
+
+- **Buggy:** beat-up, with four separate wheels, roof lamps and two seats. It has no gun on the roof: that bonus was left out.
+- **Chaser:** the robot motorbike, his pick. The bike is the robot, with no rider and no weapon.
+- **Pip:** small and friendly, looks around, waves and walks. His colors can change for his friends.
+- **Mine:** the entrance, a water pump with pipes, a giant drill, a cart with rails, two barrels, a beam, a roof support, a lantern and a work light.
+
 ## Not confirmed yet
 
+- The Mission 4 models: if he likes them, and how they run on his computer when many are in view.
 - Mission 3 after the changes: if it is hard enough, and if the black ring is gone.
 - Whether stars and prices feel fair. He says ranking up makes sense now.
 - How hard each level is for a real player. Pretend players in `tests/balance.mjs`, Mission 1: a decent one fails Normal once or twice and needs 7 to 10 minutes. Mission 2, with the better carbine: a beginner now finishes Normal after zero to two fails (it was much harder before), and a decent one does not fail on Normal. Hard was not measured again. Mission 3 after the changes: an expert finishes Normal with zero or one fail and Hard with one or two. A decent one often fails Normal. A beginner finishes Easy.
@@ -156,4 +164,9 @@ Later: the night scope (with the first night mission), choosing Wren's look and 
 - In `walker.glb`, move the walker 1 m for each Walk cycle (1.2 seconds, so 0.83 m/s), or its feet slide. To go faster, speed up the animation by the same amount. Parts to use by name: `head`, `eye`, `power_left`, `power_right`. Copy it with `SkeletonUtils.clone` or `clone()`; it has no bones, only parts that turn.
 - A fence section is 3 m long and starts at its post, so put the next one 3 m further and end with `fence-post.glb`. The dead trees have roots that go up to 0.25 m into the ground.
 - These models come from the player's 3D Builds design "Mission 3 set" and are turned into game files by `tools/make-mission3-models.mjs`, which explains what it needs.
+- The Mission 4 models are in `assets/mission4`, in meters, standing at height 0 with their front toward +z. One of each is about 48,000 triangles, a third of that the buggy. `node tests/models.mjs mission4 SHOTS` checks them and takes pictures of them at the outpost. They come from the 3D Builds design "Mission 4 set" and are turned into game files by `tools/make-mission4-models.mjs`.
+- `buggy.glb`: turn `steer_left` and `steer_right` about y (27 degrees at most, plus is left), and roll `wheel_front_left`, `wheel_front_right`, `wheel_rear_left` and `wheel_rear_right` about x (plus is forward). `steering_wheel` turns with `rotation.y` too. `driver_eye` and `pip_seat` are empty places for the camera and Pip. The wheel size is in `userData`.
+- `robot-bike.glb`: `steer` turns the fork, the head and `wheel_front` about the leaning neck, with `rotation.y` (30 degrees at most). `wheel_front` already stands turned a little about x, so roll it by adding to `rotation.x`. `wheel_rear`, `head` and `eyes` have names too.
+- `pip.glb`: clips Idle, Wave and Walk. For a friend, copy the materials named `body_color`, `scarf_color` and `eye_color` and change their color (`emissive` for the eyes).
+- `tunnel.glb` is an entrance with a dark wall at the back. Hide `dark_wall` to build a tunnel behind it. A `rails` section is 3 m long, and the cart stands 0.17 m up, on top of the rails. `water-pump.glb` has a Run clip and a red material `status_light`, `giant-drill.glb` has a Drill clip.
 - A new mission is a list of steps in `data/missions.js`. The kinds of steps are explained at the top of that file. After changing a radio line, run `tools/make-voices.py`.
