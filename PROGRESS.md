@@ -2,7 +2,7 @@
 
 ## Now
 
-Everything up to Mission 3 is tested and good. Mission 4 is merged. He and the user could not finish its last part (on Normal), so the escape was fixed and waits for a new test.
+Everything up to Mission 3 is tested and good. Mission 4 is merged, and its last part is "way better" after the fix. Mission 5 is planned. The user gets the models first.
 
 ## Done
 
@@ -134,7 +134,7 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 
 ## Not confirmed yet
 
-- If the escape is fine now, and if it was really the part they meant. Pretend drivers that cannot see the road while aiming now nearly always finish it on Normal, so it may even be too easy.
+- If the escape is too easy now. The user only said it is way better.
 
 - Everything in stage 8: how driving feels, the sounds, the speed on his computer in the storm, and if the starts are clear now.
 - Mission 4 by pretend players: a beginner finishes Easy with zero or one fail, an expert Normal with zero or one and Hard with up to three. A decent one fails Normal 4 to 11 times. 8 to 16 minutes.
@@ -151,10 +151,19 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 
 ## Next
 
-1. **His feedback on Mission 4 and the new mission starts** comes first.
-2. **Mission 5.** In the Foreman's factory (the story says so at the end of Mission 4). See `PLAN.md`. Ask for the models it needs before building.
+**Mission 5, Night Shift.** Only a plan. Do not build it until the user says so. They get the models first.
 
-Later: the night scope (with the first night mission), choosing Wren's look and a call sign, more workbench slots, more natural voices, and the stage 1 things the player wants to bring up.
+- **Story:** Pip's map leads to the factory where the Foreman builds its robots. It is night. Sneak in, cut the power, steal the Foreman's plans, get out.
+- **1. Outside:** Wren lies on a hill in the dark with the new night scope. She shoots out lamps and cameras to make a dark path to a side door. Pip opens it.
+- **2. The hall:** belts, robot arms and half-built robots. She sneaks between machines and over high walkways. New robot: the Shield unit, which blocks shots from the front.
+- **3. Lights out:** she breaks three power boxes and the hall goes black. Robots only have their own lamps, and she has night vision. New gun: the Arc launcher, which stuns groups and drops shields.
+- **4. The plans:** in the control room. The alarm goes off, and the belts start again and send robots at her while Pip copies the plans.
+- **5. Way out:** a ride on the moving belt through the machines, shooting on the way, and out through the roof. The plans show where Mission 6 goes.
+- **Bonus star:** no alarm before the plans are stolen.
+- **Lessons:** checkpoints in every part of the finale, no endless robots, and it must feel different from Mission 3: lights to shoot out, and loud second half.
+- **Models asked for** (in `assets/mission5`): Shield unit, robot arm, conveyor belt, power box, then security camera, walkway with stairs, control desk, factory door, ceiling lamp, half-built robot. Whatever is missing gets made in code. The Arc launcher, the night scope, the building, sounds and voices are made by Claude.
+
+Later: choosing Wren's look and a call sign, more workbench slots, more natural voices, and the stage 1 things the player wants to bring up.
 
 ## Notes for Claude Code
 
