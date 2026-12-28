@@ -1,5 +1,5 @@
 // Shows how hard a mission is: node tests/balance.mjs LEVEL MISSION SKILL
-// LEVEL is easy, normal or hard, MISSION 1 to 3, and SKILL beginner, decent or expert (without it: all three).
+// LEVEL is easy, normal or hard, MISSION 1 to 4, and SKILL beginner, decent or expert (without it: all three).
 // Pretend players of different skill play it, going back to the checkpoint each time they fail.
 const [, , , number = '1', only] = process.argv;
 process.argv[3] = '';
@@ -20,7 +20,7 @@ for (const [name, how] of Object.entries(players).filter(([name]) => !only || na
       for (let tries = 0; tries < 8; tries++) {
         const run = play({ ...how, seed: seed + tries * 7 });
         total += run.t;
-        if (document.getElementById('end-stamp').textContent === 'Complete') return { minutes: +(total / 60).toFixed(1), fails: tries, lost, guarded: run.beacon, spotted: run.score.spotted, walkers: run.score.walkers, health: run.health };
+        if (document.getElementById('end-stamp').textContent === 'Complete') return { minutes: +(total / 60).toFixed(1), fails: tries, lost, guarded: run.beacon, spotted: run.score.spotted, walkers: run.score.walkers, bikes: run.score.bikes, boxes: run.score.boxes, health: run.health };
         const at = game.mission.step.task || 'talking';
         lost[at] = (lost[at] || 0) + 1;
         document.getElementById('btn-retry').click();

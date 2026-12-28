@@ -13,6 +13,8 @@ export class Vitals {
     this.health = WREN.health;
     this.wait = 0;
   }
+  // A friend with a toolbox
+  patch() { this.health = WREN.health; }
   get full() { return this.shield === WREN.shield && this.health === WREN.health; }
 
   hit(damage, from) {

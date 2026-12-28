@@ -27,6 +27,7 @@ function clean(saved) {
     && ['x', 'z', 'turn'].every((key) => Number.isFinite(c.saved.at?.[key]))
     && ['index', 'objective', 'zero', 'zoomStep'].every((key) => Number.isFinite(c.saved[key]))
     && Object.values(c.saved.score).every(Number.isFinite)
+    && (c.saved.spare === undefined || isObject(c.saved.spare) && Object.values(c.saved.spare).every(Number.isFinite))
     && (c.saved.guns === undefined || Array.isArray(c.saved.guns))) good.checkpoint = c;
   return good;
 }
@@ -66,7 +67,7 @@ export class Progress {
     const before = { rank: this.rank, stars: this.starsEarned }, old = this.mission(id);
     // Where the points come from, line by line, for the result page
     const tally = [['Finished', POINTS.finish], ['Bonus star', result.star ? POINTS.star : 0], [`${result.scouts} scouts`, result.scouts * POINTS.scout],
-      [`${result.eyes} eye shots`, result.eyes * POINTS.eye], [`${result.rollers} rollers`, result.rollers * POINTS.roller], [`${result.walkers} walkers`, result.walkers * POINTS.walker], [`${result.packs} power packs`, result.packs * POINTS.pack], ['Accuracy', result.accuracy * POINTS.accuracy]].filter(([, n]) => n > 0);
+      [`${result.eyes} eye shots`, result.eyes * POINTS.eye], [`${result.rollers} rollers`, result.rollers * POINTS.roller], [`${result.walkers} walkers`, result.walkers * POINTS.walker], [`${result.packs} power packs`, result.packs * POINTS.pack], [`${result.bikes} bikes`, result.bikes * POINTS.bike], ['Accuracy', result.accuracy * POINTS.accuracy]].filter(([, n]) => n > 0);
     const share = POINTS.level[level], points = Math.round(share * tally.reduce((sum, [, n]) => sum + n, 0));
     this.data.points += points;
     this.data.missions[id] = {

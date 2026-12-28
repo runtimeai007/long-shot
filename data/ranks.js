@@ -6,6 +6,7 @@ export const POINTS = {
   scout: 10, eye: 5,             // each scout, and extra when the eye broke it
   roller: 8,
   walker: 15, pack: 10,          // each walker, and extra when the power pack on its back broke it
+  bike: 6,
   accuracy: 1,                   // for each percent
   plate: 0.1,                    // for each meter, so the 800 m plate gives 80
   level: { easy: 0.7, normal: 1, hard: 1.6 },

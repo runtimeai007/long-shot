@@ -36,6 +36,8 @@ export class Arms {
     model.fit(setup);
   }
 
+  // spare: how many extra rounds each gun gets. Guns that are not in the list never run out.
+  carry(spare = {}) { for (const [id, { weapon }] of Object.entries(this.list)) weapon.spare = spare[id] ?? Infinity; }
   refill() { for (const { weapon } of Object.values(this.list)) weapon.refill(); }
   // zero and zoom are for the Surveyor, when going back to a checkpoint
   reset(zero, zoomStep) {
@@ -75,6 +77,9 @@ export class Arms {
     }
     this.weapon.update(dt, swap ? { ...actions, fire: false, trigger: false, scope: false, reload: false } : actions, player);
   }
+
+  // Not many rounds left in the gun she holds
+  get low() { const { weapon } = this; return weapon.spare + weapon.ammo <= weapon.data.magazine; }
 
   hide() { for (const { model } of Object.values(this.list)) model.holder.visible = false; }
   get reticle() { return this.setups.surveyor.reticle; }

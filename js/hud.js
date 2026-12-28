@@ -40,7 +40,10 @@ export class Hud {
 
   // One cartridge for each round. Fired ones fly off to the side.
   ammo(weapon) {
-    const { magazine, round } = weapon.data, box = $('hud-ammo');
+    const { magazine, round, endless } = weapon.data, box = $('hud-ammo'), spare = $('hud-spare'), few = Number.isFinite(weapon.spare);
+    if (box.hidden !== !!endless) box.hidden = !!endless;
+    if (spare.hidden === few) spare.hidden = !few;
+    if (few) { put('hud-spare', '+' + weapon.spare); spare.classList.toggle('few', weapon.spare < magazine); }
     if (this.shells.length !== magazine || this.round !== round) {
       this.round = round;
       box.dataset.round = round;
@@ -100,7 +103,9 @@ export class Hud {
     if (quick && !broke && !target.big) return;
     const far = `${Math.round(distance)} m`;
     if (target.isWalker) this.toast(area === 'pack' && !broke ? 'One battery down!' : broke ? (area === 'pack' ? `Batteries out! ${far}` : `Walker down! ${far}`) : weak ? 'Too far. Get closer!' : area === 'eye' ? 'Good! The eye hurts it' : 'Armor! Go for the back or the eye', broke || area !== 'body');
-    else if (target.kind === 'lock') this.toast(`Lock off! ${far}`, true);
+    else if (target.kind === 'lock') this.toast(`${target.label || 'Lock'} ${target.label ? 'open' : 'off'}! ${far}`, true);
+    else if (target.isMine) this.toast('Mine gone!', true);
+    else if (target.isChaser) { if (broke) this.toast(`Bike down! ${far}`, true); else this.toast(weak ? 'Too far. Get closer!' : area === 'eye' ? 'Good! The head hurts it' : 'Hit it again!', area === 'eye'); }
     else if (target.isRoller) this.toast(broke ? `Boom! ${far}` : weak ? 'Too far. Get closer!' : target.big ? 'Keep going!' : 'Hit it again!', broke || target.big);
     else if (broke) this.toast(area === 'sensor' ? `Eye shot! ${far}` : `Scout down! ${far}`, true);
     else this.toast(weak ? 'Too far. Get closer!' : 'Armor. Aim for the eye', false);

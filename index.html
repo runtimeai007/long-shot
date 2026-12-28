@@ -78,6 +78,7 @@
 
     <div id="hud-heat" class="prop" hidden><span id="hud-heat-word">Heat</span><i><b></b></i></div>
     <div id="hud-ammo" class="prop" role="img"></div>
+    <b id="hud-spare" class="prop" hidden></b>
 
     <div id="scope-info" class="metal" hidden>
       <dl>
@@ -88,6 +89,9 @@
       <div id="breath"><span>Air</span><i><b id="breath-fill"></b></i></div>
     </div>
 
+    <i class="bar top"></i><i class="bar"></i>
+    <div id="place-card"><strong id="card-place"></strong><span id="card-note"></span></div>
+    <p id="skip"></p>
     <p id="toast" class="gone" role="status"></p>
     <p id="subtitle" hidden></p>
     <p id="hint"></p>
@@ -190,6 +194,14 @@
       <button id="btn-brief-back" data-nav>Back</button>
     </div>
     <div class="paper letter tall">
+      <svg id="brief-map" viewBox="0 0 320 150" aria-hidden="true">
+        <path class="hills" d="M118 34l14-20 10 13 9-11 16 22M225 62q22-9 40 2t44-3M222 82q20-8 42 2t46-3M20 118q18-7 36 0M40 132q18-7 36 0M14 98q12-5 24 0M284 118l10-9 12 9"/>
+        <path class="home" d="M168 88h16v-9l-8-7-8 7z"/>
+        <g class="outpost"><text x="176" y="106">Home</text><path class="cross" d="M160 72l32 24M192 72l-32 24"/></g>
+        <g class="canyon"><path d="M188 84q22-2 40-10t34-3"/><path class="cross" d="M266 63l14 14M280 63l-14 14"/><text x="272" y="98">Rust Canyon</text></g>
+        <g class="mountain"><path d="M174 70q-4-16-18-22"/><path class="cross" d="M140 34l13 13M153 34l-13 13"/><text x="92" y="14">Needle Mountain</text></g>
+        <g class="mine"><path d="M164 88q-30 18-58 12t-46-22"/><path class="cross" d="M44 67l14 14M58 67l-14 14"/><text x="52" y="58">Old mine</text></g>
+      </svg>
       <p id="brief-text"></p>
       <ul id="brief-goals" class="goals"></ul>
       <p class="star-line"><svg aria-hidden="true"><use href="#star"/></svg><span id="brief-star"></span></p>
@@ -201,6 +213,7 @@
     <div class="plate metal">
       <h2 id="end-title"></h2>
       <button id="btn-retry" data-nav>Try again</button>
+      <button id="btn-next" data-nav></button>
       <button id="btn-again" data-nav></button>
       <button id="btn-end-bench" data-nav>Workbench</button>
       <button id="btn-end-menu" data-nav>Menu</button>
@@ -217,7 +230,7 @@
   </section>
 
   <!-- While a new place is being made -->
-  <div id="travel" class="screen dim" role="status" hidden><p class="paper prop">On the way...</p></div>
+  <div id="travel" class="screen dim" role="status" hidden><p class="paper prop"><span id="travel-to"></span></p></div>
 
   <!-- Pause -->
   <section id="screen-pause" class="screen dim" aria-label="Paused" hidden>

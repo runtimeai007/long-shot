@@ -75,3 +75,30 @@ export const DUSK = {
   boulder: [0.86, 0.8, 0.92],
   dust: [0.9, 0.85, 1.2],
 };
+
+// The desert mine: a white-hot day under a dusty yellow sky, until the storm comes
+export const DUST = {
+  sun: [0.52, 0.42, 0.66],
+  sunColor: [1.0, 0.82, 0.58], sunPower: 4.6,
+  skyFill: [0.62, 0.72, 0.8], groundFill: [0.66, 0.46, 0.28], fillPower: 1.5,
+
+  zenith: [0.05, 0.16, 0.3],
+  middle: [0.24, 0.36, 0.42],
+  horizonSun: [1.0, 0.8, 0.52],
+  horizonAway: [0.72, 0.58, 0.42],
+  glow: [1.0, 0.82, 0.5],
+  cloud: [1.0, 0.9, 0.74],
+
+  air: 0.00036,
+  haze: 0.00042,
+  hazeHeight: 34,
+
+  planet: { direction: [-0.5, 0.3, -0.82], size: 13, tilt: [0.3, 0.5] },
+  stars: 0,
+  dirt: [0.98, 0.7, 0.47],
+  rock: [[0.52, 0.25, 0.15], [1.02, 0.64, 0.4]],
+  boulder: [0.95, 0.62, 0.42],
+  dust: [1.5, 1.15, 0.75],
+  road: 'mine',
+  storm: [0.5, 0.24, 0.09],            // color of the flying sand
+};

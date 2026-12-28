@@ -5,6 +5,7 @@ import { layers, noise, smooth } from './noise.js';
 import { FIRING_LINE } from '../data/range.js';
 import { CHASM, LEDGE, ROAD_CODE, ledgeHeight, roadZ } from '../data/canyon.js';
 import { PATH, POSTS, nearest } from '../data/mountain.js';
+import * as MINE from '../data/mine.js';
 
 const REACH = 2700;                  // meters from the middle to the edge
 const CELLS = 640;                   // the height map is CELLS x CELLS
@@ -95,11 +96,11 @@ function canyonShape(x, z) {
 }
 
 // Lines close together where the player is, and farther and farther apart outside
-function lines(from, to, step, reach) {
+function lines(from, to, step, reach, grow = 1.15) {
   const out = [];
   for (let n = from; n <= to + 0.01; n += step) out.push(n);
-  for (let gap = step * 1.15; out[0] > -reach; gap *= 1.15) out.unshift(out[0] - gap);
-  for (let gap = step * 1.15; out.at(-1) < reach; gap *= 1.15) out.push(out.at(-1) + gap);
+  for (let gap = step * grow; out[0] > -reach; gap *= grow) out.unshift(out[0] - gap);
+  for (let gap = step * grow; out.at(-1) < reach; gap *= grow) out.push(out.at(-1) + gap);
   while ((out.length - 1) % TILES) out.push(out.at(-1) + 100);
   return out;
 }
@@ -152,6 +153,40 @@ export function mountainMap() {
   // trail: 1 where Wren can walk
   const trail = (x, z) => { const n = nearest(x, z); return 1 - smooth(-2.4, 1.6, n.off - n.wide); };
   return { ...lineMap(more(xs, POSTS.map((p) => p[0])), more(zs, POSTS.map((p) => p[1])), mountainShape), trail };
+}
+
+// A desert road between dunes, a deep gap, and the mine in front of a cliff
+function mineShape(x, z) {
+  const side = z - MINE.roadZ(x), off = Math.abs(side), left = Math.sign(side) * 7, tight = MINE.pass(x);
+  const wide = 15 + 5 * noise(x / 70, left);
+  let h = MINE.roadY(x) + (0.8 * noise(x / 11, z / 11) + 0.9 * noise(x / 37, z / 37)) * smooth(6, 13, off);
+  h += smooth(wide, wide + 34 - 20 * tight, off) * (6 + 5 * noise(x / 95, left + 3) + 25 * tight + 5 * noise(x / 17, z / 17) * tight);
+  h += smooth(50, 330, off) * (20 * layers(x / 280, z / 280, 3) + 8);
+  // Flat-topped rocks in the distance
+  const bump = layers(x / 480 + 7.1, z / 480 + 2.4, 3), rise = smooth(0.08, 0.17, bump) * 2, floor = Math.floor(rise);
+  h += ((floor + smooth(0.3, 0.7, rise - floor)) / 2) * 62 * smooth(120, 300, off) * smooth(250, 500, Math.hypot(x, z));
+  h += Math.max(0, 1 - Math.abs(layers(x / 640 + 3, z / 640 + 8, 4)) * 2.5) ** 2 * 190 * smooth(600, 1500, off);
+  // The yard of the mine is flat, with a cliff at the back and an open valley to the north
+  const { left: west, right: east, top, bottom } = MINE.YARD;
+  const out = Math.hypot(Math.max(west - 6 - x, 0, x - east - 4), Math.max(top - 6 - z, 0, z - bottom - 6));
+  if (out < 60) h += (0.35 * noise(x / 9, z / 9) - h) * (1 - smooth(0, 30, out)) * (1 - smooth(78, 100, x) * smooth(18, 6, off));
+  const valley = smooth(-64, -80, z) * smooth(-170, -110, x) * smooth(150, 80, x);
+  h += (-7 * smooth(-66, -190, z) + 10 * smooth(-300, -365, z) + 1.5 * noise(x / 40, z / 40) - h) * valley * (1 - smooth(-470, -640, z));
+  const cliff = -118 + 4 * noise(z / 17, 3.3) + 2 * noise(z / 6, 5.1);
+  if (x < cliff) { const up = smooth(0, 20, cliff - x) * 3, step = Math.floor(up); h += ((step + smooth(0.1, 0.65, up - step)) / 3) * (34 + 9 * noise(z / 41, 7.7)) * (1 - valley); }
+  // The gap where the bridge was
+  const { from, to } = MINE.GAP, wavy = 7 * noise(z / 31, 4.8) * smooth(14, 40, off);
+  return h - (55 + h) * smooth(from + wavy - 0.6, from + wavy + 3.4, x) * smooth(to + wavy + 0.6, to + wavy - 3.4, x) * (1 - smooth(300, 420, off));
+}
+export function mineMap() {
+  const xs = [];
+  for (const [from, to, step] of [[-190, 76, 4], [76, 118, 2.5], [118, 156, 1], [156, 200, 2.5], [200, 3080, 10]]) for (let x = from; x < to; x += step) xs.push(x);
+  for (const { x } of MINE.JUMPS) for (const n of [-5, -3, -1, 1, 3]) if (!xs.some((v) => Math.abs(v - x - n) < 0.7)) xs.push(x + n);
+  xs.sort((a, b) => a - b);
+  for (let gap = 5; xs[0] > -1900; gap *= 1.2) xs.unshift(xs[0] - gap);
+  for (let gap = 10; xs.at(-1) < 5000; gap *= 1.2) xs.push(xs.at(-1) + gap);
+  while ((xs.length - 1) % TILES) xs.push(xs.at(-1) + 100);
+  return { ...lineMap(xs, lines(-118, 118, 5, 1900, 1.2), mineShape), long: true };
 }
 
 // The height at every crossing of the lines, and quick ways to look it up
@@ -240,7 +275,7 @@ export function makeTerrain(look, textures, { groundAt, xs, zs, tiles, trail }) 
       .replace('#include <common>', '#include <common>\nattribute float sunlight; varying float vSunlight; varying vec3 vPlace; varying vec3 vUp;' + (trail ? '\nattribute float trail; varying float vTrail;' : ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSunlight = sunlight; vPlace = position; vUp = normal;' + (trail ? ' vTrail = trail;' : ''));
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vSunlight; varying vec3 vPlace; varying vec3 vUp; float blur = 0.0;' + (trail ? '\nvarying float vTrail;' : '') + (look.road ? '\n' + ROAD_CODE : ''))
+      .replace('#include <common>', '#include <common>\nvarying float vSunlight; varying vec3 vPlace; varying vec3 vUp; float blur = 0.0;' + (trail ? '\nvarying float vTrail;' : '') + (look.road ? '\n' + (look.road === 'mine' ? MINE.ROAD_CODE : ROAD_CODE) : ''))
       .replace('#include <normal_fragment_maps>', `
         #ifdef USE_NORMALMAP_TANGENTSPACE
           vec3 bump = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0;
@@ -274,7 +309,7 @@ export function makeTerrain(look, textures, { groundAt, xs, zs, tiles, trail }) 
         ${look.road ? `
         // The road: packed darker dirt with two wheel tracks and a rough edge
         float side1 = abs(vPlace.z - roadZ(vPlace.x) + (medium.r - 0.25) * 3.0);
-        float road = smoothstep(6.4, 5.2, side1) * step(-134.0, vPlace.x) + smoothstep(6.4, 5.2, side1) * step(vPlace.x, -166.0);
+        float road = smoothstep(6.4, 5.2, side1) * roadHere(vPlace.x);
         float track = smoothstep(0.75, 0.3, abs(side1 - 1.75));
         dirt = mix(dirt, vec3(0.16, 0.125, 0.11) * (0.55 + small * 1.6 + large), road * 0.82);
         dirt *= 1.0 - 0.42 * track * road * (0.7 + medium.r);` : ''}

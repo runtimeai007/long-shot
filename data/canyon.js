@@ -13,7 +13,7 @@ const along = (points) => (x) => {
 
 // The middle of the road. js/terrain.js paints it with the same formula, see ROAD_CODE.
 export const roadZ = (x) => -18 + 15 * Math.sin(x / 110) + 5 * Math.sin(x / 47 + 1);
-export const ROAD_CODE = 'float roadZ(float x) { return -18.0 + 15.0 * sin(x / 110.0) + 5.0 * sin(x / 47.0 + 1.0); }';
+export const ROAD_CODE = 'float roadZ(float x) { return -18.0 + 15.0 * sin(x / 110.0) + 5.0 * sin(x / 47.0 + 1.0); } float roadHere(float x) { return step(-134.0, x) + step(x, -166.0); }';
 
 // The ledge: how high it is, and the front and back edge of where Wren can walk
 export const LEDGE = 50;                              // z of the cliff edge

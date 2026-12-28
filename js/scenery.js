@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { makeRandom, noise } from './noise.js';
 
 // A lumpy rock, made by pushing the points of a ball in and out
-function rockShape(detail, seed) {
+export function rockShape(detail, seed) {
   const shape = new THREE.IcosahedronGeometry(1, detail), at = shape.attributes.position, p = new THREE.Vector3();
   for (let i = 0; i < at.count; i++) {
     p.fromBufferAttribute(at, i);
@@ -19,9 +19,9 @@ function rockShape(detail, seed) {
 }
 
 // pebble and boulder pick a place for one stone: { x, z, size }. Stones closer than "near" to the middle are solid.
-export function makeRocks(scene, terrain, textures, solids, { color, pebble, boulder, near, few = 1 }) {
+export function makeRocks(scene, terrain, textures, solids, { color, pebble, boulder, near, few = 1, small = 1, round = 3 }) {
   const look = new THREE.MeshLambertMaterial({ map: textures.ground, normalMap: textures.groundNormal, color: new THREE.Color(...color) });
-  const random = makeRandom(31), place = new THREE.Object3D(), tint = new THREE.Color(), big = [];
+  const random = makeRandom(31), place = new THREE.Object3D(), tint = new THREE.Color(), big = [], pebbles = [];
 
   function scatter(count, detail, seed, pick, solid) {
     const mesh = new THREE.InstancedMesh(rockShape(detail, seed), look, count);
@@ -43,14 +43,14 @@ export function makeRocks(scene, terrain, textures, solids, { color, pebble, bou
     mesh.receiveShadow = true;
     mesh.castShadow = solid;
     scene.add(mesh);
-    if (solid) big.push(mesh);
+    (solid ? big : pebbles).push(mesh);
   }
 
-  scatter(420, 1, 3, pebble, false);
-  scatter(420, 1, 9, pebble, false);
-  scatter(Math.round(90 * few), 3, 5, boulder, true);
-  scatter(Math.round(90 * few), 3, 14, boulder, true);
-  return { rocks: big, material: look };
+  scatter(Math.round(420 * small), 1, 3, pebble, false);
+  scatter(Math.round(420 * small), 1, 9, pebble, false);
+  scatter(Math.round(90 * few), round, 5, boulder, true);
+  scatter(Math.round(90 * few), round, 14, boulder, true);
+  return { rocks: big, pebbles, material: look };
 }
 
 // Dust that drifts with the real wind, so it can be used to read it

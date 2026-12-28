@@ -192,8 +192,8 @@ export class Ui {
 
   // The rank page: how to get points, and what each rank gives
   buildRanks(progress) {
-    const { finish, star, scout, roller, eye, walker, pack, level } = POINTS;
-    const ways = [['Finish a mission', finish], ['Bonus star', star], ['Break a scout', scout], ['Shoot its eye', eye], ['Blow up a roller', roller], ['Break a walker', walker], ['Hit its power pack', pack], ['Hit a new plate', '5 to 80']];
+    const { finish, star, scout, roller, eye, walker, pack, bike, level } = POINTS;
+    const ways = [['Finish a mission', finish], ['Bonus star', star], ['Break a scout', scout], ['Shoot its eye', eye], ['Blow up a roller', roller], ['Break a walker', walker], ['Hit its power pack', pack], ['Break a bike', bike], ['Hit a new plate', '5 to 80']];
     $('rank-ways').replaceChildren(...ways.map(([name, value]) => pair(name, '+' + value)));
     $('rank-levels').textContent = `Hard gives ${level.hard} times as many.`;
     $('rank-steps').replaceChildren(...RANKS.map((rank, i) => {
@@ -245,6 +245,7 @@ export class Ui {
     $('brief-text').textContent = briefing;
     $('brief-star').textContent = bonus;
     listGoals($('brief-goals'), objectives, 0);
+    $('brief-map').dataset.place = data.place;
     this.show('brief');
   }
 
@@ -256,7 +257,7 @@ export class Ui {
 
   // The page after a mission, won or lost
   // best: which stars the player has now. gained: points and maybe a new rank.
-  showEnd({ won, reason, result, data, level, best, gained }) {
+  showEnd({ won, reason, result, data, next, level, best, gained }) {
     $('end-title').textContent = data.title;
     $('end-text').textContent = won ? data.ending : reason;
     $('end-stamp').textContent = won ? 'Complete' : 'Failed';
@@ -264,6 +265,8 @@ export class Ui {
     $('end-tally').hidden = $('end-rows').hidden = $('end-stars').hidden = $('btn-end-bench').hidden = !won;
     $('end-rank').hidden = !gained?.newRank;
     $('btn-retry').hidden = won;
+    $('btn-next').hidden = !next;
+    if (next) $('btn-next').textContent = 'Next mission';
     $('btn-again').textContent = won ? 'Play again' : 'Start over';
     if (won) {
       const { time, accuracy, longest } = result;
