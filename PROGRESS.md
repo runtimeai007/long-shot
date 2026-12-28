@@ -2,7 +2,7 @@
 
 ## Now
 
-The Pulse carbine was redone and Wren has new hands. Both are ready for the player to test. After that: Mission 3. He has not picked a pistol sound yet ("snappy" is in the game, the other two are heavy and electric).
+Everything up to Mission 2 is tested and good. Next is Mission 3, and its models are ready. He has not picked a pistol sound yet ("snappy" is in the game, the other two are heavy and electric).
 
 ## Done
 
@@ -79,7 +79,7 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - Seven checkpoints, all three levels, and 30 new radio lines.
 - **Spark shot:** recordings of a real pistol, three versions that take turns.
 
-**After stage 6: his feedback.** Not tested by the player yet.
+**After stage 6: his feedback.** Tested by the player: the carbine is way better, nothing is wrong with the hands, Mission 2 is still hard enough, and it runs at a steady 60 FPS.
 
 - **Carbine, how it shoots:** it used to need nine hits on a scout, which darted away from every bullet, and the kick and the bright flash hid the target. Now five hits (two on the eye) break a scout, hits hold it in place, bullets fly twice as fast, there is far less kick and spread, and it fires nearly a full magazine before it gets too hot. A pretend player with a slow, shaky hand needs about one second for a scout at 60 m. Before it was over 20.
 - **Aim help:** with a controller and the carbine, the view turns slower on a robot and follows it a little. It can be turned off in Settings. It does not aim by itself.
@@ -96,7 +96,6 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 
 ## Not confirmed yet
 
-- How the carbine and the new hands feel to the player.
 - How the new Spark shot sounds inside the game.
 - Whether stars and prices feel fair. He says ranking up makes sense now.
 - How hard each level is for a real player. Pretend players in `tests/balance.mjs`, Mission 1: a decent one fails Normal once or twice and needs 7 to 10 minutes. Mission 2, with the better carbine: a beginner now finishes Normal after zero to two fails (it was much harder before), and a decent one does not fail on Normal. Hard was not measured again.
@@ -109,8 +108,8 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 
 ## Next
 
-1. Fix what the player finds in Mission 2, and use the pistol sound he picks.
-2. Then Mission 3, Quiet Climb: sneaking past patrols, with Walkers as the new enemy, and Y to mark targets. Mission 4 gives out the Scatter blaster.
+1. Mission 3, Quiet Climb: sneaking past patrols, with Walkers as the new enemy, and Y to mark targets. It gives out the Longbow rifle, which still has to be made. Mission 4 gives out the Scatter blaster.
+2. Use the pistol sound he picks.
 
 Later: the night scope (with the first night mission), choosing Wren's look and a call sign, more workbench slots, more natural voices, and the stage 1 things the player wants to bring up.
 
