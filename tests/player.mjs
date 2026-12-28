@@ -85,7 +85,10 @@ export const addPlayer = async () => { await page.evaluate(async () => {
         const danger = seenWalkers.find((w) => w.state === 'hunt'), open = seenWalkers.find((w) => w.far || back(w));
         waited = seenWalkers.length ? waited + 1 / 60 : 0;
         const pressed = m.data.spare && robots.list.some((r) => (r.isChaser || r.isRoller) && r.center.distanceTo(eye) < 48);
-        const goal = seenWalkers.length || pressed || game.mission.data.place !== 'outpost' && close ? null : now?.go || now?.use || now?.find !== undefined && game.world.friends[now.find].center;
+        // Out of rounds: off to the closest ammo box
+        const have = (id) => game.arms.carried.includes(id) && game.arms.list[id].weapon.ammo + game.arms.list[id].weapon.spare > 0;
+        const box = m.data.spare && !have('spark') && (!have('scatter') || !have('surveyor')) && game.world.ammo.filter((b) => !b.wait).sort((p, q) => Math.hypot(p.x - eye.x, p.z - eye.z) - Math.hypot(q.x - eye.x, q.z - eye.z))[0];
+        const goal = box ? box : seenWalkers.length || pressed || game.mission.data.place !== 'outpost' && close ? null : now?.go || now?.use || now?.find !== undefined && game.world.friends[now.find].center;
         const plate = now?.plates && targets.list.find((p) => m.plates.has(p.distance));
         // Rolling bombs first, then the closest scout, then the locks
         const near = (p, q) => p.center.distanceTo(eye) - q.center.distanceTo(eye);
@@ -95,21 +98,21 @@ export const addPlayer = async () => { await page.evaluate(async () => {
         const mark = plate ? plate.center : foe && (foe.isWalker ? (!foe.far && (back(foe) || foe.stunned > 0 && !walkers.clear(eye, foe.eyeAt)) ? foe.sensor : foe.state === 'hunt' && !foe.far ? foe.eyeAt : foe.center) : foe.sensor || foe.center);
         const gap = mark ? mark.distanceTo(eye) : 0, carbine = game.arms.carried.includes('carbine');
         // The carbine for everything close, the rifle for the rest
-        const have = (id) => game.arms.carried.includes(id) && game.arms.list[id].weapon.ammo + game.arms.list[id].weapon.spare > 0;
-        const want = m.data.spare ? (foe?.kind === 'lock' ? 'surveyor' : gap < 17 && have('scatter') ? 'scatter' : gap < 75 || !have('surveyor') ? 'spark' : 'surveyor') : foe?.far ? 'longbow' : foe?.isWalker && !m.loud && foe.state !== 'hunt' ? 'surveyor' : carbine && gap && gap < (foe?.big ? 130 : 62) ? 'carbine' : 'surveyor';
+        const want = m.data.spare ? (foe?.kind === 'lock' ? 'surveyor' : gap < 17 && have('scatter') ? 'scatter' : have('spark') && gap < 75 || !have('surveyor') ? 'spark' : 'surveyor') : foe?.far ? 'longbow' : foe?.isWalker && !m.loud && foe.state !== 'hunt' ? 'surveyor' : carbine && gap && gap < (foe?.big ? 130 : 62) ? 'carbine' : 'surveyor';
         if (mark && !goal && game.arms.held !== want && !game.arms.swap) game.arms.take(want);
         const weapon = game.arms.weapon;
         if (vitals.shield < 45 && !foe?.isRoller && !foe?.isChaser) ducking = true; else if (vitals.shield > 95 || foe?.isChaser) ducking = false;
         const hide = ducking && !goal;
         const low = hide || sneaky && !m.loud && !danger && walkers.list.some((w) => !w.far && w.center.distanceTo(eye) < 48);
         if (low !== player.crouching) a.crouch = true;
-        if (goal && !m.near({ go: goal, within: now.go ? Math.min(5, now.within) : now.find !== undefined ? 2 : 2.2 })) {
+        if (goal && !m.near({ go: goal, within: box ? 1.6 : now.go ? Math.min(5, now.within) : now.find !== undefined ? 2 : 2.2 })) {
           const to = sneaky ? along(goal) : goal;
           player.turn = Math.atan2(player.pos.x - to.x, player.pos.z - to.z);
           a.moveY = -1; a.sprint = true;
           if (Math.hypot(player.speed.x, player.speed.z) < 0.5) stuck = 0.5;
           if ((stuck -= 1 / 60) > 0) a.moveX = 0.8;   // slides around things in the way
-        } else if (now?.use && (goal || !sneaky && !pressed)) a.use = true;
+        } else if (box) a.use = true;
+        else if (now?.use && (goal || !sneaky && !pressed)) a.use = true;
         else if (mark && !hide) {
           a.scope = true;
           react += 1 / 60;

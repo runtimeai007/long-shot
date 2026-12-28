@@ -2,7 +2,7 @@
 
 ## Now
 
-Everything up to Mission 3 is tested and good. Next is Mission 4.
+Everything up to Mission 3 is tested and good. Mission 4 and the new mission starts and endings are built and wait for the player's test.
 
 ## Done
 
@@ -106,16 +106,30 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - One more guard at each place, except on Easy.
 - **Black ring:** the far edge of a walker's light gave broken numbers (a negative number in `pow`), which some graphics cards draw as black. It never showed on the test computer, but he says it is gone.
 
-**Models for Mission 4.** Made on 2026-12-28, not used in the game yet. He has not said what he thinks of them.
+**Models for Mission 4.** Made on 2026-12-28 and now used in Mission 4. He has not said what he thinks of them.
 
 - **Buggy:** beat-up, with four separate wheels, roof lamps and two seats. It has no gun on the roof: that bonus was left out.
 - **Chaser:** the robot motorbike, his pick. The bike is the robot, with no rider and no weapon.
 - **Pip:** small and friendly, looks around, waves and walks. His colors can change for his friends.
 - **Mine:** the entrance, a water pump with pipes, a giant drill, a cart with rails, two barrels, a beam, a roof support, a lantern and a work light.
 
+**Stage 8: clearer missions, and Mission 4 (Dust Wall).** Built on 2026-12-28. Not tested by the player yet.
+
+- **Starts:** every mission begins with a short camera flight over the place, its name in big letters, and Juno saying where Wren is and why. A skips it.
+- **Endings:** the last page names the next place and has a Next mission button. The mission page has a small map.
+- **Chase:** Wren drives Juno's buggy to the mine. Left stick steers, right stick aims the gun on the roof, right trigger fires, A boosts. Bikes ram, shoot or drop mines. Shoot them, or bump them into rocks. At the end is a jump over a broken bridge.
+- **Mine:** on foot in the dust. Robot bikes circle and charge: step aside and they hit a wall. Find Pip and three friends (each one patches Wren up), shoot three valves across the valley in strong wind, and start two pumps.
+- **Escape:** back to the buggy with everybody, with the storm right behind.
+- **Scatter blaster:** the new gun, from a long crate.
+- **Limited rounds:** 20 for the Surveyor, 45 for the Spark, 18 for the Scatter. Four ammo boxes fill them up. Bonus star: open none.
+- 51 steps, ten checkpoints, three levels, new radio lines for all four missions, all sounds made by code.
+
 ## Not confirmed yet
 
-- The Mission 4 models: if he likes them, and how they run on his computer when many are in view.
+- Everything in stage 8: how driving feels, the sounds, the speed on his computer in the storm, and if the starts are clear now.
+- Mission 4 by pretend players: a beginner finishes Easy with zero or one fail, an expert Normal with zero or one and Hard with up to three. A decent one fails Normal 4 to 11 times. 8 to 16 minutes.
+
+- The Mission 4 models: if he likes them.
 - Whether stars and prices feel fair. He says ranking up makes sense now.
 - How hard each level is for a real player. Pretend players in `tests/balance.mjs`, Mission 1: a decent one fails Normal once or twice and needs 7 to 10 minutes. Mission 2, with the better carbine: a beginner now finishes Normal after zero to two fails (it was much harder before), and a decent one does not fail on Normal. Hard was not measured again. Mission 3 after the changes: an expert finishes Normal with zero or one fail and Hard with one or two. A decent one often fails Normal. A beginner finishes Easy.
 
@@ -127,17 +141,14 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 
 ## Next
 
-1. **Clearer starts and ends for every mission.** The player finds it confusing to be dropped somewhere without context. Plan: a short camera flight over the place with its name, Juno saying where Wren is and why, and an ending that shows where she goes next. Also for Missions 1 to 3. Needs no new models.
-2. **Mission 4, Dust Wall.** In the desert mine with Pip. It gives out the Scatter blaster, and its star needs limited ammo.
-   - The player's wish: a car chase at the start. Wren drives to the mine to get Pip, new robots chase the car, and she has to shake them off.
-   - Planned driving: left stick drives and steers, right stick aims a gun on the roof, right trigger fires, A gives a boost. Ramming works too.
-   - The user gets the models: car, chaser robot, Pip, then mine entrance, water pump, big digger, and small mine parts. Wanted as `.glb` in `assets/mission4`, front toward +z, in meters, with moving parts named. Whatever is missing gets made in code. Sounds are found by Claude.
+1. **His feedback on Mission 4 and the new mission starts** comes first.
+2. **Mission 5.** In the Foreman's factory (the story says so at the end of Mission 4). See `PLAN.md`. Ask for the models it needs before building.
 
 Later: the night scope (with the first night mission), choosing Wren's look and a call sign, more workbench slots, more natural voices, and the stage 1 things the player wants to bring up.
 
 ## Notes for Claude Code
 
-- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices), `node tests/stage2.mjs PART` (scope, shooting, reload, extras), `node tests/stage3.mjs PART` (place, missing), `node tests/stage4.mjs PART` (mission, failing, robots, screens) `node tests/stage5.mjs PART` (saving, damaged, bench, sidearm, buttons) `node tests/stage6.mjs PART` (carbine, scatter, hands, ranks) `node tests/stage7.mjs PART` (place, robots, mission, coming-back) and `node tests/stage8.mjs PART` (place, walkers, alarm, longbow, mission, coming-back). `node tests/balance.mjs LEVEL MISSION SKILL` shows how hard a mission is. Run the checks after a change, up to four browser parts at a time.
+- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices), `node tests/stage2.mjs PART` (scope, shooting, reload, extras), `node tests/stage3.mjs PART` (place, missing), `node tests/stage4.mjs PART` (mission, failing, robots, screens) `node tests/stage5.mjs PART` (saving, damaged, bench, sidearm, buttons) `node tests/stage6.mjs PART` (carbine, scatter, hands, ranks) `node tests/stage7.mjs PART` (place, robots, mission, coming-back) `node tests/stage8.mjs PART` (place, walkers, alarm, longbow, mission, coming-back) and `node tests/stage9.mjs PART` (starts, place, driving, bikes, yard, mission, coming-back). `node tests/balance.mjs LEVEL MISSION SKILL` shows how hard a mission is. Run the checks after a change, up to four browser parts at a time.
 - Gun feel is in `data/weapons.js`. Its `moves` list times every hand step, and the animation, sound and rumble follow it.
 - Other numbers: targets are in `data/range.js`, graphics are in `data/graphics.js`. "100%" graphics is capped at 1080p to protect the target PC on larger screens.
 - `js/world.js` puts the place together from `sky.js`, `terrain.js`, `outpost.js` and `scenery.js`. Colors and light are in `data/looks.js`. Keep the shooting lane clear and list solid things in `solids` and rocks in `rocks`, so bullets can hit them.
@@ -146,7 +157,7 @@ Later: the night scope (with the first night mission), choosing Wren's look and 
 - Targets face the firing line (the minus x direction), and hits only count from the front.
 - Missions are lists of steps in `data/missions.js`, explained at the top of that file and played by `js/mission.js`. Robot numbers are in `data/enemies.js`.
 - `game.tick(seconds, actions)` in `js/main.js` moves the game forward without drawing. The stage 4 checks use it to play the whole mission.
-- Ammo is unlimited for now: checkpoints refill the magazine, but there are no spare rounds to run out of. Mission 4's star needs that added.
+- Ammo is unlimited, except in a mission with `spare` (Mission 4): how many extra rounds each gun gets. Guns that are not listed never run out.
 - Radio recordings are made by `tools/make-voices.py`, which explains what it needs. Run it again after changing any `say` line. It needs huggingface.co and us.aws.cdn.hf.co, which the player's cloud environment now allows. A line without a recording only shows its subtitle.
 - The UI sizes use rem, which follows the window height. The metal and paper pictures in `assets/ui` were made by code. Keep on-screen words short: he does not like reading.
 - Levels are in `data/enemies.js` (`LEVELS`). Enemies marked `only: 'hard'` in a mission stay away on the other levels.
@@ -172,3 +183,8 @@ Later: the night scope (with the first night mission), choosing Wren's look and 
 - `pip.glb`: clips Idle, Wave and Walk. For a friend, copy the materials named `body_color`, `scarf_color` and `eye_color` and change their color (`emissive` for the eyes).
 - `tunnel.glb` is an entrance with a dark wall at the back. Hide `dark_wall` to build a tunnel behind it. A `rails` section is 3 m long, and the cart stands 0.17 m up, on top of the rails. `water-pump.glb` has a Run clip and a red material `status_light`, `giant-drill.glb` has a Drill clip.
 - A new mission is a list of steps in `data/missions.js`. The kinds of steps are explained at the top of that file. After changing a radio line, run `tools/make-voices.py`.
+- Mission 4: places and driving numbers are in `data/mine.js`, drawn by `js/mine.js`. The buggy is `js/buggy.js`, Wren at the wheel `js/driving.js`, the bikes `js/chasers.js` (`chase` on the road, `hunt` in the yard), the sandstorm `js/storm.js`. Bike numbers are in `data/enemies.js` (`chaser`).
+- The road is 3 km long. It is built in pieces, and what is far away is hidden, to stay under 300,000 triangles.
+- A mission's `intro` has the place, a note, two lines and the camera flight (`js/intro.js`). `game.startMission(data, level, saved, true)` plays it; without `true` it is skipped, as in most checks.
+- Do not start Wren exactly on a line of the ground grid while she looks straight ahead: on the test computer the ground lost its texture there.
+- When a pretend player does badly, first check that it can play that part at all. It once held its fire while bikes ran it over.

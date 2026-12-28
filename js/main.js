@@ -683,7 +683,7 @@ function tick(dt, actions) {
   rideAlong(dt);
   walkers.update(dt, { ...player.pos, height: player.height, crouching: player.crouching, vx: player.speed.x, vz: player.speed.z });
   stealth.update(dt, player);
-  if (actions.mark && stealth.mark(camera.position, camera.getWorldDirection(look), weapon.scoped ? 0.02 : 0.06)) { sound.marked(); learned.marked = true; }
+  if (actions.mark && stealth.mark(camera.position, camera.getWorldDirection(look), held().scoped ? 0.02 : 0.06)) { sound.marked(); learned.marked = true; }
   bolts.update(dt, player);
   effects.update(dt, wind);
   bullets.fadeTrails(dt);

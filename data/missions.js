@@ -416,7 +416,7 @@ export const MISSIONS = [{
       { from: [2900, 7, 62], to: [2955, 3.4, 47], at: [2990, 1.4, 46.5], share: 1.1 }] },
   ending: 'Everybody made it home, even the buggy. Next stop: the factory where the Foreman builds its robots.',
   guns: ['surveyor', 'spark'],
-  spare: { surveyor: 20, scatter: 18 },     // rounds in her pockets. Guns that are not listed never run out.
+  spare: { surveyor: 20, spark: 45, scatter: 18 },     // rounds in her pockets. Guns that are not listed never run out.
   boxWait: 45,                   // seconds until an ammo box is full again
   wind: 1,
   steps: [
@@ -507,7 +507,7 @@ export const MISSIONS = [{
     { find: 3, task: 'Get Bean out of the tunnel', pad: 'Follow the rails', keys: 'Follow the rails', storm: { level: 0.55 }, waves: [{ at: 2, bikes: [{ from: [-60, 10] }, { from: [-60, -40], not: 'easy' }] }] },
 
     { objective: 3 },
-    { checkpoint: true, at: { x: -106, z: 4, turn: EAST }, set: { crate: 1, found: 4, pumps: 2, valves: false, storm: { level: 0.45, at: -260 } } },
+    { checkpoint: true, at: { x: -105.3, z: 4.3, turn: EAST }, set: { crate: 1, found: 4, pumps: 2, valves: false, storm: { level: 0.45, at: -260 } } },
     { storm: { level: 0.45, at: -260, to: -118, speed: 7 }, say: [['Juno', 'Wren, look behind you. That\'s not a hill. That\'s the storm!']] },
     { use: { x: PARK.x, z: PARK.z + 1.4 }, within: 3.6, seconds: 0.35, board: true, sign: 'Buggy', busy: 'Getting in', task: 'Run to the buggy', pad: 'Click [L] Sprint. Hold [X] to get in', keys: '[Shift] Sprint. Hold [E] to get in',
       waves: [{ at: 1, bikes: [{ from: [-40, -20] }, { from: [-10, 30], not: 'easy' }] }] },

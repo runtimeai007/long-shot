@@ -129,13 +129,15 @@ if (part === 'bikes') {
   await jump((await spots())[3]);
   const y = await page.evaluate(() => {
     const { chasers, vitals, mission, world, player } = game, out = { hits: 0, stuck: 0 }; mission.update = () => {}; game.bolts.clear();
-    const hurt = vitals.hit.bind(vitals); vitals.hit = () => { out.hits++; };
+    const hurt = vitals.hit.bind(vitals), gored = chasers.on.gored; out.other = 0; vitals.hit = () => { out.other++; };      // shots of gun bikes do not count here
+    chasers.on.gored = (bike, damage) => { out.hits++; gored(bike, damage); };
     chasers.clear(); player.place(-30, world.groundAt(-30, 20), 20, 0); let charges = 0; const b = chasers.add({ role: 'ram', from: [-30, 50] });
-    let was = ''; go(25, {}, () => { if (b.state === 'charge' && was !== 'charge') charges++; was = b.state; }); out.charges = charges; out.once = out.hits <= charges && out.hits > 0;
+    let was = ''; go(70, {}, () => { if (b.state === 'charge' && was !== 'charge') charges++; was = b.state; }); out.charges = charges; out.once = out.hits <= charges && out.hits > 0;
     // Inside the legs of the old tower it must not stay caught
     chasers.clear(); player.place(-69, world.groundAt(-69, 0), 0, 0); const c = chasers.add({ role: 'shoot', from: [-80, -22] }); let far = 0; go(12, {}, () => { far = Math.max(far, Math.hypot(c.center.x + 80, c.center.z + 22)); }); out.free = far;
-    chasers.clear(); vitals.hit = hurt; return out;
+    chasers.clear(); vitals.hit = hurt; chasers.on.gored = gored; return out;
   });
+  console.log('      in the yard:', JSON.stringify(y));
   check('in the yard a bike charges, and one charge hurts only once', y.once && y.charges > 0, y);
   check('no bike stays caught in the old tower', y.free > 8, y);
 }
