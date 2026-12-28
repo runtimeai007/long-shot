@@ -32,7 +32,7 @@ export const ignoreProblems = (pattern) => { ignored = pattern; };
 page.on('pageerror', (e) => problems.push('error: ' + e.message));
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) problems.push(m.type() + ': ' + m.text()); });
 page.on('requestfailed', (r) => problems.push('failed: ' + r.url()));
-page.on('request', (r) => { if (!r.url().startsWith(url) && !r.url().startsWith('data:')) problems.push('outside request: ' + r.url()); });
+page.on('request', (r) => { if (!r.url().startsWith(url) && !/^(data:|blob:http:\/\/localhost)/.test(r.url())) problems.push('outside request: ' + r.url()); });
 
 await page.addInitScript(() => {
   window.fake = null;
