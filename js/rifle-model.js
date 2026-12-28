@@ -2,7 +2,7 @@
 // like an old field relic: wood grain, scratched dark metal and cloth wraps.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { GunModel, armTo } from './gun-model.js';
+import { GunModel, armTo, sideGrip } from './gun-model.js';
 import { ease, Path, pose, shift } from './motion.js';
 import { makeScope } from './scopes.js';
 import { paint } from './paint.js';
@@ -55,13 +55,15 @@ function pullOut(shape, pick) {
 // Places on the gun, in meters
 const BOLT_AXIS = new THREE.Vector3(-0.005, 0.08, 0);          // in the model's own units
 const BOLT_TRAVEL = 0.72, BOLT_LIFT = 1.05;
-const FRONT_GRIP = pose([0, -0.055, -0.045]);                  // left hand, holding the wood
-const REAR_GRIP = pose([0.006, -0.075, 0.29]);                 // right hand, by the trigger
-const MAG_HOLD = pose([0, -0.098, 0.112]);                     // left hand, holding the magazine
+const FRONT_GRIP = pose([-0.0032, -0.0575, -0.1212], [0, 0.6, 0.25], 1, 'rifleFront');                  // left hand, holding the wood
+const REAR_GRIP = pose([0.0329, -0.0799, 0.2789], sideGrip('right', -0.15, 0.05, 0.25), 1, 'rifleGrip');                 // right hand, by the trigger
+const MAG_HOLD = pose([-0.0028, -0.1025, 0.1144], [0, 0.5, 0.2], 1, 'rifleMag');                     // left hand, holding the magazine
 const MAG_HOME = pose([0, 0, 0.112]);
 const POUCH = pose([-0.24, -0.46, 0.27], [0.1, 0.3, 0.55]);    // at Wren's belt, out of sight
 const REST = pose([0, 0, 0]);
-const ON_KNOB = new THREE.Quaternion();
+// The right hand on the knob of the bolt: how it turns (up: 0 to 1), and where the knob is in the hand
+const KNOB_IN_HAND = new THREE.Vector3(-0.052, 0.024, -0.03), LEVEL = sideGrip('right', 0, 0, 0.35), ALONG = new THREE.Vector3(0, 0, 1);
+const onKnob = (knob, up) => { const turn = new THREE.Quaternion().setFromAxisAngle(ALONG, 0.55 - up * 0.5).multiply(LEVEL); return pose(knob.clone().sub(KNOB_IN_HAND.clone().applyQuaternion(turn)), turn, 1, 'bolt'); };
 
 export class RifleModel extends GunModel {
   constructor(camera) {
@@ -126,6 +128,12 @@ export class RifleModel extends GunModel {
       this.gun.add(plain);
     });
 
+    // For tools/fit-hands.mjs. grabs: more things a hand holds. tips: where the thumb and the trigger finger go
+    this.grabs = [['left', MAG_HOLD], ['right', () => { this.holder.updateWorldMatrix(true, true); return onKnob(this.gun.worldToLocal(this.knob.getWorldPosition(new THREE.Vector3())), 0); }]];
+    this.tips = {
+      rifleFront: { thumb: [-0.03, -0.014, -0.16] }, rifleGrip: { index: [-0.002, -0.055, 0.186], thumb: [0.024, -0.035, 0.225] },
+      rifleMag: { thumb: [-0.024, -0.062, 0.085] }, bolt: { press: false, thumb: [0.036, -0.004, 0.19] },
+    };
     this.port = new THREE.Object3D();                // where empty cases fly out
     this.port.position.set(0.02, 0.018, 0.105);
     this.gun.add(this.port);
@@ -253,14 +261,13 @@ export class RifleModel extends GunModel {
     if (on > 0) {
       this.holder.updateWorldMatrix(true, true);
       const knob = gun.worldToLocal(this.knob.getWorldPosition(new THREE.Vector3())), between = 4 * on * (1 - on);
-      knob.x += 0.012 + lift * 0.006;
-      knob.y -= 0.004;
-      ON_KNOB.setFromEuler(new THREE.Euler(-0.2, 0.25, 0.9 + lift * 0.7));
-      this.right.position.lerp(knob, on);
+      const { at, turn } = onKnob(knob, lift);
+      this.right.position.lerp(knob.fromArray(at), on);
       this.right.position.x += between * 0.028;
       this.right.position.y += between * 0.012;
-      this.right.quaternion.slerp(ON_KNOB, on);
-      this.right.close(1 - between * 0.65 - slide * 0.12);
+      this.right.quaternion.slerp(turn, on);
+      this.right.hold(REAR_GRIP.hold, 'bolt', on);
+      this.right.close(1 - between * 0.65);
     }
   }
 }

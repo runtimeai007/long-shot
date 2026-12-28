@@ -72,6 +72,13 @@ kbd[data-key="Y"] { background: linear-gradient(#dba63a, #8f6410); border-radius
 #aim-dot { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55); }
 
 #aim-dot.wide::after { content: ""; position: absolute; left: 50%; top: 50%; width: var(--ring); height: var(--ring); transform: translate(-50%, -50%); border: 2px solid rgba(255, 255, 255, 0.75); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(0, 0, 0, 0.4); }
+#hit-mark { --c: #fff; position: fixed; left: 50%; top: 50%; width: 3.4vh; height: 3.4vh; margin: -1.7vh; opacity: 0; transform: rotate(45deg);
+  background: linear-gradient(var(--c), var(--c)) 50% 0 / 0.3vh 30% no-repeat, linear-gradient(var(--c), var(--c)) 50% 100% / 0.3vh 30% no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 50% / 30% 0.3vh no-repeat, linear-gradient(var(--c), var(--c)) 100% 50% / 30% 0.3vh no-repeat; filter: drop-shadow(0 0 1px #000); }
+#hit-mark.broke { --c: #ff7a2e; }
+#hit-mark.on { animation: hit-mark 0.22s ease-out; }
+#hit-mark.broke.on { animation-duration: 0.45s; }
+@keyframes hit-mark { from { opacity: 1; scale: 0.8; } 60% { opacity: 1; } to { opacity: 0; scale: 1.15; } }
 
 #objective { position: fixed; left: 2rem; top: 2.2rem; width: 17rem; padding: 1.35rem 1.3rem 1rem; transform: rotate(-1.6deg); transform-origin: 20% 0; background-size: 100% 24rem; background-position: 0 0; }
 #objective.new { animation: slap 0.45s cubic-bezier(0.2, 1.5, 0.4, 1); }

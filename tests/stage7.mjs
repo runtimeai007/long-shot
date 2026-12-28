@@ -60,7 +60,7 @@ if (part === 'robots') {
     // One hit, and the ones beside it go too, but not the one far away.
     const [a, b, c] = [100, 104, 160].map((x) => rollers.add({ from: [x] })); a.takeHit('body', a.center, 1); go(0.5);
     out.chain = [a.dead, b.dead, c.dead]; rollers.clear();
-    const weak = rollers.add({ from: [100] }); out.carbine = [weak.takeHit('body', weak.center, 0.34), weak.takeHit('body', weak.center, 0.34), weak.takeHit('body', weak.center, 0.34)];
+    const weak = rollers.add({ from: [100] }); { const { power } = game.arms.list.carbine.weapon.data; out.carbine = [weak.takeHit('body', weak.center, power), weak.takeHit('body', weak.center, power)]; }
     // One that hunts Wren
     player.place(-113, world.groundAt(-113, 8), 8, 0); vitals.refill();
     const hunter = rollers.add({ from: [-60], prey: 'wren' }); let least = 200; go(12, () => { least = Math.min(least, vitals.shield + vitals.health); }); out.wren = [hunter.dead, least < 160];
@@ -100,7 +100,7 @@ if (part === 'robots') {
   });
   check('a roller follows the ground and explodes at the convoy', r.reached[0] && r.reached[1] < 100 && r.reached[1] > 80 && r.reached[2] === 0 && r.reached[3] && r.off < 1.2, r);
   check('one blast sets off its neighbors', r.chain.join() === 'true,true,false', r);
-  check('three carbine hits stop a roller', r.carbine.join() === 'false,false,true', r);
+  check('two carbine hits stop a roller', r.carbine.join() === 'false,true', r);
   check('a roller can hunt Wren', r.wren.join() === 'true,true', r);
   check('bullets find rollers and all four locks', r.found.join() === 'true,true', r);
   check('the big one takes many hits', r.big > 6 && r.big < 20, r);

@@ -60,7 +60,34 @@ if (part === 'carbine') {
     const count = (area) => { const d = drones.add({ from: [150, 20, 12], around: [150, 14, 12], roam: [5, 2, 5] }); let n = 1; while (!d.takeHit(area, d.center.clone(), data.power)) n++; return n; };
     return [count('body'), count('sensor')];
   });
-  check('nine hits on the body, or three on the eye', hits.join() === '9,3', hits);
+  check('five hits on the body, or two on the eye', hits.join() === '5,2', hits);
+
+  // A slightly late, shaky hand must still be able to break a flying scout quickly.
+  const fight = await page.evaluate(() => {
+    const { player, arms, drones, camera, aimHelp } = game, w = arms.list.carbine.weapon, real = Math.random, times = [];
+    game.input.playing = false; arms.held = 'carbine';
+    for (let seed = 1; seed <= 9; seed++) {
+      let s = seed * 7919, t = 0; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+      drones.clear(); Object.assign(w, { ammo: 30, heat: 0, job: null }); player.place(45, 0.4, 12, -Math.PI / 2);
+      const d = drones.add({ from: [95, 14, 12], around: [95, 12, 12], roam: [8, 3, 14] }), past = []; Object.assign(d, { trainee: true, arrived: true, wait: 0.2 });
+      for (; t < 15 && !d.dead; t += 1 / 60) {
+        past.push(d.center.clone());
+        const at = past[Math.max(0, past.length - 11)], e = camera.position, a = { ...quiet, scope: true, trigger: w.heat < 0.92 };
+        let side = Math.atan2(e.x - at.x, e.z - at.z) + Math.sin(t * 3.1 + seed) * 0.012 - player.turn; side = Math.atan2(Math.sin(side), Math.cos(side));
+        a.turnRate = -side * 9; a.tiltRate = -(Math.atan2(at.y - e.y, Math.hypot(at.x - e.x, at.z - e.z)) + Math.sin(t * 2.3) * 0.007 - player.tilt) * 9;
+        player.placeCamera(0, w.offset); aimHelp.apply(a, player, camera.position, w.data.aimHelp); game.tick(1 / 60, a);
+      }
+      times.push(+t.toFixed(1));
+    }
+    Math.random = real; drones.clear(); game.input.playing = true;
+    // The help slows the stick on a robot, does nothing without one, and never turns by itself.
+    const act = () => ({ ...quiet, scope: true, turnRate: 1, tiltRate: 0 }), d = drones.add({ from: [95, 12, 12], around: [95, 12, 12], roam: [1, 1, 1] }), eye = camera.position.clone().set(45, 12, 12), out = {};
+    const look = (turn) => { const a = act(); aimHelp.last = null; aimHelp.apply(a, { turn, tilt: 0 }, eye, w.data.aimHelp); return [a.turnRate, a.turnBy]; };
+    out.on = look(-Math.PI / 2); out.off = look(-Math.PI / 2 + 0.3); drones.clear();
+    return { times, ...out };
+  });
+  check('a shaky hand breaks a scout within a few seconds', fight.times.sort((a, b) => a - b)[4] < 2.5 && fight.times[8] < 8, fight);
+  check('aim help only slows the stick near a robot', fight.on[0] < 0.7 && fight.on[1] === 0 && fight.off[0] === 1, fight);
   await tap(4); await page.waitForTimeout(800); await tap(4); await page.waitForTimeout(800); g = await gun();
   check('LB goes back, and the practice scouts leave', g.held === 'surveyor' && g.scouts === 0 && await page.isHidden('#hud-heat'), g);
 
@@ -130,6 +157,18 @@ if (part === 'hands') {
     return out;
   });
   for (const [name, r] of Object.entries(all)) check(`${name}: smooth, and ends at rest`, r.jump < 0.075 && r.leap < 0.075 && r.end < 0.001, r);
+  // Real hands: every way to hold something is known, and every fingertip is close to what it holds.
+  const hands = await page.evaluate(async () => {
+    const { GRIPS } = await import('./data/grips.js'), out = { ready: true, unknown: [], far: [] }, V = game.camera.position.constructor;
+    for (const [id, { weapon, model }] of Object.entries(game.arms.list)) {
+      out.ready &&= model.left.ready && model.right.ready;
+      out.unknown.push(...Object.keys(model.tips).filter((name) => !GRIPS[name]), ...[model.leftHome, model.rightHome].map((p) => p.hold).filter((name) => !model.tips[name]));
+      Object.assign(weapon, { job: null, raise: 0 }); model.low = 0; model.spring.still(); model.update(0, weapon, calm); model.holder.updateMatrixWorld(true);
+      for (const hand of [model.left, model.right]) hand.joints.forEach((finger, f) => { const tip = hand.worldToLocal(finger.at(-1).bone.getWorldPosition(new V())); if (f && tip.length() > 0.125) out.far.push(`${id} ${f} ${tip.length().toFixed(3)}`); });
+    }
+    return out;
+  });
+  check('the hands are there, and every finger holds on', hands.ready && !hands.unknown.length && !hands.far.length, hands);
   // A push makes a gun move, then it comes to rest by itself.
   const spring = await page.evaluate(() => { const { model, weapon } = game.arms.list.surveyor; weapon.job = null; model.low = 0; model.spring.still(); model.step('magIn'); let most = 0;
     for (let i = 0; i < 90; i++) { model.update(1 / 60, weapon, calm); most = Math.max(most, Math.abs(model.spring.at[1])); } return { most, end: Math.max(...model.spring.at.map(Math.abs)) }; });

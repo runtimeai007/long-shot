@@ -11,6 +11,7 @@ import { Ui } from './ui.js';
 import { Buttons } from './buttons.js';
 import { ControlsPage } from './controls-page.js';
 import { Progress } from './progress.js';
+import { AimHelp } from './aim-help.js';
 import { Arms } from './arms.js';
 import { Bench } from './bench.js';
 import { BenchPage } from './bench-page.js';
@@ -59,6 +60,7 @@ const targets = new Targets(world.scene);         // these stay at the outpost
 const drones = new Drones(world.stage, world);
 const rollers = new Rollers(world.stage, world);
 const robots = new Robots(drones, rollers, world);
+const aimHelp = new AimHelp(robots, world);
 const bolts = new Bolts(world.stage, world);
 const bullets = new Bullets(world.stage, world, targets, robots);
 const effects = new Effects(world.stage);
@@ -150,7 +152,7 @@ for (const [id, { weapon, model }] of Object.entries(arms.list)) {
 // Steam keeps coming while the vents are open.
 function steam(dt) {
   const { weapon, model } = arms, t = weapon.job?.kind === 'vent' ? weapon.job.time : 0;
-  if (t < 0.28 || t > 1.3 || Math.random() > dt * 45) return;
+  if (t < 0.24 || t > 1 || Math.random() > dt * 45) return;
   const { from, vel } = model.casingPath(), side = Math.random() < 0.5 ? -0.55 : 0.55;
   effects.steam(from, vel.set(side + Math.random() * 0.2 - 0.1, 0.7 + Math.random() * 0.4, 0).applyQuaternion(camera.quaternion).add(puff.set(player.speed.x, 0, player.speed.z)));
 }
@@ -182,7 +184,8 @@ bullets.onDust = ({ point, distance }) => effects.dust(point, distance * 0.4);
 bullets.onMiss = (report) => {
   mission?.shotMissed(report.aimedAt);
   const { aimedAt: near, passed } = report;
-  if (near?.isDrone && passed && Math.hypot(passed.up, passed.right) < 3) near.dodge();
+  // A stream of misses would keep a scout dodging forever, so it only does that for single shots.
+  if (near?.isDrone && passed && !arms.weapon.data.steadyHits && Math.hypot(passed.up, passed.right) < 3) near.dodge();
   if (report.point) {
     effects.dust(report.point, report.distance);
     sound.dirt(report.distance, panOf(report.point));
@@ -625,7 +628,9 @@ function frame(now) {
 
   if (input.playing) {
     $('mouse-hint').hidden = input.device === 'pad' || input.mouseLocked;
-    tick(dt, input.readActions({ scoped: arms.weapon.aiming, aimScale: arms.weapon.aimScale }));
+    const actions = input.readActions({ scoped: arms.weapon.aiming, aimScale: arms.weapon.aimScale });
+    aimHelp.apply(actions, player, camera.position, input.device === 'pad' && settings.get('aimHelp') && arms.weapon.data.aimHelp);
+    tick(dt, actions);
   }
   const { weapon } = arms;
   const scenic = ui.screen === 'end' || (!mission && !onRange);
@@ -664,5 +669,5 @@ function warmUp() {
   robots.clear();
 }
 DefaultLoadingManager.onLoad = begin;
-window.game = { player, input, settings, graphics, ui, bullets, targets, wind, sound, rumble, rollers, robots, arms, progress, buttons, bench, benchPage, music, casings, world, camera, drones, bolts, vitals, radio, tick, startRange, startMission, missions: MISSIONS, get mission() { return mission; }, get weapon() { return arms.weapon; }, get rifle() { return arms.rifle.model; } };   // for tests and the browser console
+window.game = { player, input, settings, graphics, ui, bullets, targets, wind, sound, rumble, rollers, robots, aimHelp, arms, progress, buttons, bench, benchPage, music, casings, world, camera, drones, bolts, vitals, radio, tick, startRange, startMission, missions: MISSIONS, get mission() { return mission; }, get weapon() { return arms.weapon; }, get rifle() { return arms.rifle.model; } };   // for tests and the browser console
 requestAnimationFrame(frame);

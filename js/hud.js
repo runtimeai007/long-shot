@@ -94,12 +94,24 @@ export class Hud {
     $('toast').classList.toggle('gone', this.timer <= 0);
   }
 
-  robotHit({ area, broke, distance, weak, target }) {
+  // quick: from a gun that fires so fast that only a mark is shown until something breaks
+  robotHit({ area, broke, distance, weak, target, quick }) {
+    this.mark(broke);
+    if (quick && !broke && !target.big) return;
     const far = `${Math.round(distance)} m`;
     if (target.kind === 'lock') this.toast(`Lock off! ${far}`, true);
     else if (target.isRoller) this.toast(broke ? `Boom! ${far}` : weak ? 'Too far. Get closer!' : target.big ? 'Keep going!' : 'Hit it again!', broke || target.big);
     else if (broke) this.toast(area === 'sensor' ? `Eye shot! ${far}` : `Scout down! ${far}`, true);
     else this.toast(weak ? 'Too far. Get closer!' : 'Armor. Aim for the eye', false);
+  }
+
+  // A small cross around the aim: this one hit. Orange when something broke.
+  mark(broke) {
+    const mark = $('hit-mark');
+    mark.classList.remove('on');
+    mark.classList.toggle('broke', !!broke);
+    void mark.offsetWidth;                           // starts it again
+    mark.classList.add('on');
   }
 
   // The taped note: the task and its bars. Hidden on the practice range.

@@ -22,7 +22,7 @@ export const ENEMIES = {
   },
   // Rolling bombs. They only have to get close.
   roller: {
-    hits: 1,                     // damage it can take: one rifle bullet, or three from the carbine
+    hits: 1,                     // damage it can take: one rifle bullet, or two from the carbine
     radius: 1.15,
     speed: 14,
     weave: 5,                    // how far it swerves from the middle of the road

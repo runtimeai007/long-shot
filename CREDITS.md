@@ -8,6 +8,7 @@ Beacon by sugamo [CC-BY] via Poly Pizza https://poly.pizza/m/21ZcU9kfuL8 (recolo
 Scifi Crate by Nick Slough [CC-BY] via Poly Pizza https://poly.pizza/m/l6YIg14bt6
 Sci Fi Crate by Dipper98
 Ground texture rocks_ground_02, probably from Poly Haven [CC0], source not confirmed (colors changed for the game)
+Hand shape (generic-hand) from WebXR Input Profiles by Amazon [MIT] https://www.npmjs.com/package/@webxr-input-profiles/assets (made into a glove for the game, license in assets/hands)
 
 Mission 3 models in assets/mission3 made for this game with Claude Code
 
