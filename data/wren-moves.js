@@ -16,6 +16,8 @@
 // ---------- Poses that are used more than once ----------
 const STAND = { spine_01: [3], spine_02: [2], neck_01: [4], Head: [2], clavicle: [0, 0, -3], upperarm: [4, 0, -68], lowerarm: [-8, -22, 0], hand: [0, -6, -4], fingers: [24] };
 const LOOK_DOWN = { ...STAND, spine_01: [9], spine_02: [8], spine_03: [5], neck_01: [16], Head: [20], upperarm: [10, 0, -60], lowerarm: [-8, -28, 0] };
+// In the air after the jump, one knee up
+const OFF = { spine_01: [-8], spine_02: [-10], spine_03: [-6], neck_01: [-4], Head: [2], clavicle: [0, 4, 12], upperarm_l: [-52, 0, 22], lowerarm_l: [0, -14, 8], upperarm_r: [22, 0, -26], lowerarm_r: [0, 14, -8], hand: [0, 0, 12], thigh_r: [-60, 0, -10], calf_r: [62], foot_r: [30], thigh_l: [32, 0, 8], calf_l: [48], foot_l: [50], fingers: [4] };
 // Belly down in the wind, like a skydiver, but not the same left and right
 const SPREAD = { spine_01: [-7], spine_02: [-9], spine_03: [-6], neck_01: [-16], Head: [-20], clavicle: [0, 5, 4],
   upperarm_l: [0, 16, 4], lowerarm_l: [0, -8, 44], hand_l: [0, 10, 8], upperarm_r: [0, -20, 8], lowerarm_r: [0, 10, -30], hand_r: [0, -12, 4],
@@ -70,14 +72,26 @@ export const MOVES = {
       { t: 0.56, turn: [20], at: [0, -0.27, 0.14], l: [0.03, 0, 0.16, 18, 4], pose: { spine_01: [14], spine_02: [8], neck_01: [-12], Head: [-14], upperarm_l: [10, 0, -60], upperarm_r: [2, 0, 60], lowerarm: [0, -40, 0], thigh_r: [-34, 0, -4], calf_r: [82], foot_r: [20], thigh_l: [-30, 0, 2], calf_l: [40], fingers: [30] } },
       { t: 0.74, turn: [18], at: [0, 0.02, 0.44], l: [0.03, 0, 0.16, 58, 2], pose: { spine_01: [-2], spine_02: [-6], neck_01: [-10], Head: [-12], clavicle: [0, 0, 10], upperarm_l: [-112, 0, -62], lowerarm_l: [0, -34, 0], upperarm_r: [30, 0, 44], lowerarm_r: [0, 40, 0], thigh_r: [-84, 0, -4], calf_r: [88], foot_r: [10], thigh_l: [26, 0, 2], calf_l: [6], foot_l: [46], fingers: [14] } },
       { t: 1.0, turn: [14], at: [0, 0.34, 0.8], pose: { spine_01: [-8], spine_02: [-10], spine_03: [-6], neck_01: [-8], Head: [-8], clavicle: [0, 0, 12], upperarm_l: [-120, 0, -44], lowerarm_l: [0, -16, 0], upperarm_r: [36, 0, 16], lowerarm_r: [0, 20, 0], hand: [0, 0, 10], thigh_r: [-82, 0, -6], calf_r: [74], foot_r: [24], thigh_l: [34, 0, 4], calf_l: [30], foot_l: [50], fingers: [6] } },
-      { t: 1.5, turn: [20], at: [0, 0.4, 1.1], pose: { spine_01: [-8], spine_02: [-10], spine_03: [-6], neck_01: [-4], Head: [2], clavicle: [0, 4, 12], upperarm_l: [-52, 0, 22], lowerarm_l: [0, -14, 8], upperarm_r: [22, 0, -26], lowerarm_r: [0, 14, -8], hand: [0, 0, 12], thigh_r: [-60, 0, -10], calf_r: [62], foot_r: [30], thigh_l: [32, 0, 8], calf_l: [48], foot_l: [50], fingers: [4] } },
+      { t: 1.5, turn: [20], at: [0, 0.4, 1.1], pose: OFF },
+    ],
+  },
+  // A backflip: she throws her arms up, pulls her knees in, goes all the way over, and opens up again
+  flip: {
+    title: 'Backflip', time: 1.5, late: 0.7, ...AIR, wind: [0, 26, -5], life: { shake: 0.3 },
+    keys: [
+      { t: 0, turn: [20], at: [0, 0.4, 1.1], pose: OFF },
+      { t: 0.26, turn: [2], at: [0, 0.52, 1.0], pose: { spine_01: [-12], spine_02: [-14], spine_03: [-8], neck_01: [-14], Head: [-22], clavicle: [0, 0, 18], upperarm: [-20, 0, 54], lowerarm: [0, -14, 10], hand: [0, 0, 10], thigh_l: [22, 0, 4], calf_l: [40], thigh_r: [-6, 0, -4], calf_r: [44], foot: [44], fingers: [4] } },
+      { t: 0.5, turn: [-72], at: [0, 0.58, 0.85], pose: { spine_01: [6], spine_02: [6], neck_01: [-8], Head: [-18], clavicle: [0, 6, 4], upperarm: [-50, 0, -20], lowerarm: [0, -44, 0], thigh: [-74, 0, 5], calf: [96], foot: [36], fingers: [24] } },
+      { t: 0.74, turn: [-186], at: [0, 0.5, 0.6], pose: { spine_01: [20], spine_02: [18], spine_03: [8], neck_01: [4], Head: [-4], clavicle: [0, 10, 0], upperarm: [-42, 0, -52], lowerarm: [0, -58, 0], hand: [0, 0, -8], thigh: [-108, 0, 7], calf: [122], foot: [30], fingers: [40] } },
+      { t: 0.98, turn: [-280], at: [0, 0.32, 0.36], pose: { spine_01: [8], spine_02: [6], neck_01: [-6], Head: [-12], clavicle: [0, 0, 6], upperarm: [-34, 0, -16], lowerarm: [0, -34, 6], thigh_l: [-40, 0, 7], calf_l: [70], thigh_r: [-70, 0, -8], calf_r: [84], foot: [34], fingers: [14] } },
+      { t: 1.5, turn: [-340], pose: OFF },
     ],
   },
   // The first moment of the fall: arms and legs look for something to hold, then the wind takes her
   drop: {
     title: 'Drop', time: 2.2, late: 1.4, ...AIR, life: { shake: 0.7 },
     keys: [
-      { t: 0, turn: [20], pose: { spine_01: [-8], spine_02: [-10], spine_03: [-6], neck_01: [-4], Head: [2], clavicle: [0, 4, 12], upperarm_l: [-52, 0, 22], lowerarm_l: [0, -14, 8], upperarm_r: [22, 0, -26], lowerarm_r: [0, 14, -8], hand: [0, 0, 12], thigh_r: [-60, 0, -10], calf_r: [62], foot_r: [30], thigh_l: [32, 0, 8], calf_l: [48], foot_l: [50], fingers: [4] } },
+      { t: 0, turn: [20], pose: OFF },
       { t: 0.5, turn: [26, 0, 5], pose: { spine_01: [-2, 8, 0], spine_02: [-4, 8, 0], neck_01: [6], Head: [12], clavicle: [0, 0, 14], upperarm_l: [16, 0, 50], lowerarm_l: [0, -24, 10], upperarm_r: [-54, 0, 28], lowerarm_r: [0, 26, 0], hand: [0, 0, 14], thigh_l: [-32, 0, 10], calf_l: [74], thigh_r: [6, 0, -10], calf_r: [40], foot: [34], fingers: [4] } },
       { t: 1.05, turn: [44, 0, -6], pose: { spine_01: [-4, -8, 0], spine_02: [-6, -6, 0], neck_01: [2], Head: [2], clavicle: [0, 2, 10], upperarm_l: [-32, 0, 8], lowerarm_l: [0, -20, 12], upperarm_r: [6, 0, -50], lowerarm_r: [0, 30, -14], thigh_l: [8, 0, 12], calf_l: [36], thigh_r: [-36, 0, -12], calf_r: [72], foot: [34], fingers: [4] } },
       { t: 1.6, turn: [68, 0, 3], pose: { ...SPREAD, Head: [-10], upperarm_l: [-10, 0, 20], thigh_l: [-14, 0, 14], calf_l: [58] } },
@@ -148,6 +162,6 @@ export const MOVES = {
 
 // All of it in a row: which move, for how many seconds, and how long it melts into the one before
 export const ROUTINE = [
-  ['run', 2.6, 0], ['stop', 1.75, 0.12], ['edge', 5, 0.3], ['leap', 1.5, 0.3], ['drop', 2.2, 0.4], ['fall', 3, 0.2], ['turn', 4, 0.4], ['dive', 2.6, 0.4],
+  ['run', 2.6, 0], ['stop', 1.75, 0.12], ['edge', 5, 0.3], ['leap', 1.5, 0.3], ['flip', 1.5, 0.2], ['drop', 2.2, 0.2], ['fall', 3, 0.2], ['turn', 4, 0.4], ['dive', 2.6, 0.4],
   ['sink', 4.8, 0], ['swim', 4, 0.8], ['surface', 2.6, 0], ['tread', 4, 0.5],
 ];

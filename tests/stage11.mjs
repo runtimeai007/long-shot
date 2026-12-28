@@ -48,7 +48,7 @@ if (part === 'moves') {
     }
     return out;
   });
-  check('all twelve moves are there', Object.keys(moves).join() === 'run,stop,edge,leap,drop,fall,turn,dive,sink,swim,surface,tread', Object.keys(moves));
+  check('all thirteen moves are there', Object.keys(moves).join() === 'run,stop,edge,leap,flip,drop,fall,turn,dive,sink,swim,surface,tread', Object.keys(moves));
   for (const [name, r] of Object.entries(moves)) {
     check(`${name}: nothing breaks, and no joint jerks`, !r.broken && r.jump < (name === 'run' ? 32 : 24), r)      // a sprinting leg is that fast;
     check(`${name}: knees and elbows only bend the right way`, r.knee < 0.2 && r.elbow < 0.35, r);
@@ -83,7 +83,7 @@ if (part === 'routine') {
     }
     return out;
   });
-  check('she goes through all moves in order', r.moves.join() === 'run,stop,edge,leap,drop,fall,turn,dive,sink,swim,surface,tread', r.moves);
+  check('she goes through all moves in order', r.moves.join() === 'run,stop,edge,leap,flip,drop,fall,turn,dive,sink,swim,surface,tread', r.moves);
   check('one move flows into the next without a jerk', r.jump < 32, r);
   check('her scarf and coat tails stay whole', !r.broken && r.stretch < 1.35, r);
   check('her legs do not poke through her coat or scarf', r.deep < 0.04, r);
