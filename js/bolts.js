@@ -26,6 +26,7 @@ export class Bolts {
     if (!bolt) return;
     bolt.mesh.position.copy(from);
     bolt.mesh.quaternion.setFromUnitVectors(FORWARD, dir);
+    bolt.mesh.scale.setScalar(data.boltSize || 1);
     bolt.mesh.visible = true;
     bolt.vel.copy(dir).multiplyScalar(data.boltSpeed);
     bolt.from.copy(from);

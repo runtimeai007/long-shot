@@ -99,7 +99,7 @@ export class Hud {
     this.mark(broke);
     if (quick && !broke && !target.big) return;
     const far = `${Math.round(distance)} m`;
-    if (target.isWalker) this.toast(broke ? (area === 'pack' ? `Power pack! ${far}` : `Walker down! ${far}`) : weak ? 'Too far. Get closer!' : 'Armor. Aim for its back', broke);
+    if (target.isWalker) this.toast(area === 'pack' && !broke ? 'One battery down!' : broke ? (area === 'pack' ? `Batteries out! ${far}` : `Walker down! ${far}`) : weak ? 'Too far. Get closer!' : area === 'eye' ? 'Good! The eye hurts it' : 'Armor! Go for the back or the eye', broke || area !== 'body');
     else if (target.kind === 'lock') this.toast(`Lock off! ${far}`, true);
     else if (target.isRoller) this.toast(broke ? `Boom! ${far}` : weak ? 'Too far. Get closer!' : target.big ? 'Keep going!' : 'Hit it again!', broke || target.big);
     else if (broke) this.toast(area === 'sensor' ? `Eye shot! ${far}` : `Scout down! ${far}`, true);

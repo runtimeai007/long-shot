@@ -1,4 +1,5 @@
 // Walkers: guards on two legs. They patrol, look, listen, search and shoot.
+// They have thick armor. The weak spots are the two batteries on the back and the eye.
 // What one does: 'patrol' (calm), 'look' (saw or heard something), 'search' (goes there), 'hunt' (found Wren), 'off' (switched off)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -50,7 +51,7 @@ class Walker {
   constructor(def, owner) {
     Object.assign(this, def);
     this.owner = owner;
-    this.data = owner.data;
+    this.data = def.far ? { ...owner.data, ...ENEMIES.walker.sniper, ...owner.data.sniper } : owner.data;
     this.isWalker = true;
     this.label = 'Walker';
     this.state = 'patrol';
@@ -64,6 +65,11 @@ class Walker {
     this.seen = false;
     this.last = new THREE.Vector3();                 // where Wren, or a noise, was
     this.climb = 0;
+    this.cells = this.data.cells;                    // batteries that still work
+    this.drained = 0;                                // damage to the one that is hit now
+    this.stunned = this.steady = 0;                  // steady: seconds in which nothing makes it stumble
+    this.dodge = Math.random() < 0.5 ? -1 : 1;       // the side it steps to between shots
+    this.velocity = { x: 0, z: 0 };
 
     this.model = new THREE.Group();
     this.body = owner.template.clone();
@@ -114,6 +120,10 @@ class Walker {
     sensor.set(0, 1.8, -0.62).applyAxisAngle(UP, this.turn).add(pos);
     this.eyeAt.setFromMatrixPosition(this.eye.matrixWorld);
     this.facing.set(0, 0, 1).transformDirection(this.head.matrixWorld);
+    // Its round shadow lies flat on the slope
+    const { world } = this.owner, tilt = (dx, dz) => Math.atan((world.groundAt(pos.x + dx, pos.z + dz) - world.groundAt(pos.x - dx, pos.z - dz)) / 1.6), sin = Math.sin(this.turn) * 0.8, cos = Math.cos(this.turn) * 0.8;
+    this.shadow.visible = this.climb === 0;
+    if (this.want || !this.laid) { this.shadow.rotation.set(-tilt(sin, cos), 0, tilt(cos, -sin)); this.laid = true; }
   }
   // The color of its eye and light: pale is calm, yellow is curious, red has found Wren.
   show() {
@@ -134,7 +144,7 @@ class Walker {
   // How well it sees Wren: 0 is not at all, 1 is right in front of it
   sees(wren) {
     const { data, eyeAt, facing } = this, hunting = this.state === 'hunt', x = wren.x - eyeAt.x, z = wren.z - eyeAt.z, far = Math.hypot(x, z);
-    const reach = (this.far || data.sight) * (wren.crouching ? data.crouch : 1) * (hunting ? 1.7 : 1);
+    const reach = this.far ? (hunting ? 600 : 1) : data.sight * (wren.crouching ? data.crouch : 1) * (hunting ? 1.7 : 1);
     if (far > reach) return 0;
     const off = Math.abs(turnTo(Math.atan2(facing.x, facing.z), Math.atan2(x, z)));
     if (off > THREE.MathUtils.degToRad(hunting ? 85 : data.wide) && far > 2.2) return 0;
@@ -158,17 +168,21 @@ class Walker {
     this.unseen = 0;
     this.change('hunt');
     this.gap = 0.5;
-    if (!quietly) this.owner.on.spotted(this);
+    if (quietly) return;
+    this.owner.on.spotted(this);
+    this.owner.shout(this);
   }
 
   think(dt, wren) {
     const { data } = this;
     this.clock = (this.clock || 0) + dt;
     this.rest -= dt;
-    if (this.rest <= 0) { this.rest += 0.1; this.view = this.sees(wren); this.shot = this.view > 0 && this.owner.clear(this.eyeAt, this.owner.spot.set(wren.x, wren.y + wren.height * 0.5, wren.z)); }
+    if (this.prey) { this.view = 1; this.shot = Math.hypot(wren.x - this.pos.x, wren.z - this.pos.z) < 26; }
+    else if (this.rest <= 0) { this.rest += 0.1; this.view = this.sees(wren); this.shot = this.view > 0 && this.owner.clear(this.eyeAt, this.owner.spot.set(wren.x, wren.y + wren.height * 0.5, wren.z)); }
     this.seen = this.view > 0;
     if (this.seen) { this.last.set(wren.x, wren.y, wren.z); this.unseen = 0; } else this.unseen += dt;
     if (this.state === 'hunt') {
+      if (!this.seen) this.shot = false;
       if (this.unseen > data.forget) { this.aware = 0.8; this.change('search'); this.owner.on.lost(this); }
       return;
     }
@@ -225,7 +239,9 @@ class Walker {
       if ((this.gap -= dt) > 0) return;
       this.gap = data.boltGap;
       if (--this.left === 0) this.gap = data.rest * (0.7 + Math.random() * 0.6);
-      const dir = owner.spot.set(wren.x, wren.y + wren.height * 0.56, wren.z).clone().sub(this.eyeAt).normalize(), off = () => (Math.random() - 0.5) * 2 * data.aimErrorMils * 0.001;
+      // Aims at where she will be, but never perfectly. Changing direction makes it miss.
+      const time = this.eyeAt.distanceTo(owner.spot.set(wren.x, wren.y, wren.z)) / data.boltSpeed * this.leads;
+      const dir = owner.spot.set(wren.x + (wren.vx || 0) * time, wren.y + wren.height * 0.56, wren.z + (wren.vz || 0) * time).clone().sub(this.eyeAt).normalize(), off = () => (Math.random() - 0.5) * 2 * data.aimErrorMils * 0.001;
       dir.x += off(); dir.y += off(); dir.z += off();
       owner.on.fire(this, this.eyeAt.clone(), dir.normalize());
       return;
@@ -236,21 +252,26 @@ class Walker {
       owner.on.charge(this);
     }
     this.aim += dt;
-    if (this.aim >= data.aimTime) { this.aim = 0; this.left = data.bolts; this.gap = 0; }
+    if (this.aim >= data.aimTime) { this.aim = 0; this.left = data.bolts; this.gap = 0; this.leads = THREE.MathUtils.lerp(...data.lead, Math.random()); this.dodge = Math.random() < 0.6 ? -this.dodge : this.dodge; }
   }
 
   update(dt, wren) {
     if (this.dead) return;
     const { pos, last, state } = this;
+    if (this.prey) { const at = this.owner.world.beaconAt; wren = { x: at.x, y: at.y, z: at.z, height: 0 }; }   // after the tower, not after her
     this.time += dt;
     this.want = 0;
-    if (state !== 'off') this.think(dt, wren);
+    this.steady -= dt;
+    if (this.woken > 0 && (this.woken -= dt) <= 0) { this.last.set(wren.x, wren.y, wren.z); this.spot(true); }
+    if (this.stunned > 0) { this.stunned -= dt; if (this.stunned <= 0 && state !== 'hunt' && state !== 'off') { this.last.set(wren.x, wren.y, wren.z); this.spot(); } }
+    else if (state !== 'off') this.think(dt, wren);
     if (this.climb > 0) {
       const [x, z] = this.walk[0];
       this.climb = Math.max(0, this.climb - dt / 2.4);
       pos.x += (x - pos.x) * Math.min(1, dt * 1.6); pos.z += (z - pos.z) * Math.min(1, dt * 1.6);
       this.want = 1.6;
-    } else if (this.state === 'patrol') this.patrol(dt);
+    } else if (this.stunned > 0) { /* stands there and shakes */ }
+    else if (this.state === 'patrol') this.patrol(dt);
     else if (this.state === 'look') this.face(last.x, last.z, dt, 1.4);
     else if (this.state === 'search') {
       const gap = Math.hypot(last.x - pos.x, last.z - pos.z);
@@ -258,8 +279,13 @@ class Walker {
     } else if (this.state === 'hunt') {
       const gap = Math.hypot(last.x - pos.x, last.z - pos.z);
       // Comes closer until it has a good shot. Only if something is in the way, it comes very close.
-      if (!this.far && gap > (this.shot ? 17 : 3.5) && this.left === 0 && this.aim === 0) this.go(last.x, last.z, this.data.run, dt); else this.face(last.x, last.z, dt, 1.8);
-      if (this.shot && !this.far) this.attack(dt, wren); else if (this.left === 0) this.aim = 0;
+      const free = !this.far && this.left === 0 && this.aim === 0;
+      if (free && gap > (this.shot ? 17 : 3.5)) this.go(last.x, last.z, this.data.run, dt);
+      else if (free && this.gap > 0.25) {            // steps to the side between shots, so it is harder to hit
+        const x = (last.x - pos.x) / (gap || 1), z = (last.z - pos.z) / (gap || 1), back = gap < 8 ? -1 : 0.15;
+        if (!this.go(pos.x + (z * this.dodge + x * back) * 4, pos.z + (-x * this.dodge + z * back) * 4, this.data.run * 0.8, dt)) this.dodge = -this.dodge;
+      } else this.face(last.x, last.z, dt, 1.8);
+      if (this.shot || this.left > 0) this.attack(dt, wren); else this.aim = 0;
     }
 
     // Walking and standing blend into each other. Faster walking plays the same steps faster.
@@ -276,10 +302,11 @@ class Walker {
       this.bow = THREE.MathUtils.lerp(this.bow || 0, up, 1 - Math.exp(-dt * 7));
       this.peek = THREE.MathUtils.lerp(this.peek || 0, side, 1 - Math.exp(-dt * 7));
     } else { this.bow = this.peek = 0; }
-    if (!this.calm) this.head.rotation.set(-this.bow, this.peek, 0, 'YXZ');
+    if (this.stunned > 0) this.head.rotation.set(0.45 + Math.sin(this.time * 38) * 0.05, Math.sin(this.time * 31) * 0.12, 0, 'YXZ');
+    else if (!this.calm) this.head.rotation.set(-this.bow, this.peek, 0, 'YXZ');
     if (this.state === 'hunt') {
       const hot = this.aim > 0 ? 0.6 + 2.4 * (this.aim / this.data.aimTime) : 1;
-      this.eye.scale.setScalar(1 + 0.25 * hot);
+      this.eye.scale.setScalar(1 + (this.far ? 2 : 0.25) * hot);
     } else this.eye.scale.setScalar(1);
     this.settle();
   }
@@ -297,22 +324,42 @@ class Walker {
   }
   // Returns true when this hit breaks it.
   takeHit(area, point, power = 1) {
-    this.hits += power * (this.data[area] || 1);
-    if (this.hits >= this.data.hits - 0.001) { this.break(); return true; }
-    this.aim = 0;
-    if (this.state === 'off') return false;
+    const { data } = this, off = this.state === 'off';
+    if (area === 'pack') {
+      this.drained += power;
+      if (this.drained > 0.999) { this.cells -= Math.floor(this.drained + 0.001); this.drained = 0; this.lose(); }
+      if (this.cells <= 0) { this.break(); return true; }
+      if (this.stunned > 0) return false;
+    } else {
+      this.hits += power * (area === 'eye' ? data.eye : 1);
+      if (this.hits >= data.hits - 0.001) { this.break(); return true; }
+      // Only a hit in the eye spoils its shot, and not again right away.
+      if (area === 'eye' && this.aim > 0 && this.steady <= 0) { this.stunned = data.stagger; this.steady = 3.5; this.aim = 0; }
+    }
+    if (off) return false;
+    this.prey = null;                                // now it wants Wren
     this.last.set(...this.owner.wrenAt);
     this.spot();                                     // now it knows
     return false;
+  }
+  // A battery goes dark. For a moment it can not do anything, so there is time for one more shot.
+  lose() {
+    const cell = this.part(this.cells === 1 ? 'power_left' : 'power_right');
+    cell.traverse((part) => { if (part.material === this.owner.looks.power) part.material = this.owner.looks.eye.off; });
+    this.stunned = this.data.stun;
+    this.aim = this.left = 0;
+    if (this.state !== 'hunt' && this.state !== 'off') { this.aware = 0.99; this.change('look'); }
+    this.owner.on.drained(this);
   }
   break() {
     if (this.dead) return;
     this.dead = true;
     this.owner.wreck(this);
+    if (this.far) this.owner.wake();
     this.remove();
     this.owner.on.broken(this);
   }
-  switchOff() { this.change('off'); this.climb = 0; }
+  switchOff() { this.change('off'); this.climb = this.stunned = this.woken = 0; }
   remove() { this.dead = true; this.mixer.stopAllAction(); this.owner.scene.remove(this.model); }
 }
 
@@ -325,7 +372,7 @@ export class Walkers {
     this.list = [];
     this.groups = new Map();                         // name of a patrol: its walkers
     this.wrenAt = [0, 0, 0];
-    this.on = { notice() {}, spotted() {}, lost() {}, broken() {}, step() {}, fire() {}, charge() {}, smoke() {}, crash() {} };
+    this.on = { notice() {}, spotted() {}, lost() {}, drained() {}, broken() {}, step() {}, fire() {}, charge() {}, smoke() {}, crash() {} };
     this.wrecks = new Wrecks(scene, world, this.on);
     const glow = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) });
     const beam = (r, g, b, strong) => new THREE.ShaderMaterial({
@@ -334,7 +381,7 @@ export class Walkers {
       fragmentShader: `uniform vec3 tint; uniform float strong; varying vec3 vAt; varying vec3 vOut; varying vec3 vEye;
         void main() {
           float along = vAt.z / ${BEAM.toFixed(1)}, soft = abs(dot(normalize(vOut), normalize(vEye)));
-          gl_FragColor = vec4(tint, strong * pow(1.0 - along, 1.7) * smoothstep(0.0, 0.03, along) * soft * soft * smoothstep(0.4, 2.5, length(vEye)));
+          gl_FragColor = vec4(tint, strong * pow(clamp(1.0 - along, 0.0, 1.0), 1.7) * smoothstep(0.0, 0.03, along) * soft * soft * smoothstep(0.4, 2.5, length(vEye)));
         }` });
     this.looks = {
       body: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.12 }),
@@ -369,14 +416,14 @@ export class Walkers {
   }
 
   get alive() { return this.list.filter((w) => w.state !== 'off').length; }
-  get hunting() { return this.list.filter((w) => w.state === 'hunt' && !w.climbs).length; }
+  get hunting() { return this.list.filter((w) => w.state === 'hunt' && !w.climbs && !w.far).length; }
   add(def) { const walker = new Walker(def, this); this.list.push(walker); return walker; }
   // Sends out a patrol, but only once
   send(name, defs) { if (!this.groups.has(name)) this.groups.set(name, defs.map((def) => this.add(def))); }
   left(name) { return (this.groups.get(name) || []).filter((w) => !w.dead).length; }
 
   // Can one point be seen from the other? Fences do not block the view.
-  clear(a, b) { return this.world.groundHit(a, b) === null && !this.world.solids.some((box) => !box.soft && crossBox(a, b, box) !== null); }
+  clear(a, b) { return this.world.groundHit(a, b, a.distanceTo(b) < 70 ? 1.2 : 7) === null && !this.world.solids.some((box) => !box.soft && crossBox(a, b, box) !== null); }
   // Is there room to stand?
   free(x, z, y, far) {
     if (!far && this.world.onPath && !this.world.onPath(x, z, 0.4)) return false;
@@ -388,7 +435,11 @@ export class Walkers {
     for (const walker of this.list) if (!walker.dead && !walker.far && walker.center.distanceTo(at) < reach) walker.hear(at, strong);
   }
 
-  // wren: { x, y, z, height, crouching }
+  // One found Wren: the others close by come to help. Lookouts wake each other when one falls.
+  shout(from) { for (const w of this.list) if (w !== from && !w.dead && !w.far && !w.climbs && w.center.distanceTo(from.center) < this.data.shout) w.hear(this.spot.set(...this.wrenAt), 0.62); }
+  wake() { for (const w of this.list) if (w.far && !w.dead && w.state !== 'hunt' && w.state !== 'off') w.woken = 1.2 + Math.random(); }
+
+  // wren: { x, y, z, height, crouching, vx, vz }, with vx and vz how fast she moves
   update(dt, wren) {
     this.wrenAt = [wren.x, wren.y, wren.z];
     for (const walker of this.list) walker.update(dt, wren);

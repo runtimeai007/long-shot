@@ -87,7 +87,7 @@ export const WEAPONS = {
     note: 'It took two of us to carry it. Use both shoulders.',
     round: 'lance',
     magazine: 3,
-    power: 5,                    // one hit is enough for almost anything
+    power: 20,                   // one hit is enough for almost anything
     looksThrough: true,
     moves: {
       bolt:        { time: 1.7, steps: { boltUp: 0.42, boltBack: 0.68, boltForward: 1.12, boltDown: 1.32 } },

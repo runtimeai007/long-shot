@@ -63,7 +63,7 @@ export const addPlayer = async () => { await page.evaluate(async () => {
         // but a scout that hurts Wren comes before anything else
         const order = (robot) => (robot.isDrone && robot.prey !== 'convoy' && vitals.shield < 80 ? -1 : robot.isRoller ? 0 : robot.isWalker ? (robot.state === 'hunt' ? 0 : 3) : robot.isDrone ? 1 : 2);
         const foe = robots.list.filter((d) => (d.isWalker ? d === danger || (!danger && (d === open || waited > 14 && seenWalkers.includes(d))) || m.loud && seenWalkers.includes(d) : d.isDrone ? d.wait > 0.5 : true) && d.center.distanceTo(eye) < (d.far ? 500 : 330) && (game.world.name === 'outpost' || inSight(d.center))).sort((p, q) => order(p) - order(q) || near(p, q))[0];
-        const mark = plate ? plate.center : foe && (foe.isWalker ? (!foe.far && back(foe) ? foe.sensor : foe.center) : foe.sensor || foe.center);
+        const mark = plate ? plate.center : foe && (foe.isWalker ? (!foe.far && (back(foe) || foe.stunned > 0 && !walkers.clear(eye, foe.eyeAt)) ? foe.sensor : foe.state === 'hunt' && !foe.far ? foe.eyeAt : foe.center) : foe.sensor || foe.center);
         const gap = mark ? mark.distanceTo(eye) : 0, carbine = game.arms.carried.includes('carbine');
         // The carbine for everything close, the rifle for the rest
         const want = foe?.far ? 'longbow' : foe?.isWalker && !m.loud && foe.state !== 'hunt' ? 'surveyor' : carbine && gap && gap < (foe?.big ? 130 : 62) ? 'carbine' : 'surveyor';
