@@ -131,7 +131,7 @@ if (part === 'bikes') {
     const { chasers, vitals, mission, world, player } = game, out = { hits: 0, stuck: 0 }; mission.update = () => {}; game.bolts.clear();
     const hurt = vitals.hit.bind(vitals), gored = chasers.on.gored; out.other = 0; vitals.hit = () => { out.other++; };      // shots of gun bikes do not count here
     chasers.on.gored = (bike, damage) => { out.hits++; gored(bike, damage); };
-    chasers.clear(); player.place(-30, world.groundAt(-30, 20), 20, 0); let charges = 0; const b = chasers.add({ role: 'ram', from: [-30, 50] });
+    chasers.clear(); player.place(-30, world.groundAt(-30, 20), 20, 0); let charges = 0; const b = chasers.add({ role: 'ram', from: [-30, 50] }); b.tough = 1e9;      // so it does not break on a wall before it hits her
     let was = ''; go(70, {}, () => { if (b.state === 'charge' && was !== 'charge') charges++; was = b.state; }); out.charges = charges; out.once = out.hits <= charges && out.hits > 0;
     // Inside the legs of the old tower it must not stay caught
     chasers.clear(); player.place(-69, world.groundAt(-69, 0), 0, 0); const c = chasers.add({ role: 'shoot', from: [-80, -22] }); let far = 0; go(12, {}, () => { far = Math.max(far, Math.hypot(c.center.x + 80, c.center.z + 22)); }); out.free = far;
