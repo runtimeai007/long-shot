@@ -93,7 +93,8 @@ export class Progress {
   // The saved spot, if that mission still has a checkpoint there. An update may have changed it.
   checkpointIn(missions) {
     const c = this.data.checkpoint, data = c && missions.find((m) => m.id === c.mission);
-    return data && data.steps.length === c.steps && data.steps[c.saved.index]?.checkpoint ? { ...c, data } : null;
+    const same = data && (data.steps.length === c.steps || data.grown?.from === c.steps && c.saved.index < data.grown.at);
+    return same && data.steps[c.saved.index]?.checkpoint ? { ...c, data } : null;
   }
 
   // ---------- Mods ----------

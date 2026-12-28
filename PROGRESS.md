@@ -2,7 +2,7 @@
 
 ## Now
 
-Everything up to Mission 3 is tested and good. Mission 4 and the new mission starts and endings are built and wait for the player's test.
+Everything up to Mission 3 is tested and good. Mission 4 is merged. He and the user could not finish its last part (on Normal), so the escape was fixed and waits for a new test.
 
 ## Done
 
@@ -122,9 +122,19 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - **Escape:** back to the buggy with everybody, with the storm right behind.
 - **Scatter blaster:** the new gun, from a long crate.
 - **Limited rounds:** 20 for the Surveyor, 45 for the Spark, 18 for the Scatter. Four ammo boxes fill them up. Bonus star: open none.
-- 51 steps, ten checkpoints, three levels, new radio lines for all four missions, all sounds made by code.
+- 55 steps, twelve checkpoints, three levels, new radio lines for all four missions, all sounds made by code.
+
+**After stage 8: the end of Mission 4 was impossible.** Reported on 2026-12-28 by the user and the player, on Normal. They did not say which moment, so the whole escape was made fair.
+
+- **Bug:** hitting a rock head-on could leave the buggy stuck on it (in a third of the test crashes) while the storm and the bikes caught up. It now slides around, and one crash costs 30 at most. A rock in the middle of the escape road moved to the side.
+- **Bikes** never gave up, so up to seven piled up. Now at most two (Easy), three (Normal) or five (Hard) at once.
+- **Two new checkpoints** on the way, each with a repaired buggy. Before, one mistake meant the whole escape again.
+- The storm is a bit slower and its stones hurt less. The ramp on the way out works without boost.
+- A save at the escape from before this change still works (`grown` in `data/missions.js`).
 
 ## Not confirmed yet
+
+- If the escape is fine now, and if it was really the part they meant. Pretend drivers that cannot see the road while aiming now nearly always finish it on Normal, so it may even be too easy.
 
 - Everything in stage 8: how driving feels, the sounds, the speed on his computer in the storm, and if the starts are clear now.
 - Mission 4 by pretend players: a beginner finishes Easy with zero or one fail, an expert Normal with zero or one and Hard with up to three. A decent one fails Normal 4 to 11 times. 8 to 16 minutes.
@@ -188,3 +198,4 @@ Later: the night scope (with the first night mission), choosing Wren's look and 
 - A mission's `intro` has the place, a note, two lines and the camera flight (`js/intro.js`). `game.startMission(data, level, saved, true)` plays it; without `true` it is skipped, as in most checks.
 - Do not start Wren exactly on a line of the ground grid while she looks straight ahead: on the test computer the ground lost its texture there.
 - When a pretend player does badly, first check that it can play that part at all. It once held its fire while bikes ran it over.
+- A pretend driver that steers perfectly while it looks back hides problems. Real people cannot see the road while they aim behind them.

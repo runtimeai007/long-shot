@@ -66,11 +66,11 @@ export class Mission {
 
   // Lets robots in. Some only come on the hard level.
   send({ scouts = [], ambush = [], rollers = [], climbers = [], bikes = [], patrol }) {
-    const { game } = this, comes = (def) => this.comes(def);
+    const { game } = this, comes = (def) => this.comes(def), most = this.step?.most?.[game.level] ?? 99;
     for (const def of [...scouts, ...ambush].filter(comes)) game.robots.drones.add(def);
     for (const def of rollers.filter(comes)) game.robots.rollers.add(def);
     for (const def of climbers.filter(comes)) game.walkers.add(def);
-    for (const def of bikes.filter(comes)) game.robots.chasers.add(def);
+    for (const def of bikes.filter(comes)) if (game.robots.chasers.alive < most) game.robots.chasers.add(def);
     if (patrol) this.sendPatrols([patrol]);
   }
   // Walkers of a patrol only come once, however often they are asked for.
@@ -214,7 +214,7 @@ export class Mission {
   // The storm is behind the buggy. The farther ahead she is, the faster it comes. Inside it, stones fly.
   flee(speed, dt) {
     const { storm, buggy } = this.game.world, gap = buggy.pos.x - storm.wall;
-    storm.set({ to: 9999, speed: Math.max(speed - 4, Math.min(40, speed + (gap - 55) * 0.12)) });
+    storm.set({ to: 9999, speed: Math.max(speed - 5, Math.min(40, speed + (gap - 55) * 0.12)) });
     this.stones = gap < 6 ? (this.stones ?? 0.4) - dt : 0.4;
     if (this.stones <= 0) { this.stones = 0.45; this.on.stones(); }
   }

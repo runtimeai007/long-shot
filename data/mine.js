@@ -31,7 +31,7 @@ export const OBSTACLES = [
   [2120, 0, 'rock', 1.7], [2060, -7, 'rock', 1.5], [2010, 6, 'cart'], [1950, -3, 'barrels'], [1840, 4, 'rock', 1.8], [1790, -5, 'rock', 1.5], [1735, 1, 'barrels'],
   [1680, -6, 'rock', 1.6], [1625, 5, 'cart'], [1500, -2, 'rock', 1.6], [1440, 6, 'rock', 1.5], [1385, -5, 'barrels'], [1320, 3, 'rock', 1.8], [1260, -6, 'cart'],
   [1190, 1, 'barrels'], [1130, 5, 'rock', 1.5], [1080, -4, 'rock', 1.6], [1020, 3, 'cart'], [950, -4, 'barrels'], [880, 5, 'rock', 1.8], [820, -5, 'rock', 1.6],
-  [760, 1, 'rock', 1.5], [700, -6, 'barrels'], [640, 5, 'rock', 1.7], [580, -3, 'cart'], [520, 5, 'barrels'], [460, -5, 'rock', 1.6], [400, 3, 'rock', 1.5], [340, -6, 'barrels'], [280, 5, 'rock', 1.6],
+  [760, -4, 'rock', 1.5], [700, -6, 'barrels'], [640, 5, 'rock', 1.7], [580, -3, 'cart'], [520, 5, 'barrels'], [460, -5, 'rock', 1.6], [400, 3, 'rock', 1.5], [340, -6, 'barrels'], [280, 5, 'rock', 1.6],
 ];
 
 // ---------- The mine ----------
@@ -62,6 +62,6 @@ export const BUGGY = {
   boostTime: 3.2, boostBack: 9,                       // seconds that a full tank lasts, and that it takes to fill up
   boostGift: 0.34,                                    // for every bike she gets rid of
   gravity: 15,
-  crash: 1.5,                                         // damage for each meter per second into something hard
+  crash: 1.5, worst: 30,                              // damage for each meter per second into something hard, and the most for one crash
   size: 1.25,                                         // half as wide, for bumping into things
 };

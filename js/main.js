@@ -275,7 +275,7 @@ function wireBuggy(buggy) {
       sound.crunch(hard); rumble.play(0.4 + hard * 0.6, 0.6, 200 + hard * 250);
       shaking = Math.max(shaking, 0.2 + hard * 0.6);
       effects.sparks(puff.copy(point), 5); effects.dust(puff.copy(point), 6);
-      if (kind !== 'side' || into > 9) vitals.hit(Math.max(0, into - 3) * BUGGY.crash * (kind === 'side' ? 0.5 : 1), point);
+      if (kind !== 'side' || into > 9) vitals.hit(Math.min(BUGGY.worst, Math.max(0, into - 3) * BUGGY.crash * (kind === 'side' ? 0.5 : 1)), point);
     },
     land(hard) { sound.thud(hard); rumble.play(0.3 + hard * 0.6, 0.3, 180); effects.dust(buggy.center, 8); },
     fell() { sound.crunch(1); mission?.fail('Too slow for the jump. Boost all the way up the ramp.'); },
