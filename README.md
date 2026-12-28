@@ -2,7 +2,7 @@
  
 A futuristic 3D shooting game with sniping at its heart, played in the browser with an Xbox controller.
  
-**Status:** in development. Stages 1 to 5 of 8 are done. Stage 6, the campaign, has three of its eight missions. Mission 3 is ready to test.
+**Status:** in development. Stages 1 to 5 of 8 are done. Stage 6, the campaign, has three of its eight missions. All three are tested.
  
 ## Story
  

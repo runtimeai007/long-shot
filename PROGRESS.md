@@ -2,7 +2,7 @@
 
 ## Now
 
-**Mission 3 was too easy and is now harder, ready to test again.** Everything before it is tested and good.
+Everything up to Mission 3 is tested and good. Next is Mission 4.
 
 ## Done
 
@@ -97,18 +97,17 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - **Story:** a small robot called Pip answers from the old mine, which leads to Mission 4.
 - **Bonus star:** never get spotted (the finale does not count). Six checkpoints, all three levels, 22 new radio lines.
 
-**After stage 7: his feedback.** Fixed on 2026-12-28, not tested again yet.
+**After stage 7: his feedback.** Fixed on 2026-12-28 and tested again by the player: hard enough now (so leave it), and the black ring is gone.
 
 - **Why it was easy:** walkers aimed at where Wren was, so all shots missed when she kept moving. Every hit also stopped their shot, so the carbine kept them quiet. And they stood still.
 - **Walkers now:** they aim ahead, step to the side between shots, and call others close by. Only the eye spoils a shot. Each battery takes one rifle shot, and after the first one there are about two seconds for the second, or it knows where she is. From the front it takes 11 rifle hits, or four in the eye. Easy has one battery.
 - **Lookouts** shoot back when they are awake. That does not cost the star.
 - **Finale:** more climbers from six sides. Some shoot at the tower until Wren hits them.
 - One more guard at each place, except on Easy.
-- **Black ring:** the far edge of a walker's light gave broken numbers (a negative number in `pow`), which some graphics cards draw as black. It could not be seen on the test computer, so he has to check it.
+- **Black ring:** the far edge of a walker's light gave broken numbers (a negative number in `pow`), which some graphics cards draw as black. It never showed on the test computer, but he says it is gone.
 
 ## Not confirmed yet
 
-- Mission 3 after the changes: if it is hard enough, and if the black ring is gone.
 - Whether stars and prices feel fair. He says ranking up makes sense now.
 - How hard each level is for a real player. Pretend players in `tests/balance.mjs`, Mission 1: a decent one fails Normal once or twice and needs 7 to 10 minutes. Mission 2, with the better carbine: a beginner now finishes Normal after zero to two fails (it was much harder before), and a decent one does not fail on Normal. Hard was not measured again. Mission 3 after the changes: an expert finishes Normal with zero or one fail and Hard with one or two. A decent one often fails Normal. A beginner finishes Easy.
 
@@ -120,8 +119,7 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 
 ## Next
 
-1. Whatever he finds in Mission 3.
-2. Mission 4, in the old mine with Pip. It gives out the Scatter blaster, and its star needs limited ammo.
+1. Mission 4, in the old mine with Pip. It gives out the Scatter blaster, and its star needs limited ammo.
 
 Later: the night scope (with the first night mission), choosing Wren's look and a call sign, more workbench slots, more natural voices, and the stage 1 things the player wants to bring up.
 
