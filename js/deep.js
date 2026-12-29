@@ -161,21 +161,26 @@ export async function makeDeep(stage, renderer) {
 
   const wren = await makeWren(scene);
   // Bubbles: round, bright at the rim, with a small shine. They come off her and wobble up.
-  const BUBBLES = 340, ball = new THREE.InstancedBufferGeometry(), face = new THREE.PlaneGeometry(2, 2);
+  const BUBBLES = 700, ball = new THREE.InstancedBufferGeometry(), face = new THREE.PlaneGeometry(2, 2);
   ball.index = face.index; ball.setAttribute('position', face.attributes.position);
   const seeds = new Float32Array(BUBBLES * 4), kinds = new Float32Array(BUBBLES);
-  for (let i = 0; i < BUBBLES; i++) { seeds.set([random(), random(), random(), random()], i * 4); kinds[i] = i < 230 ? 0 : 1; }
+  for (let i = 0; i < BUBBLES; i++) { seeds.set([random(), random(), random(), random()], i * 4); kinds[i] = i < 230 ? 0 : i < 340 ? 1 : 2; }
   ball.setAttribute('seed', new THREE.InstancedBufferAttribute(seeds, 4)); ball.setAttribute('kind', new THREE.InstancedBufferAttribute(kinds, 1));
-  const home = { value: new THREE.Vector3() };
+  // entry: where she went in. since: seconds ago. breath: how many bubbles come off her
+  const home = { value: new THREE.Vector3() }, entry = { value: new THREE.Vector3() }, since = { value: 99 }, breath = { value: 1 };
   const bubbles = new THREE.Mesh(ball, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { time, home, around: { value: around.texture } },
-    vertexShader: `attribute vec4 seed; attribute float kind; uniform float time; uniform vec3 home; varying vec2 vAt; varying float vFar, vHigh; varying vec3 vRight, vUp, vFront;
+    transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { time, home, entry, since, breath, around: { value: around.texture } },
+    vertexShader: `attribute vec4 seed; attribute float kind; uniform float time, since, breath; uniform vec3 home, entry; varying vec2 vAt; varying float vFar, vHigh; varying vec3 vRight, vUp, vFront;
       void main() {
         float life = fract(seed.x + time * (0.10 + 0.08 * seed.y)), size = mix(0.008, 0.06, pow(seed.z, 3.0)) * (kind > 0.5 ? 1.25 : 1.0);
         vec3 p;
         if (kind < 0.5) {                                                              // from her
           float a = seed.w * 6.283, spread = (0.10 + 0.55 * life) * sqrt(seed.y);
-          p = home + vec3(cos(a) * spread, -0.9 + life * 8.4, sin(a) * spread);
+          p = home + vec3(cos(a) * spread, -0.9 + life * 8.4, sin(a) * spread); size *= breath;
+        } else if (kind > 1.5) {                                                       // the air she took down with her
+          float born = seed.x * seed.x * 1.5, age = since - born, a = seed.w * 6.283, spread = (0.15 + 0.5 * seed.y) * (1.0 + age * 0.35);
+          p = entry + vec3(cos(a) * spread, 0.3 - 9.4 * (1.0 - exp(-1.9 * born)) + age * (0.8 + 1.5 * seed.z) * (1.0 - 0.4 * exp(-age)), sin(a) * spread);
+          size = mix(0.012, 0.15, pow(seed.z, 4.0)) * step(0.0, age) * smoothstep(0.0, -0.5, p.y); life = 0.6;
         } else p = vec3((seed.y - 0.5) * 34.0, -26.0 + life * 26.0, 44.0 + seed.w * 26.0);   // from below, all around
         p += vec3(sin(time * 3.1 + seed.x * 40.0), 0.0, cos(time * 2.7 + seed.y * 40.0)) * 0.05 * (0.4 + life);
         size *= 0.55 + 0.7 * life; p.y = min(p.y, -0.05);
@@ -205,7 +210,13 @@ export async function makeDeep(stage, renderer) {
   scene.add(rim, glow);
   let shot = null;
   return {
-    scene, wren,
+    scene, wren, info: { time, home, entry, since, breath },
+    // For the game (js/dive.js): the lamps and the bubbles go with her. t: seconds since she went in
+    follow(at, t) {
+      home.value.lerp(at, t < 0.1 ? 1 : 0.06); since.value = t; breath.value = 0.9 * Math.min(1, Math.max(0, (t - 1.6) / 1.5));
+      rim.position.set(at.x - 1.4, at.y + 2.2, at.z - 0.6); glow.position.set(at.x + 0.6, at.y + 0.4, at.z + 0.9);
+    },
+    move(dt) { time.value += dt; dots.info.time.value = time.value; dots.info.tall.value = renderer.domElement.height; },
     start(to) {
       shot = to;
       wren.whole.position.copy(V(shot.wren.at)); wren.whole.rotation.set(...shot.wren.turn.map((d) => d * Math.PI / 180), 'YXZ');
