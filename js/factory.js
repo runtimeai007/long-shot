@@ -3,13 +3,14 @@
 // graphics card (hullLook), so something this big is still quick to draw.
 import * as THREE from 'three';
 import { BAY, LEDGE, LEVEL, ROOF } from '../data/leap.js';
+import { lend } from './atmosphere.js';
 import { makeRandom } from './noise.js';
 
 const ORANGE = new THREE.Color(1.0, 0.43, 0.1);
 const LAMPS = 64;                                         // the pattern of lamps repeats after this many
 
 // Which lamps are on, and how bright. The walls and the glowing dots both read this.
-function lampPattern() {
+export function lampPattern() {
   const random = makeRandom(21), data = new Uint8Array(LAMPS * LAMPS * 4);
   for (let i = 0; i < LAMPS * LAMPS; i++) data.set([random() < 0.62 ? 120 + random() * 135 : 0, random() * 255, random() * 255, random() * 255], i * 4);
   const map = new THREE.DataTexture(data, LAMPS, LAMPS);
@@ -20,9 +21,10 @@ function lampPattern() {
 const wrap = (n) => ((n % LAMPS) + LAMPS) % LAMPS;
 
 // around: for round things, where a position along the wall has to follow the curve
-function hullLook(lamps, clouds, around = false, windows = true) {
+export function hullLook(lamps, clouds, around = false, windows = true) {
   const look = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0.35 });
   look.onBeforeCompile = (shader) => {
+    lend(shader);
     Object.assign(shader.uniforms, { lamps: { value: lamps }, clouds: { value: clouds } });
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot, vOut; varying float vRound;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>

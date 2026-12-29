@@ -1,11 +1,13 @@
 // The ground: hills, mesas, craters and far mountains around a flat outpost and shooting lane.
 // The canyon has a shape of its own at the end.
 import * as THREE from 'three';
+import { lend } from './atmosphere.js';
 import { layers, noise, smooth } from './noise.js';
 import { FIRING_LINE } from '../data/range.js';
 import { CHASM, LEDGE, ROAD_CODE, ledgeHeight, roadZ } from '../data/canyon.js';
 import { PATH, POSTS, nearest } from '../data/mountain.js';
 import * as MINE from '../data/mine.js';
+import { HILL, YARD } from '../data/plant.js';
 
 const REACH = 2700;                  // meters from the middle to the edge
 const CELLS = 640;                   // the height map is CELLS x CELLS
@@ -189,6 +191,16 @@ export function mineMap() {
   return { ...lineMap(xs, lines(-118, 118, 5, 1900, 1.2), mineShape), long: true };
 }
 
+// The factory: flat where the buildings are, a hill in front of it, and rough land all around
+function plantShape(x, z) {
+  const side = Math.max(Math.abs(x) - 62, 0), front = smooth(84, 112, z);
+  const h = front * HILL.high * (1 - 0.45 * smooth(26, 60, Math.abs(x - HILL.x))) + 0.5 * noise(x / 9, z / 9) * smooth(90, 100, z) * smooth(9, 22, Math.hypot(x - HILL.x, z - HILL.z)) - 5 * smooth(HILL.z + 14, HILL.z + 60, z);
+  const far = Math.hypot(side, Math.max(0, z - 140), Math.max(0, -z - 260));
+  const wild = (9 * layers(x / 90, z / 90, 4) + 7) * smooth(0, 50, far) + Math.max(0, 1 - Math.abs(layers(x / 430 + 2, z / 430 + 6, 5)) * 2.3) ** 2 * 240 * smooth(200, 900, far);
+  return h + wild;
+}
+export const plantMap = () => lineMap(lines(-70, 70, 3.5, 1900), lines(YARD.top - 8, 142, 3, 1900), plantShape);
+
 // The height at every crossing of the lines, and quick ways to look it up
 function lineMap(xs, zs, shapeAt) {
   const wide = xs.length, heights = new Float32Array(wide * zs.length);
@@ -271,6 +283,7 @@ export function makeTerrain(look, textures, { groundAt, xs, zs, tiles, trail }) 
   material.normalScale.set(0.9, 0.9);
   const vec = (v) => `vec3(${v.map((n) => n.toFixed(3)).join(', ')})`;
   material.onBeforeCompile = (shader) => {
+    lend(shader);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float sunlight; varying float vSunlight; varying vec3 vPlace; varying vec3 vUp;' + (trail ? '\nattribute float trail; varying float vTrail;' : ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSunlight = sunlight; vPlace = position; vUp = normal;' + (trail ? ' vTrail = trail;' : ''));

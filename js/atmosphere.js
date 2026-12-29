@@ -26,10 +26,39 @@ export function skyCode(look) {
 // is used in two places needs two versions. The key below tells Three.js to keep them apart.
 let air = 0;
 const keys = new Map();
+// The factory has its own light: a map of where the lamps shine (js/lamps.js), and night vision. Every material there reads them.
+export const lampInfo = { lampMap: { value: null }, lampArea: { value: new THREE.Vector4(0, 0, 1, 1) }, lampTint: { value: new THREE.Color(1, 1, 1) }, nightView: { value: 0 } };
+let lent = null;
+export function lend(shader) { if (lent) Object.assign(shader.uniforms, lent); }
+THREE.Material.prototype.onBeforeCompile = function own(shader) { lend(shader); };
+const OPAQUE = THREE.ShaderChunk.opaque_fragment;
+const LAMPS = `
+  #if defined(USE_FOG) && (defined(STANDARD) || defined(LAMBERT))
+  {
+    vec3 spot = cameraPosition + vAir, out2 = inverseTransformDirection(normalize(normal), viewMatrix);
+    bool shaft = spot.z < -197.5;
+    // Indoors there is no moon, and less light from the sky
+    if (spot.z < -0.25 && spot.y < (shaft ? 171.4 : 18.6) && abs(spot.x) < 49.5) outgoingLight = (outgoingLight - reflectedLight.directDiffuse - reflectedLight.directSpecular) * 0.45;
+    vec3 lit = texture2D(lampMap, (spot.xz + out2.xz * 1.6 - lampArea.xy) / lampArea.zw).rgb;
+    float rows = 0.5 + 0.5 * cos((spot.y - 34.0) * 0.2856);       // the shaft at the end has a ring of lamps every 22 m
+    float high = shaft ? 0.5 + 1.5 * rows * rows : smoothstep(19.0, 7.0, spot.y);
+    lit = lit * lit * lampTint * high * (0.45 + 0.75 * max(out2.y, 0.0)) * 4.2;
+    outgoingLight += diffuseColor.rgb * lit;
+    // Night vision shines its own light, which only Wren can see. Everything turns green.
+    if (nightView > 0.0) {
+      float grey = dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15)), away = length(vAir), glare = dot(outgoingLight, vec3(0.4, 0.5, 0.3));
+      float seen = (0.05 + sqrt(max(grey, 0.0))) * (0.2 + 0.8 * abs(dot(out2, vAir) / max(away, 0.01))) * (0.1 + 0.45 / (1.0 + away * 0.02));
+      outgoingLight = mix(outgoingLight, vec3(0.16, 1.0, 0.34) * (seen + glare * 1.6), nightView);
+    }
+  }
+  #endif
+  `;
 THREE.Material.prototype.customProgramCacheKey = function key() { return air + this.onBeforeCompile.toString(); };
 export function useAir(look) {
   if (!keys.has(look)) keys.set(look, keys.size + 1);
   air = keys.get(look);
+  lent = look.lamps ? lampInfo : null;
+  THREE.ShaderChunk.opaque_fragment = (lent ? LAMPS : '') + OPAQUE;
   THREE.ShaderChunk.fog_pars_vertex = `
     #ifdef USE_FOG
       varying vec3 vAir;
@@ -43,6 +72,7 @@ export function useAir(look) {
       varying vec3 vAir;
       uniform vec3 fogColor;
       uniform float fogDensity;
+      ${look.lamps ? 'uniform sampler2D lampMap; uniform vec4 lampArea; uniform vec3 lampTint; uniform float nightView;' : ''}
       ${skyCode(look)}
     #endif`;
   THREE.ShaderChunk.fog_fragment = `

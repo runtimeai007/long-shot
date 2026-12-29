@@ -102,3 +102,31 @@ export const DUST = {
   road: 'mine',
   storm: [0.5, 0.24, 0.09],            // color of the flying sand
 };
+
+// The factory: a cold, dark night. The lamps bring the light, and js/lamps.js knows where they shine.
+export const NIGHTSHIFT = {
+  sun: [0.55, 0.5, 0.67],                // toward the moon
+  sunColor: [0.5, 0.68, 1.0], sunPower: 0.62,
+  skyFill: [0.2, 0.3, 0.55], groundFill: [0.16, 0.14, 0.16], fillPower: 0.62,
+
+  zenith: [0.0016, 0.004, 0.0135],
+  middle: [0.006, 0.0155, 0.041],
+  horizonSun: [0.022, 0.048, 0.092],
+  horizonAway: [0.03, 0.03, 0.05],
+  glow: [0.03, 0.05, 0.085],
+  cloud: [0.05, 0.07, 0.115],
+  halo: [0.2, 0.3, 0.45], disc: [3.4, 3.8, 4.4],
+
+  air: 0.0006,
+  haze: 0.0016,
+  hazeHeight: 26,
+
+  planet: { direction: [-0.52, 0.42, -0.74], size: 15, tilt: [0.42, -0.5], light: 0.42 },
+  moon: [-0.75, 0.62, 0.3],
+  stars: 1.1,
+  dirt: [0.7, 0.66, 0.68],
+  rock: [[0.36, 0.32, 0.36], [0.7, 0.62, 0.64]],
+  boulder: [0.72, 0.68, 0.72],
+  dust: [0.3, 0.34, 0.42],
+  lamps: true,                           // its light comes from the map in js/lamps.js
+};
