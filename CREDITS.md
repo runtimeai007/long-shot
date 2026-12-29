@@ -20,6 +20,7 @@ Three.js 0.188.0 by the Three.js authors [MIT] https://threejs.org (license in v
 Font Saira Stencil One by The Saira Project Authors [OFL 1.1] https://github.com/Omnibus-Type/Saira (license in assets/fonts)
 Font Special Elite by Astigmatic [Apache-2.0] (license in assets/fonts)
 Radio voices made with the Kokoro-82M voice model by hexgrad [Apache-2.0] https://huggingface.co/hexgrad/Kokoro-82M (computer voices, changed for the game)
+Wren's voice made with the Chatterbox voice model by Resemble AI [MIT] https://huggingface.co/onnx-community/chatterbox-ONNX (a computer voice, not a recording of a real person)
 Reload sounds mixed from these recordings, all CC0 (cut and mixed for the game):
 - Gun reload sounds by SpringySpringo [CC0] https://opengameart.org/content/gun-reload-sounds
 - Handgun Reload Sound Effect by zer0_sol [CC0] https://opengameart.org/content/handgun-reload-sound-effect
