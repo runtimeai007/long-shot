@@ -144,4 +144,9 @@ export const VOICES = {
   "I can see the sky on your camera! It's right there!": {"file": "pip-i-can-see-the-sky-on.mp3", "seconds": 2.46},
   "The stairs are gone. The lift is gone. There is no way down, Marksman.": {"file": "foreman-the-stairs-are-gone-the-lift.mp3", "seconds": 9.49},
   "Um. Wren? There is one way down. But you won't like it.": {"file": "pip-um-wren-there-is-one-way.mp3", "seconds": 3.18},
+  "He's blowing up his own roof! Run, Wren! Follow the blue lights!": {"file": "juno-hes-blowing-up-his-own-roof.mp3", "seconds": 3.81},
+  "I can see the edge! And behind the edge I can see... nothing!": {"file": "pip-i-can-see-the-edge-and.mp3", "seconds": 3.13},
+  "This is the end of my roof, Marksman. Give me the plans.": {"file": "foreman-this-is-the-end-of-my.mp3", "seconds": 6.8},
+  "It's only water down there. Very, very, VERY far down.": {"file": "pip-its-only-water-down-there-very.mp3", "seconds": 3.26},
+  "She jumped! Juno! She really JUMPED!": {"file": "pip-she-jumped-juno-she-really-jumped.mp3", "seconds": 2.34},
 };

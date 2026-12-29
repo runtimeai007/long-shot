@@ -3,6 +3,7 @@ import { page, frames } from './harness.mjs';
 
 export const addPlayer = async () => { await page.evaluate(async () => {
   const { PATH, nearest } = await import('./data/mountain.js');
+  const { HOPS, spotAt, whereOn } = await import('./data/roof.js');
   plug();
   const V = game.camera.position.constructor;
   window.V = V;
@@ -97,6 +98,24 @@ export const addPlayer = async () => { await page.evaluate(async () => {
       }
       a.trigger = react > 0.35 * speed && drive.gun.heat < 0.85;
     };
+    // On the roof: runs along the way, over pipes, under ducts, and around walls and fire
+    let lane = 0;
+    const running = (a) => {
+      const { along } = whereOn(player.pos.x, player.pos.z), right = (at) => { const p = spotAt(at), dx = player.pos.x - p.x, dz = player.pos.z - p.z; return dx * -p.ahead[1] + dz * p.ahead[0]; };
+      if (Math.floor(t * 4) !== Math.floor((t - 1 / 60) * 4)) careless = Math.random() > skill ? 1 : 0;      // sometimes it does not look, or stops for a moment
+      const free = (side) => HOPS.every((h) => h.kind !== 'wall' || h.at < along - 1.4 || h.at > along + 9 || side < h.from - 0.8 || side > h.to + 0.8)
+        && (careless || game.world.jets.every((j) => { const w = whereOn(j.x, j.z), s = right(w.along) - side, gap = w.along - along; return gap < -1 || gap > 6 || Math.abs(jetSide(j) - side) > 1.6 || !(j.on || j.soon) && s < 99 && gap < 3; }));
+      const lanes = [0, -1.5, 1.5, -3, 3, -4.5, 4.5].filter(free), mine = right(along);
+      if (lanes.length) lane = lanes.reduce((p, q) => (Math.abs(q - mine) + Math.abs(q) * 0.2 < Math.abs(p - mine) + Math.abs(p) * 0.2 ? q : p));
+      const to = spotAt(along + 4, lane);
+      player.turn = Math.atan2(player.pos.x - to.x, player.pos.z - to.z); player.tilt = 0;
+      a.moveY = careless && speed > 1.5 ? -0.5 : -1; a.sprint = !careless;
+      const next = (kind) => HOPS.find((h) => h.kind === kind && h.at > along - 1.2 && h.at < along + 2.6), duct = !!next('duct');
+      if (duct !== player.crouching) a.crouch = true;
+      if (!duct && HOPS.some((h) => h.kind === 'pipe' && h.at > along && h.at < along + (a.sprint ? 1.9 : 1.2))) a.jump = true;
+      if (Math.hypot(player.speed.x, player.speed.z) < 0.5) { stuck += 1 / 60; if (stuck > 0.4) { a.jump = true; a.moveX = t % 3 < 1.5 ? 0.8 : -0.8; } } else stuck = 0;
+    };
+    const jetSide = (j) => { const w = whereOn(j.x, j.z), p = spotAt(w.along); return (j.x - p.x) * -p.ahead[1] + (j.z - p.z) * p.ahead[0]; };
     const m0 = () => game.mission;
     let lateShots = 0, ducking = false, react = 0, step = -1, t = 0;
     for (; t < seconds && input.playing && !until(); t += 1 / 60) {
@@ -108,8 +127,8 @@ export const addPlayer = async () => { await page.evaluate(async () => {
       }
       if (m.index !== step) { step = m.index; log.push([Math.round(t), step]); }
       // The camera is normally placed when drawing.
-      if (game.drive.active) { if (!idle) driving(a); } else player.placeCamera(0, game.arms.weapon.offset);
-      if (!idle && !game.drive.active) {
+      if (game.drive.active) { if (!idle) driving(a); } else if (game.jump.on) { if (!idle && game.jump.asked === 'jump') a.jump = true; } else if (game.world.leap) { if (!idle) running(a); } else player.placeCamera(0, game.arms.weapon.offset);
+      if (!idle && !game.drive.active && !game.world.leap) {
         const now = m.step, close = robots.drones.list.some((d) => d.wait > 0.5 && d.center.distanceTo(game.camera.position) < 95 && inSight(d.center));
         // It stops to fight when scouts are around, except in Mission 1, where it always ran on
         const eye = game.camera.position, plant = game.world.plant, sneaky = game.world.name === 'mountain' || !!plant && !m.loud, { walkers } = game;

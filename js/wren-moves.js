@@ -9,7 +9,7 @@ const LATE = { spine_01: 0.01, spine_02: 0.025, spine_03: 0.04, neck_01: 0.05, H
 const base = (name) => name.replace(/_[lr]$/, '');
 
 // A smooth line through numbers that never swings past them
-function through(times, values, t, loop) {
+export function through(times, values, t, loop) {
   const n = times.length;
   if (n === 1) return values[0];
   if (t <= times[0]) return values[0]; if (t >= times[n - 1]) return values[n - 1];

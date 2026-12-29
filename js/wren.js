@@ -69,6 +69,7 @@ function material(name) {
 }
 
 let loading = null;
+export const loadWren = () => load();
 const load = () => (loading ||= new GLTFLoader().loadAsync('assets/wren/wren.glb'));
 
 // A strip of cloth. from: the bone it hangs on, and where its first row of dots is on her body (standing with her arms out)

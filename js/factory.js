@@ -3,6 +3,7 @@
 // graphics card (hullLook), so something this big is still quick to draw.
 import * as THREE from 'three';
 import { BAY, LEDGE, LEVEL, ROOF } from '../data/leap.js';
+import { WAY, whereOn } from '../data/roof.js';
 import { lend } from './atmosphere.js';
 import { makeRandom } from './noise.js';
 
@@ -185,10 +186,14 @@ export function makeFactory(clouds) {
   const clutter = (x0, x1, y, z0, z1, count) => {
     for (let i = 0; i < count; i++) {
       const x = between(x0 + 3, x1 - 3), z = between(z0 + 3, z1 - 3), kind = random();
+      const keep = [boxes, rounds, pipes, small, glows].map((list) => list.length), { off } = whereOn(x, z);
       if (kind < 0.42) { const w = between(3, 11), h = between(2, 8), d = between(3, 9); box(x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2); if (h > 5) box(x - w * 0.3, x + w * 0.2, y + h, y + h * 1.5, z - d * 0.3, z + d * 0.3); }
       else if (kind < 0.66) { const r = between(1.4, 3.8), h = between(4, 13); round(x, z, y, y + h, r); round(x, z, y + h, y + h + 0.8, r * 1.12); }
       else if (kind < 0.86) { const h = between(14, 38); round(x, z, y, y + h, 0.32, pipes); round(x, z, y, y + h * 0.55, 0.6, pipes); box(x - 2, x + 2, y + h * 0.7, y + h * 0.7 + 0.3, z - 0.15, z + 0.15, small); glows.push({ at: [x, y + h + 0.4, z], color: [1.5, 0.09, 0.05], size: 5, blink: 0.1 + random() * 0.9 }); }
       else { const h = between(5, 9), l = between(10, 22); box(x - l / 2, x + l / 2, y + h, y + h + 1.6, z - 0.8, z + 0.8); for (const k of [-0.4, 0, 0.4]) box(x + l * k - 0.3, x + l * k + 0.3, y, y + h, z - 0.3, z + 0.3); }
+      // Nothing stands in the way of Wren's run. It is still worked out, so that everything after it stays where it was.
+      const reach = kind < 0.42 ? 6 : kind < 0.66 ? 4.5 : kind < 0.86 ? 2.5 : Math.abs(z - WAY.spots[0][1]) < 12 ? 12 : 4;
+      if (y === ROOF && off < WAY.half + 2 + reach) [boxes, rounds, pipes, small, glows].forEach((list, k) => { list.length = keep[k]; });
     }
   };
   clutter(-126, -12, ROOF, -100, -4, 26); clutter(12, 148, ROOF, -100, -4, 30); clutter(-230, -130, 128, -130, 92, 26); clutter(-220, -142, 92, 98, 165, 12); clutter(-210, -154, 54, 170, 224, 10);
@@ -290,5 +295,5 @@ export function makeFactory(clouds) {
   many(coolers.map(([x, z, top, r]) => [x, 0, z, r, top, r]), new THREE.LatheGeometry(curve, 48), Object.assign(hullLook(lamps, clouds, true, false), { side: THREE.DoubleSide }), true);
   const dots = makeGlows(glows);
   group.add(dots);
-  return { group, lights, dots, fire, count: { boxes: boxes.length, small: small.length, rounds: rounds.length, pipes: pipes.length, glows: glows.length } };
+  return { group, lights, dots, fire, parts: { boxes, rounds }, count: { boxes: boxes.length, small: small.length, rounds: rounds.length, pipes: pipes.length, glows: glows.length } };
 }

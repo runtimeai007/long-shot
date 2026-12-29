@@ -28,8 +28,9 @@ let air = 0;
 const keys = new Map();
 // The factory has its own light: a map of where the lamps shine (js/lamps.js), and night vision. Every material there reads them.
 export const lampInfo = { lampMap: { value: null }, lampArea: { value: new THREE.Vector4(0, 0, 1, 1) }, lampTint: { value: new THREE.Color(1, 1, 1) }, nightView: { value: 0 } };
-let lent = null;
-export function lend(shader) { if (lent) Object.assign(shader.uniforms, lent); }
+// They are lent to every material, also in places without lamps: robots go from the factory to the roof and back,
+// and Three.js only remembers what a material was lent last.
+export function lend(shader) { Object.assign(shader.uniforms, lampInfo); }
 THREE.Material.prototype.onBeforeCompile = function own(shader) { lend(shader); };
 const OPAQUE = THREE.ShaderChunk.opaque_fragment;
 const LAMPS = `
@@ -57,8 +58,7 @@ THREE.Material.prototype.customProgramCacheKey = function key() { return air + t
 export function useAir(look) {
   if (!keys.has(look)) keys.set(look, keys.size + 1);
   air = keys.get(look);
-  lent = look.lamps ? lampInfo : null;
-  THREE.ShaderChunk.opaque_fragment = (lent ? LAMPS : '') + OPAQUE;
+  THREE.ShaderChunk.opaque_fragment = (look.lamps ? LAMPS : '') + OPAQUE;
   THREE.ShaderChunk.fog_pars_vertex = `
     #ifdef USE_FOG
       varying vec3 vAir;

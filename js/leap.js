@@ -48,7 +48,7 @@ export async function makeLeap() {
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 5000);
   camera.layers.enable(1);
   const stage = {
-    scene, sun, sky, water, factory, wren, camera, beams, deep: null, extras: new THREE.Group(),
+    scene, sun, sky, water, factory, wren, camera, beams, watchers, rim, cool, time, beam, deep: null, extras: new THREE.Group(), mist,
     get shot() { return shot; },
     // Metal shows a small, blurry copy of the night
     addReflections(renderer) {
@@ -94,21 +94,25 @@ export async function makeLeap() {
       camera.up.set(Math.sin((eye.roll || 0) * Math.PI / 180), Math.cos((eye.roll || 0) * Math.PI / 180), 0);
       camera.lookAt(V(eye.look)); camera.fov = eye.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     },
-    update(dt) {
+    // eye: another camera than its own, for the game
+    update(dt, eye = camera) {
       clock += dt; time.value = clock;
       if (shot?.deep) return this.deep.update(dt, clock);
       water.info.time.value = clock; factory.fire.uniforms.time.value = clock; factory.dots.info.time.value = watchers.info.time.value = clock; mist.time.value = clock;
-      sky.update(dt, camera);
+      sky.update(dt, eye);
       if (dt && shot && !shot.wren.far) { wren.blow(Math.min(dt, 1 / 60), clock, V(shot.wren.wind), shot.wren.pull ?? 9.8, shot.wren.drag ?? 5.5); wren.drawCloth(); }
     },
     // Before every picture
-    before(renderer) {
+    before(renderer, eye = camera) {
       if (shot?.deep) return;
       const { width, height } = renderer.domElement, half = preset?.mirror ?? 0.5;
       water.resize(width * half, height * half);
-      factory.dots.info.tall.value = watchers.info.tall.value = height * half; wren.whole.visible = !!shot?.wren.mirror;
-      water.reflect(renderer, camera);
-      wren.whole.visible = true;
+      factory.dots.info.tall.value = watchers.info.tall.value = height * half; const shown = wren.whole.visible; wren.whole.visible = shown && !!shot?.wren.mirror;
+      // The very first mirror picture also needs the moon's shadows. They are drawn again after it, with the small parts.
+      const first = sun.castShadow && !sun.shadow.map; if (first) { renderer.shadowMap.needsUpdate = true; sun.shadow.needsUpdate = true; }
+      water.reflect(renderer, eye);
+      if (first) sun.shadow.needsUpdate = true;
+      wren.whole.visible = shown;
       factory.dots.info.tall.value = watchers.info.tall.value = height;
     },
     get view() { return shot?.deep ? this.deep.scene : scene; },
