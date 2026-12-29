@@ -504,6 +504,7 @@ let whenLoaded = null;
 // saved: a checkpoint from an earlier visit, to go on from there
 // flight: show the place first. The checks leave it out.
 function startMission(data, level = settings.get('level'), saved = null, flight = false) {
+  if (mission) mission.over = true;                    // the old one stops while the new place is made
   if (![data.place, ...data.more || []].every((name) => world.has(name))) return travel(data.place, data.intro.place, data.more).then(() => startMission(data, level, saved, flight));
   clearAll(data.place);
   arms.rifle.model.sock.visible = !!data.quiet;
@@ -535,7 +536,7 @@ function startMission(data, level = settings.get('level'), saved = null, flight 
   mission.on.place = (name) => { jump.stop(); if (world.name !== name) arrive(name); if (name === 'leap') { Object.assign(walkers.data, ROOF_ROBOTS[level].walker); Object.assign(drones.data, ROOF_ROBOTS[level].scout); world.jetHurts = JET.damage[level]; } };
   mission.on.curtain = (on) => curtain(on);
   mission.on.burn = (damage) => { vitals.hit(damage, { x: player.pos.x, y: 0, z: player.pos.z - 4 }); };
-  mission.on.jump = (lines) => { jump.onDone = () => { mission.landed = true; }; jump.start(lines, progress.mission(data.id).done); arms.hide(); };
+  mission.on.jump = (lines) => { intro.hideCard(); jump.onDone = () => { mission.landed = true; }; jump.start(lines, progress.mission(data.id).done); arms.hide(); };
   mission.on.tooSlow = () => { hud.toast('Too slow. Again!', false); sound.shieldBroken(); };
   mission.on.failed = (reason) => finish({ won: false, reason, data });
   mission.on.done = (result) => {

@@ -239,6 +239,8 @@ if (part === 'end') {
   const v = await page.evaluate(() => { const { jump } = game, out = {}; leap(13); go(40, {}, () => jump.dive.part === 'up' && jump.dive.time > 15); out.t = go(3, { boost: true }, () => jump.phase === 'gone'); out.skipped = jump.skipped; go(4, {}, () => game.ui.screen === 'end'); out.screen = game.ui.screen; out.light = jump.dive.stage.beacon.visible; out.beams = jump.dive.lights.some((l) => l.beam.visible); return out; });
   check('the ending can be skipped too, and its lights go out', v.t < 1.3 && v.skipped && v.screen === 'end' && !v.light && !v.beams, v);
   await start(9);
+  check('no title is left over the jump', await page.evaluate(() => { const box = document.getElementById('place-card'); box.classList.add('on'); leap(0); return !box.classList.contains('on'); }));
+  await start(9);
   const q = await page.evaluate(async () => { leap(5); await game.startMission(game.missions[4], 'normal'); go(0.5); const { leap: roof } = game.world.places; return { name: game.world.name, on: game.jump.on, body: document.body.className, film: roof.film, up: game.camera.up.toArray(), guards: game.jump.guards.length }; });
   check('starting again in the middle of the jump leaves nothing behind', q.name === 'factory' && !q.on && !/leaping|flying/.test(q.body) && !q.film && q.up[1] === 1 && q.guards === 0, q);
 }

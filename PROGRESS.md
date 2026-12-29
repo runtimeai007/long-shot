@@ -2,7 +2,7 @@
 
 ## Now
 
-Missions 1 to 4 are tested and merged. **Mission 5, Night Shift, is complete from start to end.** He tested everything up to the water on 2026-12-29: "so beautiful, it was perfect, everything was fixed" (speed, black ring, roof). The ending (step 6 of The Leap) was built the same day and waits for his test. **After that comes step 7: polish, and testing Missions 1 to 4 again.**
+Missions 1 to 4 are tested and merged. **Mission 5, Night Shift, is complete from start to end.** He tested everything up to the water on 2026-12-29: "so beautiful, it was perfect, everything was fixed" (speed, black ring, roof). He also likes the music of the ending, and it runs at a steady 60 FPS. Only Wren's voice was "a little robotic", so it was made again. Step 7 (polish, and testing Missions 1 to 4 again) is done too. **Next is Mission 6, Cold Signal.**
 
 `wren.html` (her moves) and `leap.html` (test pictures) are only for building. He does not need them.
 
@@ -115,7 +115,7 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - **Pip:** small and friendly, looks around, waves and walks. His colors can change for his friends.
 - **Mine:** the entrance, a water pump with pipes, a giant drill, a cart with rails, two barrels, a beam, a roof support, a lantern and a work light.
 
-**Stage 8: clearer missions, and Mission 4 (Dust Wall).** Built on 2026-12-28. Not tested by the player yet.
+**Stage 8: clearer missions, and Mission 4 (Dust Wall).** Built on 2026-12-28. Tested on 2026-12-28: the last part of Mission 4 was impossible. That was fixed, and then it was "way better".
 
 - **Starts:** every mission begins with a short camera flight over the place, its name in big letters, and Juno saying where Wren is and why. A skips it.
 - **Endings:** the last page names the next place and has a Next mission button. The mission page has a small map.
@@ -134,7 +134,7 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - The storm is a bit slower and its stones hurt less. The ramp on the way out works without boost.
 - A save at the escape from before this change still works (`grown` in `data/missions.js`).
 
-**Step 3 of The Leap: Mission 5, Night Shift, up to the roof.** Built on 2026-12-29. Not tested by the player yet.
+**Step 3 of The Leap: Mission 5, Night Shift, up to the roof.** Built on 2026-12-29. Tested on 2026-12-29 together with the roof: "perfect".
 
 - **No models came** in `assets/mission5`, so the whole factory is made in code. Models can replace parts later.
 - **Outside:** on a hill at night. Shoot out four lamps and three cameras, sneak through the dark to a side door. A new gauge shows how well the robots can see Wren.
@@ -156,7 +156,7 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - Two new checkpoints: in the lift on the roof, and before the edge. Five new radio lines.
 - Fixed on the way: robots that were in the factory and then in another place lost the light of the lamps when they came back.
 
-**The scarf and the music of the jump.** Built on 2026-12-29 after his first look. Not tested by the player yet.
+**The scarf and the music of the jump.** Built on 2026-12-29 after his first look. Tested the same day: the jump music is good.
 
 - **Scarf:** it was torn along once per picture while she fell, so it shook, and worse at 60 FPS than at 144. Now it moves with her in small even steps, the wind changes softly, and it has a top speed.
 - **Music:** our own tune in three parts, no copy of the song. Fast drums and strings from the first explosion on the roof, almost nothing at the edge (it waits for him), then a climb, a moment of nothing, and the drop exactly when she starts the flip. It stops 1.5 seconds before the water: silence, two heartbeats, splash.
@@ -176,7 +176,7 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - **Black ring:** the top edge of the fire gave broken numbers (a negative number in `pow`), the same mistake as with the walkers in Mission 3. It never showed on the test computer. Any broken pixel is now also caught at the end, in `js/graphics.js`.
 - **Roof, easier:** a new checkpoint halfway, at the last corner. The explosions start farther behind and come a bit slower on Normal. Fire jets warn earlier, pause longer and hurt less. One scout fewer on Normal. Robot bolts hurt as before on Normal, and a bit more on Hard.
 
-**Step 6 of The Leap: the ending.** Built on 2026-12-29. Not tested by the player yet.
+**Step 6 of The Leap: the ending.** Built on 2026-12-29. Tested the same day: he likes the music, steady 60 FPS, but Wren's voice was a little robotic.
 
 - Wren catches her breath. Pip: "You... made it." Wren: "Got the plans, didn't I?" Then the camera flies back and up, without a cut, until the whole factory is in the picture. Two searchlights look for her on the sea and do not find her. She is only a small blue light. It fades to black, and then comes Mission Complete. It is 17 seconds longer than before.
 - Wren has a voice now, for the first time. It is lower and calmer than Juno's, and without the radio sound, because we are right next to her. Her subtitles are light blue.
@@ -184,9 +184,16 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - The first time it cannot be skipped. Later, holding A skips it.
 - Fixed along the way: the sea was one huge square, and close to the camera its height was wrong by about 10 cm, so the waterline on Wren moved up and down.
 
+**Step 7 of The Leap: polish.** Done on 2026-12-29. Not tested by the player yet.
+
+- Wren has a new voice, with more feeling and without echo. `tools/make-wren-voice.py` makes it.
+- Every check of all stages was run, and pretend players finished Missions 1 to 5 on Normal, three times each.
+- Fixed: the title of a place stayed on the screen during the jump if he jumped right after "Continue". An old mission no longer goes on while the next place is being made.
+- Going through all five missions twice in a row does not fill up the memory of the graphics card.
+
 ## Not confirmed yet
 
-- The ending: how it feels, Wren's voice, the music (nobody has heard it yet, it was only measured), and the speed on his computer in the wide view.
+- Wren's new voice in the game. He picked it himself from three samples (voice 2). A program that rates voices gives it about the same as the old one, so only his ears count.
 - The roof by pretend players, from the lift to the edge, six runs each: on Normal a decent one always gets through (before: six of ten) and a beginner five times. On Hard an expert five times.
 - Mission 5: everything about how it feels, if it is too dark on his screen, all new sounds (made by code), and the speed on his computer.
 - Mission 5 by pretend players: a beginner finishes Easy without failing, a decent one Normal with zero to three fails, an expert Hard with zero to two. A decent one fails Hard three times or more. 6 to 11 minutes. They know the way, so a real player needs longer.
@@ -210,7 +217,7 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 
 **The Leap (end of Mission 5).** Approved on 28 December 2026. He approves each step before the next one starts.
 
-- **Steps:** 1 test pictures (done, he picked fall 2b), 2 finish Wren (done, with a backflip), 3 Mission 5 up to the roof (merged), 4 roof run, jump and fall (merged; scarf and music redone and merged), 5 water (merged, he likes it), 6 ending with music and voices (built, waiting for him), 7 polish.
+- **Steps:** 1 test pictures (done, he picked fall 2b), 2 finish Wren (done, with a backflip), 3 Mission 5 up to the roof (merged), 4 roof run, jump and fall (merged; scarf and music redone and merged), 5 water (merged, he likes it), 6 ending with music and voices (merged), 7 polish (done, waiting for him).
 - **What happens:** Wren runs over the roof (he plays), stops at the edge, press A, jump, backflip, long fall, silence, splash, swim up, come up in front of the factory. Pip: "You made it." Wren: "Got the plans, didn't I?" Fade to black, and only then Mission Complete.
 - **Rules:** one camera move without visible cuts from the jump until she comes up. Orange is danger, blue is free. The roof is 180 m high. The robots stop at the edge and look down. Her path is calculated, not physics.
 - The first time it can be paused but not skipped. Later, holding A skips it. Checkpoints are before the roof and at the edge.
@@ -256,6 +263,8 @@ Later: choosing Wren's look and a call sign, more workbench slots, more natural 
 - `robot-bike.glb`: `steer` turns the fork, the head and `wheel_front` about the leaning neck, with `rotation.y` (30 degrees at most). `wheel_front` already stands turned a little about x, so roll it by adding to `rotation.x`. `wheel_rear`, `head` and `eyes` have names too.
 - `pip.glb`: clips Idle, Wave and Walk. For a friend, copy the materials named `body_color`, `scarf_color` and `eye_color` and change their color (`emissive` for the eyes).
 - `tunnel.glb` is an entrance with a dark wall at the back. Hide `dark_wall` to build a tunnel behind it. A `rails` section is 3 m long, and the cart stands 0.17 m up, on top of the rails. `water-pump.glb` has a Run clip and a red material `status_light`, `giant-drill.glb` has a Drill clip.
+- When all checks run at once, some stop because the computer is too busy. Look for "all checks passed" in every one, and run the others again with more time.
+- Wren's lines are recorded by `tools/make-wren-voice.py`, the others by `tools/make-voices.py`.
 - A new mission is a list of steps in `data/missions.js`. The kinds of steps are explained at the top of that file. After changing a radio line, run `tools/make-voices.py`.
 - Mission 4: places and driving numbers are in `data/mine.js`, drawn by `js/mine.js`. The buggy is `js/buggy.js`, Wren at the wheel `js/driving.js`, the bikes `js/chasers.js` (`chase` on the road, `hunt` in the yard), the sandstorm `js/storm.js`. Bike numbers are in `data/enemies.js` (`chaser`).
 - The road is 3 km long. It is built in pieces, and what is far away is hidden, to stay under 300,000 triangles.
