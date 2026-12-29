@@ -356,6 +356,62 @@ export class Sound {
     this.tone(t, 0.05, 0.6, pitch, pitch * 1.25, 'sawtooth', -0.3);
     this.hiss(t, 0.05, 0.5, 'bandpass', 420, 640, -0.3);
   }
+  // ---------- The factory ----------
+  // The Arc launcher: a crack, then the buzz of a very angry bee
+  arc() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.hiss(t, 0.9, 0.05, 'highpass', 2600, 1400);
+    this.tone(t, 0.55, 0.3, 1700, 90, 'sawtooth');
+    this.tone(t, 0.9, 0.28, 140, 40);
+    for (let i = 0; i < 6; i++) this.tone(t + 0.04 + i * 0.045, 0.16, 0.04, 240 + Math.random() * 900, 120, 'square');
+    this.hiss(t + 0.05, 0.12, 0.9, 'bandpass', 1500, 260);
+  }
+  crackle(distance, pan) {
+    if (!this.ready) return;
+    const t = this.later(distance), loud = 0.8 / (1 + distance / 60);
+    this.hiss(t, loud, 0.12, 'highpass', 3000, 900, pan);
+    this.tone(t, loud * 0.8, 0.3, 190, 50, 'sawtooth', pan);
+    for (let i = 0; i < 12; i++) this.hiss(t + Math.random() * 0.75, loud * 0.4, 0.025 + Math.random() * 0.03, 'bandpass', 1600 + Math.random() * 3800, 900, pan);
+    this.tone(t + 0.05, loud * 0.14, 0.7, 100, 104, 'square', pan);
+  }
+  charged() { if (this.ready) this.tone(this.ctx.currentTime, 0.12, 0.22, 420, 1150, 'triangle'); }
+  glass(distance, pan) {
+    if (!this.ready) return;
+    const t = this.later(distance), loud = 0.6 / (1 + distance / 120);
+    this.hiss(t, loud, 0.07, 'highpass', 4200, 3000, pan);
+    for (let i = 0; i < 7; i++) this.tone(t + 0.02 + Math.random() * 0.3, loud * 0.12, 0.09, 2600 + Math.random() * 3400, 2400, 'triangle', pan);
+  }
+  // Everything that hums winds down
+  powerDown() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.hiss(t, 0.7, 0.1, 'highpass', 1800, 900);
+    for (const [pitch, loud] of [[196, 0.3], [131, 0.4], [98.5, 0.3]]) { this.tone(t, loud, 0.3, pitch, pitch * 0.8, 'sawtooth'); this.tone(t + 0.22, loud * 0.7, 1.5, pitch * 0.8, pitch * 0.18, 'sawtooth'); }
+  }
+  press(distance, pan) {
+    if (!this.ready) return;
+    const t = this.later(distance), loud = 0.8 / (1 + (distance / 13) ** 1.4);
+    this.tone(t, loud, 0.35, 78, 30, 'sine', pan);
+    this.hiss(t, loud * 0.5, 0.09, 'bandpass', 800, 300, pan);
+    for (const pitch of [173, 291, 467]) this.tone(t, loud * 0.16, 0.4, pitch, pitch * 0.97, 'triangle', pan);
+    this.hiss(t + 0.25, loud * 0.16, 0.5, 'highpass', 4600, 2600, pan);
+  }
+  weld(distance, pan) { if (this.ready) for (let i = 0; i < 3; i++) this.hiss(this.later(distance) + i * 0.05, 0.07 / (1 + distance / 12), 0.04, 'bandpass', 3000 + Math.random() * 2500, 2200, pan); }
+  slide(distance, pan) {
+    if (!this.ready) return;
+    const t = this.later(distance), loud = 0.5 / (1 + distance / 50);
+    this.tone(t, loud * 0.5, 1, 62, 96, 'sawtooth', pan);
+    this.hiss(t, loud * 0.5, 1.1, 'bandpass', 500, 900, pan);
+    this.clunk(distance, pan);
+  }
+  goggles(on) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.click(t, on ? 2400 : 1700, 0.14);
+    if (on) { this.tone(t + 0.03, 0.07, 0.6, 900, 5200, 'sine'); this.tone(t + 0.03, 0.04, 0.5, 455, 2600, 'triangle'); } else this.tone(t + 0.02, 0.06, 0.25, 3200, 500, 'sine');
+  }
+
   chime() {
     if (!this.ready) return;
     [523, 659, 784].forEach((pitch, i) => this.tone(this.ctx.currentTime + 0.1 + i * 0.09, 0.14, 0.5, pitch, pitch, 'triangle'));
@@ -402,7 +458,7 @@ export class Sound {
       source.connect(soft).connect(gain).connect(this.master); source.start();
       return { gain, soft, tones: [] };
     };
-    this.loops = { engine: loop([[1, 0.6], [0.503, 0.7], [1.51, 0.25], [2.02, 0.16]], 'sawtooth', 500), bikes: loop([[1, 0.5], [2.01, 0.5], [3.03, 0.3]], 'sawtooth', 900), road: rush('lowpass', 420, 0.5), skid: rush('bandpass', 950, 2.2), jet: rush('bandpass', 1500, 0.7), roar: rush('lowpass', 190, 0.8), sand: rush('highpass', 3800, 0.4) };
+    this.loops = { machines: rush('lowpass', 210, 1.4), platform: loop([[1, 0.6], [2.01, 0.4], [3.02, 0.25]], 'sawtooth', 300), engine: loop([[1, 0.6], [0.503, 0.7], [1.51, 0.25], [2.02, 0.16]], 'sawtooth', 500), bikes: loop([[1, 0.5], [2.01, 0.5], [3.03, 0.3]], 'sawtooth', 900), road: rush('lowpass', 420, 0.5), skid: rush('bandpass', 950, 2.2), jet: rush('bandpass', 1500, 0.7), roar: rush('lowpass', 190, 0.8), sand: rush('highpass', 3800, 0.4) };
   }
   // loud: 0 to 1, pitch: of the lowest tone, cut: how bright it is
   setLoop(name, loud, pitch, cut, pan = 0) {

@@ -48,7 +48,7 @@ export class Bullets {
     trail.line.geometry.setDrawRange(0, 0);
     this.live.push({
       pos: from.clone(), vel: dir.clone().multiplyScalar(weapon.muzzleSpeed), start: from.clone(),
-      ahead: new THREE.Vector3(dir.x, 0, dir.z).normalize(), drag: weapon.drag, power: weapon.power ?? 1, steady: weapon.steadyHits, fades: weapon.fades, life: weapon.life || MAX_TIME,
+      ahead: new THREE.Vector3(dir.x, 0, dir.z).normalize(), drag: weapon.drag, power: weapon.power ?? 1, steady: weapon.steadyHits, arc: weapon.arc, fades: weapon.fades, life: weapon.life || MAX_TIME,
       time: 0, steps: 0, trail, aimedAt, shot, passed: null,
     });
   }
@@ -115,7 +115,7 @@ export class Bullets {
     shot.left--;
     const solid = hit?.kind === 'steel' || hit?.kind === 'robot';
     // first: the first pellet of a shot that hit something. Only that one makes a sound.
-    const report = { ...hit, distance, aimedAt: bullet.aimedAt, passed: bullet.passed, first: !shot.hit };
+    const report = { ...hit, distance, aimedAt: bullet.aimedAt, passed: bullet.passed, first: !shot.hit, arc: bullet.arc, from: start };
     if (solid) shot.hit = true;
     if (hit?.kind === 'steel') { hit.target.takeHit(hit.point); this.onHit(report); }
     else if (hit?.kind === 'robot') {

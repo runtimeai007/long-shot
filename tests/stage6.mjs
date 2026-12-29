@@ -98,8 +98,8 @@ if (part === 'carbine') {
 }
 
 if (part === 'scatter') {
-  await enterRange(); await tap(4); await page.waitForTimeout(800); let g = await gun();
-  check('LB once takes out the Scatter blaster', g.held === 'scatter' && g.rounds === 6, g);
+  await enterRange(); await tap(4); await page.waitForTimeout(800); await tap(4); await page.waitForTimeout(800); let g = await gun();
+  check('LB twice takes out the Scatter blaster', g.held === 'scatter' && g.rounds === 6, g);
   await tap(7); await page.waitForTimeout(900); g = await gun(); await shot('s6-scatter');
   check('one shot, eight pellets, one red shell', g.ammo === 5 && await page.evaluate(() => game.casings.list.filter((c) => c.mesh.visible && c.round === 'scatter').length === 1), g);
   const w = await page.evaluate(() => {
@@ -142,11 +142,11 @@ if (part === 'hands') {
       const off = (a, b) => { let most = 0; for (let i = 0; i < a.length; i += 7) { for (let k = 0; k < 3; k++) most = Math.max(most, Math.abs(a[i + k] - b[i + k])); most = Math.max(most, 1 - Math.abs(a[i + 3] * b[i + 3] + a[i + 4] * b[i + 4] + a[i + 5] * b[i + 5] + a[i + 6] * b[i + 6])); } return most; };
       const home = look();
       for (const [name, start] of [['reload', 1], ['empty', 0], ['shot', 0], ['vent', 0]]) {
-        if (name === 'vent' && !weapon.data.moves.vent) continue;
+        if (name === 'vent' && !weapon.data.moves.vent || weapon.data.charge && name !== 'shot') continue;   // the Arc launcher loads itself
         Object.assign(weapon, { ammo: name === 'shot' ? 5 : start, job: null, heat: 0 });
         const quietStep = weapon.on.step, quietFire = weapon.on.fire; weapon.on.step = weapon.on.fire = () => {};
         if (name === 'vent') weapon.start('vent', 'vent'); else weapon.update(1 / 60, { ...quiet, [name === 'shot' ? 'fire' : 'reload']: true }, calm);
-        const part = model.magazine || model.cell || model.pack || model.pump, spot = () => (part.visible ? part.position.clone() : null);
+        const part = model.magazine || model.cell || model.pack || model.pump || model.gun, spot = () => (part.visible ? part.position.clone() : null);
         let last = home, jump = 0, when = 0, t = 0, before = spot(), leap = 0;
         for (; t < 8; t += 1 / 60) { const now = look(), d = off(now, last); if (d > jump) { jump = d; when = t; } last = now;
           const at = spot(); if (at && before) leap = Math.max(leap, at.distanceTo(before)); before = at; if (!weapon.job) break; weapon.update(1 / 60, quiet, calm); }

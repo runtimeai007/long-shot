@@ -102,8 +102,9 @@ export class Hud {
     this.mark(broke);
     if (quick && !broke && !target.big) return;
     const far = `${Math.round(distance)} m`;
-    if (target.isWalker) this.toast(area === 'pack' && !broke ? 'One battery down!' : broke ? (area === 'pack' ? `Batteries out! ${far}` : `Walker down! ${far}`) : weak ? 'Too far. Get closer!' : area === 'eye' ? 'Good! The eye hurts it' : 'Armor! Go for the back or the eye', broke || area !== 'body');
-    else if (target.kind === 'lock') this.toast(`${target.label || 'Lock'} ${target.label ? 'open' : 'off'}! ${far}`, true);
+    if (area === 'shield') this.toast('Shield! Get behind it', false);
+    else if (target.isWalker) this.toast(area === 'pack' && !broke ? 'One battery down!' : broke ? (area === 'pack' ? `Batteries out! ${far}` : `${target.label} down! ${far}`) : weak ? 'Too far. Get closer!' : area === 'eye' ? 'Good! The eye hurts it' : 'Armor! Go for the back or the eye', broke || area !== 'body');
+    else if (target.kind === 'lock') this.toast(`${target.label || 'Lock'} ${target.label ? target.done || 'open' : 'off'}! ${far}`, true);
     else if (target.isMine) this.toast('Mine gone!', true);
     else if (target.isChaser) { if (broke) this.toast(`Bike down! ${far}`, true); else this.toast(weak ? 'Too far. Get closer!' : area === 'eye' ? 'Good! The head hurts it' : 'Hit it again!', area === 'eye'); }
     else if (target.isRoller) this.toast(broke ? `Boom! ${far}` : weak ? 'Too far. Get closer!' : target.big ? 'Keep going!' : 'Hit it again!', broke || target.big);

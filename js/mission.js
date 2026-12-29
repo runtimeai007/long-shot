@@ -1,8 +1,9 @@
 // Plays a mission from data/missions.js: walks through its steps, keeps score and handles checkpoints.
 import { Vector3 } from 'three';
 import { LEVELS } from '../data/enemies.js';
+import { RIDE, ROOM, UP, WHOLE } from '../data/plant.js';
 
-const NEW_SCORE = { time: 0, shots: 0, misses: 0, longest: 0, scouts: 0, eyes: 0, rollers: 0, hurt: 0, low: 100, walkers: 0, packs: 0, spotted: 0, bikes: 0, boxes: 0 };
+const NEW_SCORE = { time: 0, shots: 0, misses: 0, longest: 0, scouts: 0, eyes: 0, rollers: 0, hurt: 0, low: 100, walkers: 0, packs: 0, spotted: 0, bikes: 0, boxes: 0, alarms: 0 };
 const BOX = 2.4, OPENING = 0.7;                       // how close to an ammo box, and seconds to open it
 
 export class Mission {
@@ -10,7 +11,7 @@ export class Mission {
   constructor(data, game) {
     this.data = data;
     this.game = game;
-    this.on = { card() {}, box() {}, stones() {}, checkpoint() {}, give() {}, done() {}, failed() {}, stepDone() {}, tooSlow() {}, save() {} };
+    this.on = { card() {}, box() {}, stones() {}, checkpoint() {}, give() {}, done() {}, failed() {}, stepDone() {}, tooSlow() {}, save() {}, dark() {} };
     this.score = { ...NEW_SCORE };
     this.objective = 0;
     this.saved = null;
@@ -31,6 +32,7 @@ export class Mission {
 
   near({ within, go, use }) {
     const { pos } = this.game.player, at = go || use;
+    if (at.y !== undefined && Math.abs(pos.y - at.y) > 1.6) return false;   // on another floor
     return Math.hypot(pos.x - at.x, pos.z - at.z) < within;
   }
 
@@ -56,6 +58,10 @@ export class Mission {
     if (step.beacon === 'off') game.world.setBeacon(0);
     if (step.beam) { game.world.setBeacon(1, true); game.robots.breakAll(); game.bolts.clear(); game.sound.beam(); game.shake(5); }
     if (step.calm) { game.robots.breakAll(); game.bolts.clear(); }
+    if (step.dark) game.world.plant.dark = true;     // the factory stands still
+    if (step.red) game.world.plant.alarm(true);      // red lamps, and the belts run again
+    if (step.exit) game.world.setExit(1);
+    if (step.rides) game.world.plant.ride();
     if (step.storm) game.world.storm.set(step.storm);
     if (step.wind !== undefined) game.wind.strength = this.windOf(step.wind);
     if (step.pump !== undefined) game.world.usePump(step.pump);
@@ -65,11 +71,11 @@ export class Mission {
   }
 
   // Lets robots in. Some only come on the hard level.
-  send({ scouts = [], ambush = [], rollers = [], climbers = [], bikes = [], patrol }) {
+  send({ scouts = [], ambush = [], rollers = [], climbers = [], guards = [], bikes = [], patrol }) {
     const { game } = this, comes = (def) => this.comes(def), most = this.step?.most?.[game.level] ?? 99;
     for (const def of [...scouts, ...ambush].filter(comes)) game.robots.drones.add(def);
     for (const def of rollers.filter(comes)) game.robots.rollers.add(def);
-    for (const def of climbers.filter(comes)) game.walkers.add(def);
+    for (const def of [...climbers, ...guards].filter(comes)) game.walkers.add(def);
     for (const def of bikes.filter(comes)) if (game.robots.chasers.alive < most) game.robots.chasers.add(def);
     if (patrol) this.sendPatrols([patrol]);
   }
@@ -79,7 +85,15 @@ export class Mission {
   spotted() { if (!this.loud) this.score.spotted++; }
   // A walker had time to call for help: two armed scouts come for Wren.
   alarm() {
-    const { player: { pos }, world, robots, radio } = this.game;
+    const { player: { pos }, world, robots, walkers, radio } = this.game;
+    if (!this.loud) this.score.alarms++;
+    if (world.plant?.inside(pos.z, pos.y)) {         // in the factory: walkers come out of the wall, but only a few times
+      if (this.called >= 2 || this.loud) return;
+      this.called++;
+      for (const def of this.data.help[world.plant.dark ? 'dark' : 'light'].filter((d) => this.comes(d))) walkers.add({ ...def, hunts: true });
+      if (radio.quiet) radio.say(this.data.help.say);
+      return;
+    }
     const base = world.groundAt(pos.x, pos.z);
     for (const s of [-1, 1]) robots.drones.add({ from: [pos.x + s * 90, 45, pos.z + 110], around: [pos.x + s * 9, 11, pos.z + 6], roam: [9, 3, 8], armed: true, base });
     if (this.data.alarm && radio.quiet) radio.say(this.data.alarm.say);
@@ -89,7 +103,7 @@ export class Mission {
   // Waves come after a number of seconds, or when the convoy or the buggy gets to a place (x).
   sendWaves(step) {
     for (const wave of [...(step.waves || []), ...(step.lines || [])]) {
-      if (this.sent.has(wave) || (wave.x === undefined ? this.time < wave.at : !this.passed(wave.x))) continue;
+      if (this.sent.has(wave) || (wave.along !== undefined ? this.game.world.plant.along < wave.along : wave.x === undefined ? this.time < wave.at : !this.passed(wave.x))) continue;
       this.sent.add(wave);
       this.send(wave);
       if (wave.storm) this.game.world.storm.set(wave.storm);
@@ -102,6 +116,7 @@ export class Mission {
   saveHere({ at, set }) {
     const { weapon, vitals, world } = this.game, first = !this.saved;
     this.health = 100;
+    this.called = 0;
     if (world.convoy) world.convoy.health = 100;
     if (first) { world.reset(set); this.game.arms.carry(this.data.spare); }
     if (set?.patrols) { this.sendPatrols(set.patrols); this.game.walkers.tidy(at.x, at.z, set.patrols); }
@@ -119,6 +134,8 @@ export class Mission {
     game.robots.clear();
     game.stealth.clear();
     this.loud = false;
+    this.called = 0;
+    this.on.dark();                                  // the goggles come off
     game.bolts.clear();
     game.bullets.clear();
     game.radio.clear();
@@ -185,6 +202,14 @@ export class Mission {
     if (this.health === 0) this.fail(convoy ? 'The convoy was stopped.' : `The ${(this.step.guard || 'beacon').toLowerCase()} was destroyed.`);
   }
 
+  // The locks of this step: all of them, or only some groups
+  locks(step) { const { locks } = this.game.world; return step.locks === true ? locks : locks.filter((lock) => step.locks.includes(lock.group)); }
+  // Robots that keep a door on the way out locked. The ones she left far below do not count.
+  guarding(i) { const { walkers, player } = this.game; return walkers.list.filter((w) => w.door === i && !w.dead && w.pos.y > player.pos.y - 7); }
+  // Robots in the control room
+  get visitors() { return this.game.walkers.list.filter((w) => !w.dead && w.state !== 'off' && w.pos.y > UP - 0.5 && Math.abs(w.pos.x) < ROOM.right && w.pos.z < ROOM.bottom && w.pos.z > ROOM.top).length; }
+  get inRoom() { const { pos } = this.game.player; return pos.y > UP - 0.5 && pos.y < UP + 3 && pos.x > ROOM.left && pos.x < ROOM.right && pos.z > ROOM.top && pos.z < ROOM.bottom; }
+
   // ---------- Every frame ----------
   update(dt, actions) {
     if (this.over) return;
@@ -250,7 +275,17 @@ export class Mission {
       }
       return game.robots.alive === 0;
     }
-    if (step.locks) return game.world.locks.every((lock) => lock.dead);
+    if (step.locks) return this.locks(step).every((lock) => lock.dead);
+    if (step.along) {
+      const { along, lamps } = game.world.plant;
+      lamps.doors.forEach((door, i) => { door.locked = this.guarding(i).length > 0; });
+      return along >= step.along - 0.01;
+    }
+    // Pip copies the plans, but only while Wren keeps the robots out of the room
+    if (step.copies) {
+      if (this.inRoom && !this.visitors) this.hold += dt;
+      return this.hold >= step.copies;
+    }
     if (step.rollers) return game.robots.alive === 0;
     if (step.arrive) return !game.world.convoy.speed && game.world.convoy.x < step.arrive && (!step.clear || game.robots.alive === 0) && !(step.waves || []).some((wave) => !this.sent.has(wave));
     if (step.walkers) return game.walkers.left(step.walkers) === 0;
@@ -304,12 +339,23 @@ export class Mission {
       view.bars.push({ label: `${left.length} left`, share: null });
     }
     if (step.locks) {
-      const left = game.world.locks.filter((lock) => !lock.dead);
+      const left = this.locks(step).filter((lock) => !lock.dead);
       view.bars.push({ label: `${left.length} left`, share: null });
-      for (const lock of left) view.markers.push({ kind: 'goal', label: '', point: lock.center.clone().setY(lock.center.y + 1.3) });
+      for (const lock of left) view.markers.push({ kind: 'goal', label: '', point: lock.center.clone().setY(lock.center.y + (lock.done ? 0.9 : 1.3)) });
     }
-    if (step.go || step.use) { const at = step.go || step.use; view.markers.push({ kind: 'goal', label: step.sign, point: new Vector3(at.x, game.world.groundAt(at.x, at.z) + (step.high || 2.4), at.z) }); }
+    if (step.go || step.use) { const at = step.go || step.use; view.markers.push({ kind: 'goal', label: step.sign, point: new Vector3(at.x, (at.y ?? game.world.groundAt(at.x, at.z)) + (step.high || 2.4), at.z) }); }
     if (step.use && this.hold > 0) view.bars.push({ label: step.busy, share: this.hold / step.seconds });
+    if (step.copies) {
+      view.bars.push({ label: !this.inRoom ? 'Stopped! Go back in' : this.visitors ? 'Stopped! Robot in the room' : 'Copying', share: this.hold / step.copies, warn: !this.inRoom || this.visitors > 0 });
+      for (const s of game.world.plant.lamps.switches) if (!s.dead) view.markers.push({ kind: 'goal', label: 'Stops the belt', point: s.center.clone().setY(s.center.y + 0.9) });
+    }
+    if (step.along) {
+      const { plant } = game.world, { held } = plant, door = held && plant.lamps.doors[plant.doors.indexOf(held)];
+      view.bars.push({ label: 'Way out', share: plant.along / WHOLE });
+      if (door?.locked) { view.task = 'Break the robots to unlock the door'; view.bars.push({ label: `${this.guarding(door.door).length} left`, share: null }); }
+      else if (door && !door.dead) { view.task = 'Shoot the red switch'; view.markers.push({ kind: 'goal', label: 'Switch', point: door.center.clone().setY(door.center.y + 0.9) }); }
+      else if (game.player.height > 1.4 && RIDE.bars.some((at) => at - plant.along > 0 && at - plant.along < 9)) view.hint = device === 'pad' ? '[B] Duck!' : '[C] Duck!';
+    }
     if (step.defend) view.bars.push({ label: step.bridge ? 'Bridge' : 'Power', share: this.time / step.defend });
     if (step.guard) view.bars.push({ label: step.guard, share: this.health / 100, warn: this.health < 40 });
     if (step.guard === 'Convoy') view.markers.push({ kind: 'friend', label: 'Convoy', point: game.world.convoy.middle.clone().setY(game.world.convoy.middle.y + 3.4) });
@@ -341,7 +387,7 @@ export class Mission {
   }
 
   result() {
-    const { shots, misses, low, spotted, boxes } = this.score, star = { ammo: boxes === 0, convoy: low >= this.data.keep, spotted: spotted === 0 }[this.data.star] ?? misses === 0;
+    const { shots, misses, low, spotted, boxes } = this.score, star = { ammo: boxes === 0, convoy: low >= this.data.keep, spotted: spotted === 0, alarms: this.score.alarms === 0 }[this.data.star] ?? misses === 0;
     return { ...this.score, star, accuracy: shots ? Math.round(((shots - misses) / shots) * 100) : 0 };
   }
 }

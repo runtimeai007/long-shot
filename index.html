@@ -33,6 +33,7 @@
       <linearGradient id="pulseglow"><stop offset="0" stop-color="#15806a"/><stop offset=".45" stop-color="#cbfff0"/><stop offset="1" stop-color="#127060"/></linearGradient>
       <linearGradient id="card"><stop offset="0" stop-color="#5c1109"/><stop offset=".34" stop-color="#e8604a"/><stop offset=".6" stop-color="#b52d1b"/><stop offset="1" stop-color="#4d0d06"/></linearGradient>
       <symbol id="scatter" viewBox="0 0 30 70"><path d="M4 8q0-5 5-5h12q5 0 5 5v40H4z" fill="url(#card)"/><path d="M7 7h16M9 3.6v6M15 3v7M21 3.6v6" stroke="#4d0d06" stroke-width="1.4" fill="none"/><path d="M4 45h22v17H4z" fill="url(#brass)"/><path d="M4 49h22" stroke="#4d3511" stroke-width="1.5"/><rect x="2" y="61" width="26" height="6" rx="1.5" fill="url(#brass)"/></symbol>
+      <symbol id="arc" viewBox="0 0 26 58"><rect x="2" y="1" width="22" height="7" rx="2" fill="#8f8d80"/><rect x="1" y="7" width="24" height="50" rx="4" fill="#33383a"/><rect x="4" y="12" width="18" height="40" rx="2.5" fill="url(#cellglow)"/><path d="M15 15L7 34h6l-2 14 9-20h-6z" fill="#0f2f55"/></symbol>
       <symbol id="tick" viewBox="0 0 24 24"><path d="M3 13q4 3 6 8Q13 9 22 2" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="star" viewBox="0 0 24 24"><path d="M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.3 1.7 9.3l7.2-.9z"/></symbol>
     </defs>
@@ -48,6 +49,8 @@
     <div id="markers"></div>
     <div id="flash"></div>
     <div id="hurt"><svg viewBox="-100 -100 200 200" aria-hidden="true"><path d="M-34 -84 A90 90 0 0 1 34 -84 L30 -74 A80 80 0 0 0 -30 -74 Z"/></svg></div>
+
+    <div id="goggles" aria-hidden="true"></div>
 
     <div id="objective" class="paper prop" hidden>
       <strong id="objective-task"></strong>
@@ -73,6 +76,13 @@
         </svg>
         <svg id="wind-arrow" viewBox="-70 -70 140 140" aria-hidden="true"><path d="M0-50L15-20H6V34H-6V-20H-15Z" fill="#c4502a"/></svg>
         <strong id="wind-speed"></strong>
+      </div>
+      <div id="hud-light" class="gauge small" data-light="0">
+        <svg viewBox="-70 -70 140 140" aria-hidden="true">
+          <circle r="69" fill="url(#rim)"/><circle r="61" fill="#1d1f1e"/><circle class="glass" r="58"/>
+          <path d="M-15 14C-32 0-26-38 0-38S32 0 15 14L13 24H-13Z" class="bulb"/><path d="M-12 28H12M-10 34H10" stroke="#8f8d80" stroke-width="5"/><path d="M-8 14L-11-8L0 0L11-8L8 14" fill="none" stroke="#2a221a" stroke-width="3"/>
+        </svg>
+        <strong id="light-word">Dark</strong>
       </div>
     </div>
 
@@ -201,6 +211,7 @@
         <g class="canyon"><path d="M188 84q22-2 40-10t34-3"/><path class="cross" d="M266 63l14 14M280 63l-14 14"/><text x="272" y="98">Rust Canyon</text></g>
         <g class="mountain"><path d="M174 70q-4-16-18-22"/><path class="cross" d="M140 34l13 13M153 34l-13 13"/><text x="92" y="14">Needle Mountain</text></g>
         <g class="mine"><path d="M164 88q-30 18-58 12t-46-22"/><path class="cross" d="M44 67l14 14M58 67l-14 14"/><text x="52" y="58">Old mine</text></g>
+        <g class="factory"><path d="M188 90q26 8 24 26"/><path class="cross" d="M204 122l14 14M218 122l-14 14"/><text x="172" y="134">Factory</text></g>
       </svg>
       <p id="brief-text"></p>
       <ul id="brief-goals" class="goals"></ul>

@@ -84,6 +84,19 @@ export class Effects {
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; this.add(at, [0.6, 0.36, 0.22], { size: 1.2 * s, grow: 4 * s, life: 0.9, clear: 0.5, vel: new THREE.Vector3(Math.cos(a) * 13, 0.6, Math.sin(a) * 13).multiplyScalar(s) }); }
   }
 
+  // The Arc launcher: a white-blue flash and a shower of blue sparks
+  zap(at, distance) {
+    const s = 1 + distance * 0.004, any = () => Math.random() - 0.5, still = new THREE.Vector3();
+    this.add(at, [5, 9, 18], { size: 1.6 * s, grow: 12 * s, life: 0.16, vel: still });
+    this.add(at, [0.5, 1.2, 3.4], { size: 3 * s, grow: 9 * s, life: 0.4, clear: 0.6, vel: still });
+    for (let i = 0; i < 16; i++) this.add(at, [2.4, 5, 11], { size: 0.13 * s, life: 0.35 + Math.random() * 0.6, fall: 7, vel: new THREE.Vector3(any() * 13, any() * 10 + 2, any() * 13) });
+  }
+  // The robot arms in the factory at work
+  weld(at) {
+    this.add(at, [8, 6, 4], { size: 0.35, grow: 1.5, life: 0.08, vel: new THREE.Vector3() });
+    for (let i = 0; i < 3; i++) this.add(at, [7, 3, 0.8], { size: 0.045, life: 0.5, fall: 9, vel: new THREE.Vector3((Math.random() - 0.5) * 4, 1 + Math.random() * 2, (Math.random() - 0.5) * 4) });
+  }
+
   // An energy bolt splashing against something
   splash(at) {
     this.add(at, [7, 2, 0.4], { size: 0.5, grow: 5, life: 0.14, vel: new THREE.Vector3() });

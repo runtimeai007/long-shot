@@ -1,18 +1,20 @@
 // The places in the game. Each has its own land, sky, buildings and light.
 // The world always shows one of them, and everything else asks the world where the ground and walls are.
 import * as THREE from 'three';
-import { DUSK, DUST, GOLDEN, SUNRISE } from '../data/looks.js';
+import { DUSK, DUST, GOLDEN, NIGHTSHIFT, SUNRISE } from '../data/looks.js';
 import { FIRING_LINE } from '../data/range.js';
 import { useAir } from './atmosphere.js';
 import { makeSky } from './sky.js';
-import { flatness, makeTerrain, outpostMap, canyonMap, mineMap, mountainMap } from './terrain.js';
+import { flatness, makeTerrain, outpostMap, canyonMap, mineMap, mountainMap, plantMap } from './terrain.js';
 import { makeOutpost } from './outpost.js';
 import { makeCanyon } from './canyon.js';
 import { makeMountain } from './mountain.js';
 import { makeMine } from './mine.js';
+import { makePlant } from './plant.js';
 import { makeRocks, makeDust } from './scenery.js';
 import { CAMP, PATH, nearest, onPath } from '../data/mountain.js';
 import * as MINE from '../data/mine.js';
+import { HILL } from '../data/plant.js';
 import { backEdge, frontEdge, roadZ, START, WALK, ledgeHeight, CHASM } from '../data/canyon.js';
 
 function loadTexture(file, isColor) {
@@ -214,6 +216,31 @@ const PLACES = {
           const drift = Math.sin(seconds * 0.05);
           camera.position.set(38 + drift * 3, 6.5, 30 + drift * 2);
           camera.lookAt(-40, 5, -6);
+        } };
+    } },
+
+  factory: { look: NIGHTSHIFT, map: plantMap, light: { at: [0, 0, 46], far: 240, box: { left: -90, right: 90, top: 80, bottom: -80, far: 480 } },
+    stones: {
+      few: 0.5, small: 0.4, round: 2,
+      near: () => false,
+      pebble(random) { return { x: HILL.x + (random() - 0.5) * 60, z: 90 + random() * 40, size: 0.05 + random() ** 3 * 0.3 }; },
+      // Boulders on the rough land around the factory, and none in Wren's view
+      boulder(random) {
+        for (;;) {
+          const x = (random() - 0.5) * 420, z = 40 + random() * 200;
+          if (Math.abs(x) < 66 && z < 128 || Math.abs(x) < 18 && z < 160) continue;
+          return { x, z, size: 1 + random() ** 3 * 5 };
+        }
+      },
+    },
+    build(scene, terrain, look, sky) {
+      const plant = makePlant(scene, terrain, look, sky);      // its numbers change while playing: ask world.plant for them
+      return { ...plant, plant,
+        spawn: { x: HILL.x, y: terrain.groundAt(HILL.x, HILL.z), z: HILL.z }, spawnTurn: 0,
+        scenic(seconds, camera) {
+          const drift = Math.sin(seconds * 0.05);
+          camera.position.set(34 + drift * 3, 15, 104 + drift * 2);
+          camera.lookAt(-10, 22, -30);
         } };
     } },
 };

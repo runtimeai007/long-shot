@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ENEMIES } from '../data/enemies.js';
+import { UPSTAIRS } from '../data/plant.js';
+import { Builder } from './builder.js';
 import { crossBox } from './bullets.js';
 import { draw } from './pieces.js';
 import { Wrecks } from './wrecks.js';
@@ -21,6 +23,8 @@ const PARTS = [
   ['body', { min: { x: -0.42, y: 1.2, z: -0.46 }, max: { x: 0.42, y: 2.14, z: 0.86 } }],
   ['body', { min: { x: -0.44, y: 0, z: -0.34 }, max: { x: 0.44, y: 1.2, z: 0.34 } }],
 ];
+// The shield of a Shield unit: a steel plate in front of it. It opens a slit for the eye while the robot shoots.
+const SHIELD = { min: { x: -0.66, y: 0.12, z: 1.04 }, max: { x: 0.66, y: 2.3, z: 1.2 } }, SLIT = { x: 0.24, from: 1.56, to: 2.08 };
 const UP = new THREE.Vector3(0, 1, 0);
 const turnTo = (from, to) => THREE.MathUtils.euclideanModulo(to - from + Math.PI, Math.PI * 2) - Math.PI;
 
@@ -51,9 +55,9 @@ class Walker {
   constructor(def, owner) {
     Object.assign(this, def);
     this.owner = owner;
-    this.data = def.far ? { ...owner.data, ...ENEMIES.walker.sniper, ...owner.data.sniper } : owner.data;
+    this.data = def.far ? { ...owner.data, ...ENEMIES.walker.sniper, ...owner.data.sniper } : def.shield ? { ...owner.data, ...ENEMIES.walker.shield, ...owner.data.shield } : owner.data;
     this.isWalker = true;
-    this.label = 'Walker';
+    this.label = def.shield ? 'Shield unit' : 'Walker';
     this.state = 'patrol';
     this.dead = this.marked = false;
     this.hits = this.aware = 0;
@@ -93,27 +97,52 @@ class Walker {
     const [x, z] = def.climbs || def.walk[0], next = def.walk[1] || def.walk[0];
     this.target = def.climbs ? 0 : 1 % def.walk.length;
     this.step = 1;
-    this.pos = this.model.position.set(x, 0, z);
+    this.pos = this.model.position.set(x, def.y || 0, z);
     this.turn = def.look ?? Math.atan2(next[0] - x, next[1] - z);
     this.center = new THREE.Vector3();
     this.sensor = new THREE.Vector3();               // its power pack
     this.eyeAt = new THREE.Vector3();
     this.facing = new THREE.Vector3(0, 0, 1);
     if (def.climbs) { this.climb = 1; this.state = 'hunt'; this.aware = 1; this.unseen = 0; this.last.set(...owner.wrenAt); this.turn = Math.atan2(def.walk[0][0] - x, def.walk[0][1] - z); }
+    if (def.shield) this.addShield();
+    if (def.rides !== undefined) { const belt = owner.world.plant.belts[def.rides]; this.belt = belt; this.pos.set(belt.from - belt.dir * (def.behind || 0), 1.1, belt.z); this.turn = belt.dir * Math.PI / 2; this.state = 'off'; }
+    else if (def.hunts) { this.state = 'hunt'; this.aware = 1; this.unseen = 0; this.gap = 0.8 + Math.random(); this.last.set(...owner.wrenAt); }
+    this.way = def.route ? [...def.route] : [];      // where it goes first when it comes for Wren
     owner.scene.add(this.model);
     this.settle();
     this.show();
   }
 
   get calm() { return this.state === 'patrol'; }
+  // Is the slit in the shield open? That is the moment to hit the eye from the front.
+  get open() { return this.aim > 0 || this.left > 0 || this.stunned > 0; }
+
+  addShield() {
+    const { plate, slit } = this.owner.shieldParts;
+    this.plate = new THREE.Group();
+    this.plate.add(...plate.map(([shape, look]) => new THREE.Mesh(shape, look)));
+    this.slit = new THREE.Mesh(...slit);
+    this.plate.add(this.slit);
+    this.model.add(this.plate);
+  }
+  // The arc tears the shield off. It never comes back.
+  dropShield() {
+    if (!this.plate) return;
+    this.plate.updateMatrixWorld(true);
+    const pieces = this.plate.children.map((part) => { const mesh = new THREE.Mesh(part.geometry, part.material); part.matrixWorld.decompose(mesh.position, mesh.quaternion, mesh.scale); return mesh; });
+    this.owner.wrecks.add(this.center.clone().addScaledVector(this.facing, 0.5), new THREE.Vector3(), pieces, 0.4);
+    this.model.remove(this.plate);
+    this.plate = null;
+  }
 
   // Puts everything where it belongs after a step
   settle() {
-    const { pos, center, sensor, model } = this, high = this.owner.world.groundAt(pos.x, pos.z);
+    const { pos, center, sensor, model } = this, { world } = this.owner, high = world.floorAt ? world.floorAt(pos.x, pos.z, pos.y + 0.3) : world.groundAt(pos.x, pos.z);
     if (this.climbs) {                               // comes up over the edge
       const [ex, ez] = this.walk[0], edge = this.owner.world.groundAt(ex, ez);
       pos.y = this.climb > 0 ? edge - this.climb * 6 : Math.max(high, pos.y - 0.2);
-    } else pos.y = high;
+    } else if (this.belt) pos.y = 1.06;
+    else pos.y = world.floorAt ? Math.max(high, pos.y - 0.16) : high;
     model.rotation.y = this.turn;
     model.updateMatrixWorld(true);
     center.set(pos.x, pos.y + 1.68, pos.z);
@@ -121,7 +150,7 @@ class Walker {
     this.eyeAt.setFromMatrixPosition(this.eye.matrixWorld);
     this.facing.set(0, 0, 1).transformDirection(this.head.matrixWorld);
     // Its round shadow lies flat on the slope
-    const { world } = this.owner, tilt = (dx, dz) => Math.atan((world.groundAt(pos.x + dx, pos.z + dz) - world.groundAt(pos.x - dx, pos.z - dz)) / 1.6), sin = Math.sin(this.turn) * 0.8, cos = Math.cos(this.turn) * 0.8;
+    const tilt = (dx, dz) => world.floorAt ? 0 : Math.atan((world.groundAt(pos.x + dx, pos.z + dz) - world.groundAt(pos.x - dx, pos.z - dz)) / 1.6), sin = Math.sin(this.turn) * 0.8, cos = Math.cos(this.turn) * 0.8;
     this.shadow.visible = this.climb === 0;
     if (this.want || !this.laid) { this.shadow.rotation.set(-tilt(sin, cos), 0, tilt(cos, -sin)); this.laid = true; }
   }
@@ -144,7 +173,7 @@ class Walker {
   // How well it sees Wren: 0 is not at all, 1 is right in front of it
   sees(wren) {
     const { data, eyeAt, facing } = this, hunting = this.state === 'hunt', x = wren.x - eyeAt.x, z = wren.z - eyeAt.z, far = Math.hypot(x, z);
-    const reach = this.far ? (hunting ? 600 : 1) : data.sight * (wren.crouching ? data.crouch : 1) * (hunting ? 1.7 : 1);
+    const reach = this.far ? (hunting ? 600 : 1) : data.sight * (wren.crouching ? data.crouch : 1) * (hunting ? 1.7 : 1) * (0.3 + 0.7 * (wren.light ?? 1));   // in the dark it sees little
     if (far > reach) return 0;
     const off = Math.abs(turnTo(Math.atan2(facing.x, facing.z), Math.atan2(x, z)));
     if (off > THREE.MathUtils.degToRad(hunting ? 85 : data.wide) && far > 2.2) return 0;
@@ -181,6 +210,7 @@ class Walker {
     else if (this.rest <= 0) { this.rest += 0.1; this.view = this.sees(wren); this.shot = this.view > 0 && this.owner.clear(this.eyeAt, this.owner.spot.set(wren.x, wren.y + wren.height * 0.5, wren.z)); }
     this.seen = this.view > 0;
     if (this.seen) { this.last.set(wren.x, wren.y, wren.z); this.unseen = 0; } else this.unseen += dt;
+    if (this.hunts) { this.last.set(wren.x, wren.y, wren.z); this.unseen = 0; }
     if (this.state === 'hunt') {
       if (!this.seen) this.shot = false;
       if (this.unseen > data.forget) { this.aware = 0.8; this.change('search'); this.owner.on.lost(this); }
@@ -241,7 +271,7 @@ class Walker {
       if (--this.left === 0) this.gap = data.rest * (0.7 + Math.random() * 0.6);
       // Aims at where she will be, but never perfectly. Changing direction makes it miss.
       const time = this.eyeAt.distanceTo(owner.spot.set(wren.x, wren.y, wren.z)) / data.boltSpeed * this.leads;
-      const dir = owner.spot.set(wren.x + (wren.vx || 0) * time, wren.y + wren.height * 0.56, wren.z + (wren.vz || 0) * time).clone().sub(this.eyeAt).normalize(), off = () => (Math.random() - 0.5) * 2 * data.aimErrorMils * 0.001;
+      const dir = owner.spot.set(wren.x + (wren.vx || 0) * time, wren.y + (wren.vy || 0) * time + wren.height * 0.56, wren.z + (wren.vz || 0) * time).clone().sub(this.eyeAt).normalize(), off = () => (Math.random() - 0.5) * 2 * data.aimErrorMils * 0.001;
       dir.x += off(); dir.y += off(); dir.z += off();
       owner.on.fire(this, this.eyeAt.clone(), dir.normalize());
       return;
@@ -261,6 +291,11 @@ class Walker {
     if (this.prey) { const at = this.owner.world.beaconAt; wren = { x: at.x, y: at.y, z: at.z, height: 0 }; }   // after the tower, not after her
     this.time += dt;
     this.want = 0;
+    if (this.belt) {                                 // still asleep, on its way into the hall
+      const { belt } = this;
+      pos.x += belt.dir * belt.moves;
+      if ((pos.x - belt.to) * belt.dir >= -0.2) { this.belt = null; pos.x = belt.to + belt.dir * 0.9; this.change('hunt'); this.hunts = true; this.aware = 1; this.unseen = 0; this.gap = 0.9; this.last.set(wren.x, wren.y, wren.z); this.owner.on.notice(this); }
+    }
     this.steady -= dt;
     if (this.woken > 0 && (this.woken -= dt) <= 0) { this.last.set(wren.x, wren.y, wren.z); this.spot(true); }
     if (this.stunned > 0) { this.stunned -= dt; if (this.stunned <= 0 && state !== 'hunt' && state !== 'off') { this.last.set(wren.x, wren.y, wren.z); this.spot(); } }
@@ -275,12 +310,24 @@ class Walker {
     else if (this.state === 'look') this.face(last.x, last.z, dt, 1.4);
     else if (this.state === 'search') {
       const gap = Math.hypot(last.x - pos.x, last.z - pos.z);
-      if (this.far || gap < 2.5 || !this.go(last.x, last.z, this.data.walk * 1.4, dt)) this.clock += dt * 2;
+      if (this.far || this.post || gap < 2.5 || !this.go(last.x, last.z, this.data.walk * 1.4, dt)) this.clock += dt * 2;
     } else if (this.state === 'hunt') {
       const gap = Math.hypot(last.x - pos.x, last.z - pos.z);
       // Comes closer until it has a good shot. Only if something is in the way, it comes very close.
-      const free = !this.far && this.left === 0 && this.aim === 0;
-      if (free && gap > (this.shot ? 17 : 3.5)) this.go(last.x, last.z, this.data.run, dt);
+      const free = !this.far && !this.post && this.left === 0 && this.aim === 0;
+      if (this.way.length && Math.hypot(this.way[0][0] - pos.x, this.way[0][1] - pos.z) < 0.6) this.way.shift();
+      const above = last.y - pos.y > 2.5 && !this.shot;   // she is up there: steps back until it can see her
+      // If that does not help, it takes the stairs.
+      this.below = above && !this.way.length && this.owner.world.plant ? (this.below || 0) + dt : 0;
+      if (this.below > this.data.climbWait && !this.post && this.owner.list.filter((w) => w !== this && !w.dead && w.state === 'hunt' && w.upstairs).length < this.data.climbers) { this.upstairs = true; this.below = 0; this.way = UPSTAIRS(pos.x < 0 ? -1 : 1); }
+      // Hung up behind a machine or a belt: it looks for a way around. When it can shoot, it forgets that way again.
+      if (this.routed && (this.shot || !this.way.length)) { this.way = []; this.routed = false; }
+      if (this.shot || above || this.post || this.far || !this.owner.world.plant || this.way.length || pos.y > 0.3) { this.hung = 0; this.mark = null; }
+      else if (!this.mark || Math.hypot(pos.x - this.mark.x, pos.z - this.mark.z) > 1.2) { this.hung = 0; this.mark = { x: pos.x, z: pos.z }; }
+      else if ((this.hung += dt) > 1.6) { this.hung = 0; this.way = this.owner.route(pos, last); this.routed = true; }
+      if (free && this.way.length) this.go(...this.way[0], this.data.run, dt);
+      else if (free && above && gap < 21) { if (!this.go(pos.x + (pos.x - last.x) / (gap || 1) * 4 + this.dodge, pos.z + (pos.z - last.z) / (gap || 1) * 4, this.data.run, dt)) this.dodge = -this.dodge; }
+      else if (free && gap > (this.shot ? this.data.near || 17 : 3.5)) this.go(last.x, last.z, this.data.run, dt);
       else if (free && this.gap > 0.25) {            // steps to the side between shots, so it is harder to hit
         const x = (last.x - pos.x) / (gap || 1), z = (last.z - pos.z) / (gap || 1), back = gap < 8 ? -1 : 0.15;
         if (!this.go(pos.x + (z * this.dodge + x * back) * 4, pos.z + (-x * this.dodge + z * back) * 4, this.data.run * 0.8, dt)) this.dodge = -this.dodge;
@@ -308,6 +355,7 @@ class Walker {
       const hot = this.aim > 0 ? 0.6 + 2.4 * (this.aim / this.data.aimTime) : 1;
       this.eye.scale.setScalar(1 + (this.far ? 2 : 0.25) * hot);
     } else this.eye.scale.setScalar(1);
+    if (this.plate) { this.lift = THREE.MathUtils.lerp(this.lift || 0, this.open ? 1 : 0, 1 - Math.exp(-dt * 9)); this.slit.position.y = this.lift * 0.5; this.plate.rotation.x = this.stunned > 0 ? 0.12 : 0; }
     this.settle();
   }
 
@@ -319,12 +367,17 @@ class Walker {
     one.copy(a).sub(this.pos).applyAxisAngle(UP, turn);
     two.copy(b).sub(this.pos).applyAxisAngle(UP, turn);
     let best = null;
+    if (this.plate) {
+      const part = crossBox(one, two, SHIELD);
+      if (part !== null) { const x = one.x + (two.x - one.x) * part, y = one.y + (two.y - one.y) * part; if (!(this.open && Math.abs(x) < SLIT.x && y > SLIT.from && y < SLIT.to)) best = { part, area: 'shield' }; }
+    }
     for (const [area, box] of PARTS) { const part = crossBox(one, two, box); if (part !== null && (!best || part < best.part)) best = { part, area }; }
     return best;
   }
   // Returns true when this hit breaks it.
   takeHit(area, point, power = 1) {
     const { data } = this, off = this.state === 'off';
+    if (area === 'shield') { if (!off) { this.last.set(...this.owner.wrenAt); this.spot(); } return false; }
     if (area === 'pack') {
       this.drained += power;
       if (this.drained > 0.999) { this.cells -= Math.floor(this.drained + 0.001); this.drained = 0; this.lose(); }
@@ -351,6 +404,14 @@ class Walker {
     if (this.state !== 'hunt' && this.state !== 'off') { this.aware = 0.99; this.change('look'); }
     this.owner.on.drained(this);
   }
+  // Caught by an arc: it shakes for some seconds, and loses its shield
+  zap(seconds) {
+    if (this.dead) return;
+    this.dropShield();
+    this.stunned = Math.max(this.stunned, seconds);
+    this.aim = this.left = 0;
+    this.owner.on.zapped(this);
+  }
   break() {
     if (this.dead) return;
     this.dead = true;
@@ -359,7 +420,7 @@ class Walker {
     this.remove();
     this.owner.on.broken(this);
   }
-  switchOff() { this.change('off'); this.climb = this.stunned = this.woken = 0; }
+  switchOff() { this.change('off'); this.belt = null; this.climb = this.stunned = this.woken = 0; }
   remove() { this.dead = true; this.mixer.stopAllAction(); this.owner.scene.remove(this.model); }
 }
 
@@ -372,7 +433,7 @@ export class Walkers {
     this.list = [];
     this.groups = new Map();                         // name of a patrol: its walkers
     this.wrenAt = [0, 0, 0];
-    this.on = { notice() {}, spotted() {}, lost() {}, drained() {}, broken() {}, step() {}, fire() {}, charge() {}, smoke() {}, crash() {} };
+    this.on = { notice() {}, spotted() {}, lost() {}, drained() {}, broken() {}, zapped() {}, step() {}, fire() {}, charge() {}, smoke() {}, crash() {} };
     this.wrecks = new Wrecks(scene, world, this.on);
     const glow = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) });
     const beam = (r, g, b, strong) => new THREE.ShaderMaterial({
@@ -407,6 +468,16 @@ export class Walkers {
     plain(0.2, 0.2, 0.05, 0.18, 0.2, this.looks.eye.patrol, 'eye', plain(0.4, 0.34, 0.4, 1.65, 0.65, paint, 'head'));
     this.clips = [];
     this.loaded = false;
+    this.shieldParts = this.makeShield();
+  }
+  // The plate of a Shield unit, made of three bent pieces around a slit for the eye
+  makeShield() {
+    const steel = new THREE.MeshStandardMaterial({ color: 0x5d6872, roughness: 0.5, metalness: 0.35 }), orange = new THREE.MeshStandardMaterial({ color: 0xc8622a, roughness: 0.6 }), dark = new THREE.MeshStandardMaterial({ color: 0x23282e, roughness: 0.8 }), b = new Builder(), z = 1.12;
+    b.box(steel, 0, 0.12, z, 0.9, 1.44, 0.1); b.box(steel, 0, 2.08, z, 0.9, 0.2, 0.1);
+    for (const s of [-1, 1]) { b.box(steel, s * 0.35, 1.56, z, 0.22, 0.52, 0.1); b.add(steel, new THREE.BoxGeometry(0.28, 2.0, 0.09), s * 0.55, 1.2, z - 0.06, { ry: s * 0.45 }); b.box(orange, s * 0.36, 0.3, z + 0.055, 0.08, 1.1, 0.02); b.box(dark, s * 0.3, 1.1, z - 0.25, 0.08, 0.1, 0.45); }
+    b.box(orange, 0, 0.12, z + 0.02, 0.92, 0.12, 0.12); b.box(dark, 0, 1.06, z + 0.05, 0.5, 0.08, 0.04); b.box(dark, 0, 0.7, z + 0.05, 0.5, 0.08, 0.04);
+    const holder = new THREE.Group();
+    return { plate: b.finish(holder).map((mesh) => [mesh.geometry, mesh.material]), slit: [new THREE.BoxGeometry(0.5, 0.52, 0.06).translate(0, 1.82, z - 0.05), orange] };
   }
   // Loaded with the mountain, so the other missions do not wait for it
   load() {
@@ -416,7 +487,7 @@ export class Walkers {
   }
 
   get alive() { return this.list.filter((w) => w.state !== 'off').length; }
-  get hunting() { return this.list.filter((w) => w.state === 'hunt' && !w.climbs && !w.far).length; }
+  get hunting() { return this.list.filter((w) => w.state === 'hunt' && !w.climbs && !w.far && !w.hunts && w.rides === undefined).length; }
   add(def) { const walker = new Walker(def, this); this.list.push(walker); return walker; }
   // Sends out a patrol, but only once
   send(name, defs) { if (!this.groups.has(name)) this.groups.set(name, defs.map((def) => this.add(def))); }
@@ -427,7 +498,32 @@ export class Walkers {
   // Is there room to stand?
   free(x, z, y, far) {
     if (!far && this.world.onPath && !this.world.onPath(x, z, 0.4)) return false;
-    return !this.world.solids.some(({ min, max }) => x > min.x - HALF && x < max.x + HALF && z > min.z - HALF && z < max.z + HALF && y + 1 > min.y && y + 0.4 < max.y);
+    const { floorAt, solids } = this.world;
+    if (floorAt) {                                   // walkways and stairs: small steps are fine, but it never walks off an edge
+      if (Math.abs(floorAt(x, z, y + 0.45) - y) > 1) return false;
+      return !solids.some(({ min, max, floor }) => x > min.x - HALF && x < max.x + HALF && z > min.z - HALF && z < max.z + HALF && y + 1 > min.y && y + (floor ? 0.95 : 0.4) < max.y);
+    }
+    return !solids.some(({ min, max }) => x > min.x - HALF && x < max.x + HALF && z > min.z - HALF && z < max.z + HALF && y + 1 > min.y && y + 0.4 < max.y);
+  }
+
+  // The way around the machines in the factory hall, on a grid of one meter: a list of spots to walk to
+  route(from, to) {
+    const LEFT = -47, TOP = -85, W = 95, D = 85, at = (x, z) => Math.min(W - 1, Math.max(0, Math.round(x - LEFT))) + W * Math.min(D - 1, Math.max(0, Math.round(z - TOP)));
+    if (this.gridOf !== this.world.plant) {
+      this.gridOf = this.world.plant;
+      this.grid = Array.from({ length: W * D }, (_, i) => this.free(LEFT + i % W, TOP + Math.floor(i / W), 0));
+    }
+    const start = at(from.x, from.z), goal = at(to.x, to.z), came = new Int32Array(W * D).fill(-1), line = [start], far = (i) => Math.hypot(i % W - goal % W, Math.floor(i / W) - Math.floor(goal / W));
+    came[start] = start;
+    let best = start;
+    for (let n = 0; n < line.length && best !== goal; n++) {
+      const i = line[n], x = i % W;
+      if (far(i) < far(best)) best = i;
+      for (const next of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (next >= 0 && next < came.length && came[next] < 0 && this.grid[next]) { came[next] = i; line.push(next); }
+    }
+    const way = [];
+    for (let i = best; i !== start; i = came[i]) way.unshift([LEFT + i % W, TOP + Math.floor(i / W)]);
+    return way.filter((_, i) => i % 2 === 1 || i === way.length - 1);
   }
 
   // Everyone close enough hears it. at: where it came from
@@ -466,6 +562,12 @@ export class Walkers {
     this.wrecks.add(center, new THREE.Vector3(), pieces, 0.75);
   }
 
+  // An electric arc: everyone this close to it is stunned. Returns how many.
+  zap(at, reach, seconds) {
+    const hit = this.list.filter((w) => !w.dead && w.center.distanceTo(at) < reach && this.clear(at, w.center));
+    for (const w of hit) w.zap(seconds);
+    return hit.length;
+  }
   switchOff() { for (const walker of this.list) walker.switchOff(); }
   // Calm ones that Wren has left behind go away once she is far from them.
   tidy(x, z, keep) { for (const [name, group] of this.groups) if (!keep?.includes(name)) for (const w of group) if (!w.dead && w.state !== 'hunt' && Math.hypot(w.pos.x - x, w.pos.z - z) > 40) w.remove(); }
