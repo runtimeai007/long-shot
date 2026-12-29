@@ -2,14 +2,13 @@
 // The camera leaves her eyes and follows her in one move, without a cut. The numbers are in data/roof.js.
 import * as THREE from 'three';
 import { AIR, AIR_TIME, EDGE_VIEW, LAMPS, OFF_AT, SAID_AT, SILENT_AT, SPEED, TAKE_OFF, TOWER, VIEWS } from '../data/roof.js';
-import { UNDER_AT } from '../data/sea.js';
+import { ENDING, UNDER_AT } from '../data/sea.js';
 import { Dive } from './dive.js';
 import { makeRandom } from './noise.js';
 import { makeActing, through } from './wren-moves.js';
 
 const HIPS = 0.95, RUN = 6.4, STOP = 1.75;                // how high her hips are, meters per second, seconds
 const OUT = 1.15;                                         // seconds until the camera is behind her
-const BLACK = 1.6, AFTER = 2.4;                           // at the end: seconds until it is dark, and until it is over
 const HOLD = 1;                                           // seconds to hold A to skip
 const V = (a) => new THREE.Vector3(...a), ease = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 
@@ -42,13 +41,13 @@ export class Jump {
     this.place = place; this.wren = place.wren; this.acting = makeActing(this.wren); this.stage = place.leap;
     this.beam = this.stage.beam([3, TOWER.high + 2.6, 23.5], [-14, 20, 62], 0.35, 7, [0.8, 0.9, 1.0], 0); this.beam.visible = false;
     this.splash = makeSplash(); place.scene.add(this.splash);
-    if (this.dive?.place !== place) this.dive = new Dive({ place, camera: this.camera, sound: this.sound, rumble: this.rumble, splash: this.splash }); else this.dive.splash = this.splash;
+    if (this.dive?.place !== place) this.dive = new Dive({ place, camera: this.camera, sound: this.sound, rumble: this.rumble, splash: this.splash, say: (name) => this.say(name) }); else this.dive.splash = this.splash;
   }
 
   // lines: what is said at the edge and in the air. skips: she has done this before, so it can be skipped
   start(lines, skips) {
     const { player, camera, place, walkers, robots, bolts } = this;
-    Object.assign(this, { lines, skips, held: null, phase: 'run', time: 0, clock: 0, all: 0, said: new Set() });
+    Object.assign(this, { lines, skips, held: null, skipped: false, phase: 'run', time: 0, clock: 0, all: 0, said: new Set() });
     robots.clear(); bolts.clear();
     place.film = true; place.fire.on = false;
     // From where she is now to the edge, in a straight line
@@ -118,9 +117,10 @@ export class Jump {
       if (time > 0.6) this.ask('jump');
       if (time > 0.6 && (actions.jump || actions.skip)) { this.ask(''); this.edge = time; this.next('air'); this.held = null; this.radio.clear(); }
     } else if (this.phase === 'air') this.fly(dt, actions);
-    else if (this.phase === 'splash') { if (time >= UNDER_AT) { this.next('sea'); this.dive.start(); } }
-    else if (this.phase === 'sea') { this.skip(dt, actions); if (this.phase === 'sea' && this.dive.update(dt)) this.end(BLACK); }
-    else if (this.phase === 'gone' && time > AFTER) { const { onDone } = this; this.stop(); onDone?.(); return; }
+    // From the sea only the red eyes of the robots can be seen, and those are drawn on their own
+    else if (this.phase === 'splash') { if (time >= UNDER_AT) { this.next('sea'); this.dive.start(); for (const { model } of this.guards) model.visible = false; } }
+    else if (this.phase === 'sea') { this.skip(dt, actions); if (this.phase === 'sea' && this.dive.update(dt)) this.end(ENDING.black, ENDING.over); }
+    else if (this.phase === 'gone' && time > this.over) { const { onDone } = this; this.stop(); onDone?.(); return; }
 
     // From here on js/dive.js moves her
     if (this.phase === 'gone' && this.dive.on) this.dive.update(dt);
@@ -160,10 +160,10 @@ export class Jump {
     this.ask('skip');
     if (this.held < HOLD) return false;
     if (this.phase === 'air') { this.time = AIR_TIME; this.sink(true); }
-    this.end(0.3); return true;
+    this.skipped = true; this.end(0.3); return true;
   }
   // The picture goes dark, and then the mission is done
-  end(seconds) { this.ask(''); this.radio.clear(); this.next('gone'); this.curtain(1, seconds, '#02080d'); }
+  end(seconds, over = seconds + 0.8) { this.ask(''); this.radio.clear(); this.over = over; this.next('gone'); this.curtain(1, seconds, '#02080d'); }
   // Into the sea
   sink(skipped) {
     const { sound, rumble, place } = this;

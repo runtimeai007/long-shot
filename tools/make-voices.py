@@ -1,6 +1,6 @@
 """Records every radio line in data/missions.js. Players do not need this file.
 
-    python tools/make-voices.py MODEL_FOLDER
+    python tools/make-voices.py MODEL_FOLDER [new]      new: only the lines that have no recording yet, which is much faster
 
 It writes one small sound file per line to assets/voices and the list to data/voices.js.
 Needs ffmpeg, node, and: pip install kokoro-onnx scipy
@@ -21,6 +21,7 @@ RATE = 24000
 CAST = {
     "Juno": {"mix": {"af_heart": 0.7, "af_bella": 0.3}, "calm": 0.98, "excited": 1.08, "pause": 0.2},
     "Pip": {"mix": {"af_bella": 0.6, "af_heart": 0.4}, "calm": 0.9, "excited": 0.98, "pause": 0.22},
+    "Wren": {"mix": {"af_kore": 0.8, "af_nicole": 0.2}, "calm": 0.93, "excited": 1.0, "pause": 0.2},
     "Foreman": {"mix": {"am_onyx": 0.75, "bm_george": 0.25}, "calm": 0.92, "excited": 0.92, "pause": 0.4},
 }
 
@@ -70,7 +71,19 @@ def pip(sound, rng):
     return np.tanh(sound * 2.2) / 1.8 + static * 0.007
 
 
-EFFECTS = {"Juno": juno, "Pip": pip, "Foreman": foreman}
+def wren(sound, rng):
+    """Not over the radio: she is right in front of us, with water all around her."""
+    sound = level(band(sound, 110, 10500, 2), 0.12)
+    long = np.concatenate([sound, np.zeros(int(RATE * 0.25))])
+    for delay, loud in ((0.017, 0.10), (0.041, 0.05)):
+        step = int(delay * RATE)
+        long[step:] += long[:-step] * loud
+    return np.tanh(long * 1.5) / 1.4
+
+
+# Lines that need more time than the others
+SLOW = {"You... made it.": 0.8}
+EFFECTS = {"Wren": wren, "Juno": juno, "Pip": pip, "Foreman": foreman}
 
 
 def parts(text):
@@ -102,12 +115,20 @@ def main():
     kokoro = Kokoro(str(models / "kokoro.onnx"), str(models / "voices.npz"))
     OUT.mkdir(parents=True, exist_ok=True)
     listed, keep = {}, set()
+    old_list = {}
+    if "new" in sys.argv[2:]:
+        old_list = {json.loads(a): json.loads(b) for a, b in re.findall(r'^  (".*?"): (\{.*\}),$', (ROOT / "data" / "voices.js").read_text(), re.M)}
     for who, text in lines():
+        have = old_list.get(text)
+        if have and (OUT / have["file"]).exists():
+            listed[text] = have
+            keep.add(have["file"])
+            continue
         cast = CAST[who]
         style = sum(kokoro.get_voice_style(n) * w for n, w in cast["mix"].items())
         pieces = [np.zeros(int(RATE * 0.08))]
         for part in parts(text):
-            sound, rate = kokoro.create(part, voice=style, speed=cast["excited" if "!" in part else "calm"], lang="en-us")
+            sound, rate = kokoro.create(part, voice=style, speed=SLOW.get(text) or cast["excited" if "!" in part else "calm"], lang="en-us")
             assert rate == RATE
             pieces += [sound, np.zeros(int(RATE * cast["pause"]))]
         pieces[-1] = np.zeros(int(RATE * 0.1))

@@ -155,26 +155,27 @@ if (part === 'music') {
     go(6, {}, () => jump.phase === 'edge'); out.edge = now(); go(1); go(0.05, { jump: true }); out.air = now(); out.start = +(score.at - jump.time).toFixed(2);
     // The game was slower than the music
     go(3); now(); out.follows = +(score.at - jump.time).toFixed(2); await wait(300); out.dropLoud = await heard();
-    go(20, {}, () => jump.phase === 'splash'); out.gone = now(); go(2); out.gone += now(); go(26, {}, () => game.ui.screen === 'end'); out.end = now();
+    go(20, {}, () => jump.phase === 'splash'); out.gone = now(); go(2); out.gone += now(); go(20, {}, () => jump.dive.music > 1); out.sea = now(); go(8); now(); out.big = +(score.at - jump.dive.music).toFixed(2); await wait(300); out.bigLoud = await heard(); go(40, {}, () => jump.phase === 'gone'); out.dark = now(); go(8, {}, () => game.ui.screen === 'end'); out.end = now();
     const d = score.files.drop, x = d.getChannelData(0), loud = (from, to) => { let sum = 0; for (let i = Math.floor(from * d.sampleRate); i < to * d.sampleRate; i++) sum += x[i] ** 2; return Math.sqrt(sum / ((to - from) * d.sampleRate)); }; const { SILENT_AT, AIR_TIME } = await import('./data/roof.js');
     out.hold = +(loud(1.4, 1.48) / loud(1.5, 1.9)).toFixed(3); out.silent = +(loud(SILENT_AT + 0.6, SILENT_AT + 1.1) / loud(6, 9)).toFixed(3); out.quiet = +(AIR_TIME - SILENT_AT).toFixed(2);
     return out;
   });
-  check('all three parts are there', Object.keys(r.files).length === 3 && r.ready, r);
+  check('all four parts are there', Object.keys(r.files).length === 4 && r.ready, r);
   check('run, edge, drop, and silence in the water', r.run === 'run' && r.edge === 'edge' && r.air === 'drop' && r.gone === '' && r.end === '', r);
+  check('the ending has its own music, with the picture and until it is dark', r.sea === 'end' && r.dark === 'end' && Math.abs(r.big) < 0.15 && r.bigLoud > 0.01, r);
   check('it can be heard, and the slider turns it off', r.runLoud > 0.01 && r.dropLoud > 0.01 && r.off < 0.001, r);
   check('a pause stops it, and it goes on from the same spot', r.paused === '' && r.again === 'run' && r.sameSpot, r);
   check('the drop stays with the picture', Math.abs(r.start) < 0.15 && Math.abs(r.follows) < 0.15, r);
   check('nothing for a moment, then the hit, and silence before the water', r.hold < 0.1 && r.silent < 0.05 && r.quiet > 1, r);
 }
 
-// Under water, up again, and the first breath
+// Under water, up again, the first breath, and the camera flies away
 if (part === 'water') {
   await start(9);
   const r = await page.evaluate(async () => {
-    const { jump, camera } = game, { dive } = jump, out = { under: 0, up: 0, step: 0, turn: 0, wet: 0, dry: 0, hidden: [], shake: 0, stretch: 0, foam: [] }, { UNDER_TIME, UP_TIME } = await import('./data/sea.js'), moves = new Set();
+    const { jump, camera } = game, { dive } = jump, out = { under: 0, up: 0, step: 0, turn: 0, wet: 0, dry: 0, hidden: [], shake: 0, stretch: 0, fly: 0, foam: [] }, { UNDER_TIME, UP_TIME, ENDING } = await import('./data/sea.js'), moves = new Set();
     leap(13.6); let last = null, q = null, part = '', before = null, speed = null; const { info } = dive.veil;
-    go(40, {}, () => {
+    go(60, {}, () => {
       if (jump.phase === 'gone') return true;
       camera.fov = jump.view(); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
       const covered = info.much.value >= 0.97 && (info.line.value < -0.9 || info.line.value > 1.05);
@@ -183,7 +184,7 @@ if (part === 'water') {
       if (dive.part !== part) { if (part) out.foam[2] = covered; else out.foam[1] = covered; part = dive.part; last = before = speed = null; }
       const acting = part === 'under' ? dive.low : dive.acting, wren = part === 'under' ? dive.deep.wren : dive.place.wren, hip = wren.whole.position; moves.add(acting.move); out[part] += 1 / 60;
       if (part === 'under' ? camera.position.y > -0.05 : camera.position.y < 0.03) out[part === 'under' ? 'dry' : 'wet']++;
-      const moved = camera.position.clone().sub(part === 'under' ? hip : { x: 0, y: 0, z: 0 }); if (last) { out.step = Math.max(out.step, moved.distanceTo(last)); out.turn = Math.max(out.turn, camera.quaternion.angleTo(q)); } last = moved; q = camera.quaternion.clone();
+      const moved = camera.position.clone().sub(part === 'under' ? hip : { x: 0, y: 0, z: 0 }); if (last) { const far = moved.distanceTo(last); if (part === 'up' && dive.time > ENDING.away) out.fly = Math.max(out.fly, far / camera.position.distanceTo(hip)); else out.step = Math.max(out.step, far); out.turn = Math.max(out.turn, camera.quaternion.angleTo(q)); } last = moved; q = camera.quaternion.clone();
       const p = wren.bones.Head.getWorldPosition(hip.clone()).project(camera); if ((Math.abs(p.x) > 0.8 || Math.abs(p.y) > 0.8 || p.z > 1) && dive.time > 0.7) out.hidden.push([part, +dive.time.toFixed(1), +p.x.toFixed(2), +p.y.toFixed(2)]);
       const [s] = wren.strips, now = Array.from(s.now, (v, k) => v - [hip.x, hip.y, hip.z][k % 3]);
       for (let k = s.cols * 3; k < now.length; k += 3) { const j = k - s.cols * 3; out.stretch = Math.max(out.stretch, Math.hypot(now[k] - now[j], now[k + 1] - now[j + 1], now[k + 2] - now[j + 2]) / s.step); }
@@ -194,14 +195,15 @@ if (part === 'water') {
   check('she sinks, swims, breathes and treads water', r.moves === 'sink swim surface tread' && r.phase === 'gone' && Math.abs(r.under - r.long[0]) < 0.1 && Math.abs(r.up - r.long[1]) < 0.1, r);
   check('foam covers the picture whenever it changes to the other scene', r.foam.every(Boolean) && r.foam.length === 3, r);
   check('the camera moves softly, below the water and then above it', r.step < 0.2 && r.turn < 0.08 && r.wet === 0 && r.dry === 0, r);
+  check('it flies away softly too', r.fly > 0.001 && r.fly < 0.012, r);
   check('her head stays in the picture', r.hidden === 0, r);
   check('the scarf stays calm under water', r.shake < 8 && r.stretch < 1.2, r);
   // What it costs, on every level
   for (const level of ['low', 'medium', 'high']) {
     await page.evaluate((level) => { game.settings.set('graphics', level); }, level); await start(9);
     const c = await page.evaluate(() => { const { jump, graphics, world, camera } = game, { info } = graphics.renderer, out = {}; info.autoReset = false; leap(13.9);
-      const measure = (name, t) => { go(30, {}, () => jump.dive.part === name && jump.dive.time > t); camera.fov = jump.view(); camera.updateProjectionMatrix(); for (let i = 0; i < 2; i++) { info.reset(); graphics.show(jump.dive.scene || undefined); world.update(1 / 60, camera, game.wind, 720); world.stage.visible = false; world.before(graphics.renderer, camera); world.stage.visible = true; draw.call(graphics); } out[name] = [info.render.triangles, info.render.calls]; };
-      measure('under', 3); measure('up', 1.5); info.autoReset = true; graphics.show(); return out; });
+      const measure = (name, t, as = name) => { go(40, {}, () => jump.dive.part === name && jump.dive.time > t); camera.fov = jump.view(); camera.updateProjectionMatrix(); for (let i = 0; i < 2; i++) { info.reset(); graphics.show(jump.dive.scene || undefined); world.update(1 / 60, camera, game.wind, 720); world.stage.visible = false; world.before(graphics.renderer, camera); world.stage.visible = true; draw.call(graphics); } out[as] = [info.render.triangles, info.render.calls]; };
+      measure('under', 3); measure('up', 1.5); measure('up', 14, 'away'); measure('up', 23, 'far'); info.autoReset = true; graphics.show(); return out; });
     check(`${level}: under 300,000 triangles and 170 draw calls`, Object.values(c).every(([t, n]) => t > 5000 && t < 300000 && n < 170), c);
   }
 }
@@ -211,10 +213,16 @@ if (part === 'end') {
   const r = await page.evaluate(() => {
     const { jump, progress } = game, out = {}; out.before = progress.mission('night-shift').done; leap(0);
     // The first time, holding A does nothing
-    go(3, { boost: true }); out.first = [jump.phase, jump.asked]; go(14, {}, () => jump.phase === 'splash'); go(8, { boost: true }); out.first.push(jump.phase, jump.asked); go(14, {}, () => jump.phase === 'gone'); out.screen = game.ui.screen; go(6, {}, () => game.ui.screen === 'end'); out.after = game.ui.screen; out.stamp = document.getElementById('end-stamp').textContent; out.done = progress.mission('night-shift').done; out.on = jump.on; return out;
+    go(3, { boost: true }); out.first = [jump.phase, jump.asked]; go(14, {}, () => jump.phase === 'splash'); go(8, { boost: true }); out.first.push(jump.phase, jump.asked);
+    // The ending: what they say, her light, and nothing but black before the page comes
+    const said = [], { radio } = game, curtain = document.getElementById('curtain'), { start } = radio; radio.start = (line) => { said.push([line.who, line.text, +jump.dive.time.toFixed(1)]); start.call(radio, line); };
+    go(40, {}, () => jump.phase === 'gone'); delete radio.start; out.said = said; out.light = jump.dive.stage.beacon.visible; out.black = curtain.style.opacity; out.lasts = jump.over; out.screen = game.ui.screen; go(6, {}, () => game.ui.screen === 'end'); out.after = game.ui.screen; out.stamp = document.getElementById('end-stamp').textContent; out.done = progress.mission('night-shift').done; out.on = jump.on; return out;
   });
   check('Mission Complete only comes after the water', !r.before && r.screen !== 'end' && r.after === 'end' && /Complete/.test(r.stamp) && r.done && !r.on, r);
   check('the first time it cannot be skipped', r.first.join() === 'air,,sea,', r);
+  const [pip, wren] = r.said;
+  check('Pip and Wren talk, and only then the camera flies away', r.said.length === 2 && pip[0] === 'Pip' && wren[0] === 'Wren' && wren[2] > 5 && wren[2] < 7.5, r.said);
+  check('far away her light still shows where she is, and it goes dark before the page comes', r.light && r.black === '1' && r.lasts > 3, r);
   await page.waitForTimeout(3000); await page.evaluate(() => { game.graphics.draw = draw; }); await frames(3); await shot('s13-end');
   check('the page after it is not dark', await page.evaluate(() => +getComputedStyle(document.getElementById('curtain')).opacity < 0.05));
   await start(9);
@@ -225,8 +233,11 @@ if (part === 'end') {
   check('under water it can be skipped too', w.asked === 'skip' && w.t < 1.3 && w.screen === 'end' && w.part === '' && !w.scene, w);
   // Leaving in the middle puts everything back
   await start(9);
-  const u = await page.evaluate(async () => { leap(13); go(6, {}, () => game.jump.phase === 'sea' && game.jump.time > 3); await game.startMission(game.missions[4], 'normal'); go(0.5); const { leap: roof } = game.world.places; return { name: game.world.name, on: game.jump.on, part: game.jump.dive.part, diving: roof.leap.diving, foam: game.jump.dive.veil.visible, up: game.camera.up.y }; });
-  check('starting again under water leaves nothing behind', u.name === 'factory' && !u.on && u.part === '' && !u.diving && !u.foam && u.up === 1, u);
+  const u = await page.evaluate(async () => { leap(13); go(6, {}, () => game.jump.phase === 'sea' && game.jump.time > 3); await game.startMission(game.missions[4], 'normal'); go(0.5); const { leap: roof } = game.world.places; return { name: game.world.name, on: game.jump.on, part: game.jump.dive.part, diving: roof.leap.diving, foam: game.jump.dive.veil.visible, up: game.camera.up.y, light: roof.leap.beacon.visible }; });
+  check('starting again under water leaves nothing behind', u.name === 'factory' && !u.on && u.part === '' && !u.diving && !u.foam && !u.light && u.up === 1, u);
+  await start(9);
+  const v = await page.evaluate(() => { const { jump } = game, out = {}; leap(13); go(40, {}, () => jump.dive.part === 'up' && jump.dive.time > 15); out.t = go(3, { boost: true }, () => jump.phase === 'gone'); out.skipped = jump.skipped; go(4, {}, () => game.ui.screen === 'end'); out.screen = game.ui.screen; out.light = jump.dive.stage.beacon.visible; out.beams = jump.dive.lights.some((l) => l.beam.visible); return out; });
+  check('the ending can be skipped too, and its lights go out', v.t < 1.3 && v.skipped && v.screen === 'end' && !v.light && !v.beams, v);
   await start(9);
   const q = await page.evaluate(async () => { leap(5); await game.startMission(game.missions[4], 'normal'); go(0.5); const { leap: roof } = game.world.places; return { name: game.world.name, on: game.jump.on, body: document.body.className, film: roof.film, up: game.camera.up.toArray(), guards: game.jump.guards.length }; });
   check('starting again in the middle of the jump leaves nothing behind', q.name === 'factory' && !q.on && !/leaping|flying/.test(q.body) && !q.film && q.up[1] === 1 && q.guards === 0, q);

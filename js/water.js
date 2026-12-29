@@ -1,6 +1,7 @@
 // The sea at night. It is a mirror: the big shapes and lamps of the factory are drawn a second time, upside down and
 // at half detail, and the waves bend that picture. Small lamps become long shaking stripes, like on real water.
 import * as THREE from 'three';
+import { UP_AT } from '../data/sea.js';
 import { skyCode } from './atmosphere.js';
 import { makeRandom } from './noise.js';
 
@@ -27,6 +28,15 @@ export function waveSlopes(size = 256, seed = 3) {
   return map;
 }
 
+// One huge square is not exact enough: close to the camera its height would be wrong by a hand. So the pieces are small where
+// Wren comes up (UP_AT) and get bigger farther away.
+function seaShape() {
+  const far = [0, 1.5, 4, 10, 30, 100, 400, 3000], steps = [...far.slice(1).reverse().map((v) => -v), ...far], n = steps.length;
+  const shape = new THREE.PlaneGeometry(1, 1, n - 1, n - 1), { position } = shape.attributes;
+  for (let i = 0; i < position.count; i++) position.setXYZ(i, UP_AT[0] + steps[i % n], 0, UP_AT[1] + steps[Math.floor(i / n)]);
+  return shape;
+}
+
 export function makeWater(scene, look, slopes, clouds) {
   const picture = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 });
   picture.texture.minFilter = THREE.LinearMipmapLinearFilter; picture.texture.generateMipmaps = true;
@@ -36,7 +46,7 @@ export function makeWater(scene, look, slopes, clouds) {
     sun: { value: new THREE.Vector3(...look.sun).normalize() }, ring: { value: new THREE.Vector4(0, 0, 0, 0) },   // rings: x, z, how strong, how wide
     fires: { value: [new THREE.Vector4(62, 98, 34, 1), new THREE.Vector4(-89, 110, 24, 0.35)] }, choppy: { value: 1 },
   };
-  const surface = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+  const surface = new THREE.Mesh(seaShape(), new THREE.ShaderMaterial({
     fog: false, uniforms: info,
     vertexShader: `uniform mat4 toPicture; varying vec4 vAt; varying vec3 vSpot;
       void main() { vec4 p = modelMatrix * vec4(position, 1.0); vSpot = p.xyz; vAt = toPicture * p; gl_Position = projectionMatrix * viewMatrix * p; }`,

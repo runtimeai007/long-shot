@@ -149,4 +149,6 @@ export const VOICES = {
   "This is the end of my roof, Marksman. Give me the plans.": {"file": "foreman-this-is-the-end-of-my.mp3", "seconds": 6.8},
   "It's only water down there. Very, very, VERY far down.": {"file": "pip-its-only-water-down-there-very.mp3", "seconds": 3.26},
   "She jumped! Juno! She really JUMPED!": {"file": "pip-she-jumped-juno-she-really-jumped.mp3", "seconds": 2.34},
+  "You... made it.": {"file": "pip-you-made-it.mp3", "seconds": 1.35},
+  "Got the plans, didn't I?": {"file": "wren-got-the-plans-didnt-i.mp3", "seconds": 1.94},
 };

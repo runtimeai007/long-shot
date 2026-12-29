@@ -187,6 +187,8 @@ kbd[data-key="Y"] { background: linear-gradient(#dba63a, #8f6410); border-radius
 #subtitle b { margin-right: 0.6em; font-weight: 400; color: #ff8a4a; }
 #subtitle[data-who="Foreman"] { color: #ff6f59; border-color: #7d2c1f; }
 #subtitle[data-who="Foreman"] b { color: #ff3b20; }
+#subtitle[data-who="Wren"] { color: #cfe6ff; }
+#subtitle[data-who="Wren"] b { color: #7fc0ff; }
 #subtitle[data-who="Pip"] { color: #9fe8d2; }
 #subtitle[data-who="Pip"] b { color: #4fd0ae; }
 #subtitle[data-size="large"] { font-size: 1.85rem; max-width: min(56rem, 64vw); }

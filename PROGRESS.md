@@ -2,7 +2,7 @@
 
 ## Now
 
-Missions 1 to 4 are tested and merged. **Mission 5, Night Shift, now ends in the water** (steps 3, 4 and 5 of The Leap, all merged). He tested it on 2026-12-29: the water feels good and the jump music is good. The roof was too hard, there was a black ring around the explosions, and it ran at about 50 FPS on the roof and 45 in the scene. All three are changed and wait for his test. **The ending with music and voices (step 6) comes next.**
+Missions 1 to 4 are tested and merged. **Mission 5, Night Shift, is complete from start to end.** He tested everything up to the water on 2026-12-29: "so beautiful, it was perfect, everything was fixed" (speed, black ring, roof). The ending (step 6 of The Leap) was built the same day and waits for his test. **After that comes step 7: polish, and testing Missions 1 to 4 again.**
 
 `wren.html` (her moves) and `leap.html` (test pictures) are only for building. He does not need them.
 
@@ -169,16 +169,24 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - About 17 seconds from the splash until it goes dark, and only then Mission Complete. The first time it can only be paused, later holding A skips it.
 - Under water is a scene of its own. Foam hides the change, so it looks like one camera move. She comes up farther out than she went in, so that the whole factory fits in the picture.
 
-**After step 5: his feedback.** Changed on 2026-12-29. Not tested again yet.
+**After step 5: his feedback.** Changed on 2026-12-29. Tested by the player: perfect, everything was fixed.
 
 - **Speed:** the roof and the fall now cost about 40% less to draw, coming out of the water about a third less, and under water about an eighth less. That was measured on the test computer, not on his. The walls of the factory are only painted where they can be seen, use a cheaper reflection, and skip lamps that do not reach them. Nothing is painted behind the black bars. The mirror picture in the sea is a bit smaller.
 - **Safety net:** when Low or Medium still drops below 57 FPS on the roof or in the scene, the picture gets a few pixels smaller, step by step (`keepUp` in `js/graphics.js`). High never does that.
 - **Black ring:** the top edge of the fire gave broken numbers (a negative number in `pow`), the same mistake as with the walkers in Mission 3. It never showed on the test computer. Any broken pixel is now also caught at the end, in `js/graphics.js`.
 - **Roof, easier:** a new checkpoint halfway, at the last corner. The explosions start farther behind and come a bit slower on Normal. Fire jets warn earlier, pause longer and hurt less. One scout fewer on Normal. Robot bolts hurt as before on Normal, and a bit more on Hard.
 
+**Step 6 of The Leap: the ending.** Built on 2026-12-29. Not tested by the player yet.
+
+- Wren catches her breath. Pip: "You... made it." Wren: "Got the plans, didn't I?" Then the camera flies back and up, without a cut, until the whole factory is in the picture. Two searchlights look for her on the sea and do not find her. She is only a small blue light. It fades to black, and then comes Mission Complete. It is 17 seconds longer than before.
+- Wren has a voice now, for the first time. It is lower and calmer than Juno's, and without the radio sound, because we are right next to her. Her subtitles are light blue.
+- New music, `assets/music/end.mp3`: the melody of the jump, slow and in major. It is quiet while they talk and gets big when the camera leaves.
+- The first time it cannot be skipped. Later, holding A skips it.
+- Fixed along the way: the sea was one huge square, and close to the camera its height was wrong by about 10 cm, so the waterline on Wren moved up and down.
+
 ## Not confirmed yet
 
-- The changes above: the speed on his computer, if the black ring is gone, and if the roof is right now or too easy.
+- The ending: how it feels, Wren's voice, the music (nobody has heard it yet, it was only measured), and the speed on his computer in the wide view.
 - The roof by pretend players, from the lift to the edge, six runs each: on Normal a decent one always gets through (before: six of ten) and a beginner five times. On Hard an expert five times.
 - Mission 5: everything about how it feels, if it is too dark on his screen, all new sounds (made by code), and the speed on his computer.
 - Mission 5 by pretend players: a beginner finishes Easy without failing, a decent one Normal with zero to three fails, an expert Hard with zero to two. A decent one fails Hard three times or more. 6 to 11 minutes. They know the way, so a real player needs longer.
@@ -202,7 +210,7 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 
 **The Leap (end of Mission 5).** Approved on 28 December 2026. He approves each step before the next one starts.
 
-- **Steps:** 1 test pictures (done, he picked fall 2b), 2 finish Wren (done, with a backflip), 3 Mission 5 up to the roof (merged), 4 roof run, jump and fall (merged; scarf and music redone and merged), 5 water (merged, he likes it), 6 ending with music and voices, 7 polish.
+- **Steps:** 1 test pictures (done, he picked fall 2b), 2 finish Wren (done, with a backflip), 3 Mission 5 up to the roof (merged), 4 roof run, jump and fall (merged; scarf and music redone and merged), 5 water (merged, he likes it), 6 ending with music and voices (built, waiting for him), 7 polish.
 - **What happens:** Wren runs over the roof (he plays), stops at the edge, press A, jump, backflip, long fall, silence, splash, swim up, come up in front of the factory. Pip: "You made it." Wren: "Got the plans, didn't I?" Fade to black, and only then Mission Complete.
 - **Rules:** one camera move without visible cuts from the jump until she comes up. Orange is danger, blue is free. The roof is 180 m high. The robots stop at the edge and look down. Her path is calculated, not physics.
 - The first time it can be paused but not skipped. Later, holding A skips it. Checkpoints are before the roof and at the edge.
@@ -224,7 +232,7 @@ Later: choosing Wren's look and a call sign, more workbench slots, more natural 
 - Missions are lists of steps in `data/missions.js`, explained at the top of that file and played by `js/mission.js`. Robot numbers are in `data/enemies.js`.
 - `game.tick(seconds, actions)` in `js/main.js` moves the game forward without drawing. The stage 4 checks use it to play the whole mission.
 - Ammo is unlimited, except in a mission with `spare` (Mission 4): how many extra rounds each gun gets. Guns that are not listed never run out.
-- Radio recordings are made by `tools/make-voices.py`, which explains what it needs. Run it again after changing any `say` line. It needs huggingface.co and us.aws.cdn.hf.co, which the player's cloud environment now allows. A line without a recording only shows its subtitle.
+- Radio recordings are made by `tools/make-voices.py`, which explains what it needs. Run it again after changing any `say` line, with `new` at the end to record only the missing ones. It needs huggingface.co and us.aws.cdn.hf.co, which the player's cloud environment now allows. A line without a recording only shows its subtitle.
 - The UI sizes use rem, which follows the window height. The metal and paper pictures in `assets/ui` were made by code. Keep on-screen words short: he does not like reading.
 - Levels are in `data/enemies.js` (`LEVELS`). Enemies marked `only: 'hard'` in a mission stay away on the other levels.
 - Mission 3: the path and places are in `data/mountain.js`, drawn by `js/mountain.js`. Walkers are in `js/walkers.js`, what they hear and the alarm in `js/stealth.js`, their numbers in `data/enemies.js` (`walker`, `NOISE`). Things marked `soft` in `solids`, like fences, stop Wren but not bullets or eyes.
