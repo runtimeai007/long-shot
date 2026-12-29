@@ -105,7 +105,7 @@ export async function makeLeap() {
     // Before every picture
     before(renderer, eye = camera) {
       if (shot?.deep || this.diving) return;                // under water nobody sees the sea from above
-      const { width, height } = renderer.domElement, half = preset?.mirror ?? 0.5;
+      const { width, height } = renderer.domElement, half = preset?.mirror ?? 0.5;                  // how detailed the mirror picture is
       water.resize(width * half, height * half);
       factory.dots.info.tall.value = watchers.info.tall.value = height * half; const shown = wren.whole.visible; wren.whole.visible = shown && !!(shot?.wren.mirror || this.mirrored);
       // The very first mirror picture also needs the moon's shadows. They are drawn again after it, with the small parts.

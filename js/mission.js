@@ -255,7 +255,7 @@ export class Mission {
   // Explosions come along the roof, behind her. In between them it burns.
   burning(dt) {
     const { world, player, level } = this.game, along = world.along(player.pos);
-    if (along > FIRE.from) world.burnAfter(FIRE.speed[level]);
+    if (along > FIRE.from) world.burnAfter(FIRE.speed[level], along);
     if (!world.fire.on) return;
     this.burnt = along < world.fire.at ? (this.burnt ?? 0) - dt : 0;
     if (this.burnt < 0) { this.burnt = 0.5; this.on.burn(FIRE.damage[level]); }

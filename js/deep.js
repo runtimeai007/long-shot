@@ -140,7 +140,7 @@ export async function makeDeep(stage, renderer) {
       void main() {
         float side = 1.0 - vUv.x * vUv.x, stripes = texture2D(clouds, vec2(vUv.x * 0.16 + vSeed, time * 0.012 + vUv.y * 0.02)).r;
         float breath = 0.6 + 0.4 * sin(time * 0.5 + vSeed * 9.0);
-        float show = side * side * smoothstep(0.28, 0.72, stripes) * smoothstep(0.0, 0.06, vUv.y) * pow(1.0 - vUv.y, 1.4) * breath * vLook.z * exp(-vFar * 0.028) * smoothstep(1.0, 5.0, vFar);
+        float show = side * side * smoothstep(0.28, 0.72, stripes) * smoothstep(0.0, 0.06, vUv.y) * pow(max(1.0 - vUv.y, 0.0), 1.4) * breath * vLook.z * exp(-vFar * 0.028) * smoothstep(1.0, 5.0, vFar);
         gl_FragColor = vec4(mix(vec3(0.10, 0.46, 0.66), vec3(0.85, 0.30, 0.06), vLook.w) * show * 0.85, 1.0);
       }`,
   }));

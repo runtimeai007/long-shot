@@ -8,6 +8,7 @@ export const TOWER = { half: 8.7, from: -31.2, to: 25.2, high: ROOF + 0.25 };   
 export const WAY = { spots: [[-74, -82], [-14, -82], [0, -62], [0, 25.2]], half: 6.4, tower: 7.7 };
 export const LIFT = { x: -74, z: -82, half: 2.7, high: 3.3, door: 1.5 };        // the lift house. Its door looks along +x
 export const FROM_LIFT = { x: -74.8, y: DECK, z: -82, turn: -Math.PI / 2 };
+export const CORNER = { x: 0, y: DECK, z: -62, turn: Math.PI };                 // the last corner, halfway
 export const FROM_EDGE = { x: 0, y: TOWER.high, z: -22, turn: Math.PI };
 export const TAKE_OFF = { x: 0, z: 24.72 };               // where she stops
 
@@ -37,16 +38,16 @@ export const HOPS = [
 export const PIPE = 0.52, DUCT = 1.38;                    // the top of a pipe, and the bottom of a duct
 // Fire shoots out of the roof. on: seconds, off: seconds, own: when it starts
 export const JETS = [[23, 2.6], [23, -2.6, 1.3], [31.5, 0], [48.5, -3], [48.5, 0.4, 1.2], [70, -2.4], [73, 2.2, 1.1], [91, 3], [91, -0.4, 1.3], [101.5, 3.4], [101.5, 0.2, 1.4]].map(([at, side, own = 0]) => ({ at, side, own }));
-export const JET = { on: 1.1, off: 1.6, warn: 0.55, wide: 0.95, high: 5, damage: 16 };
+export const JET = { on: 1.0, off: 1.8, warn: 0.75, wide: 0.92, high: 5, damage: { easy: 8, normal: 13, hard: 18 } };
 
-// The Foreman blows up his roof behind her. speed: meters per second for each level. It hurries when she is far ahead.
-export const FIRE = { start: -18, end: 113, from: 6, speed: { easy: 2.7, normal: 3.9, hard: 4.7 }, damage: { easy: 9, normal: 15, hard: 20 }, every: 0.42 };
+// The Foreman blows up his roof behind her. behind: how many meters behind her it starts. speed: meters per second for each level. It hurries when she is far ahead.
+export const FIRE = { behind: 26, end: 113, from: 6, speed: { easy: 2.6, normal: 3.6, hard: 4.7 }, damage: { easy: 8, normal: 13, hard: 20 }, every: 0.42 };
 
 // She runs and cannot shoot back much, so the robots on the roof are not as dangerous as the ones in the hall.
 export const ROOF_ROBOTS = {
   easy: { walker: { atOnce: 1, boltDamage: 7 }, scout: { boltDamage: 6 } },
-  normal: { walker: { atOnce: 1, boltDamage: 9, rest: 2 }, scout: { boltDamage: 8 } },
-  hard: { walker: { atOnce: 1, boltDamage: 10, rest: 1.7 }, scout: { boltDamage: 9 } },
+  normal: { walker: { atOnce: 1, boltDamage: 9, rest: 2.2 }, scout: { boltDamage: 8 } },
+  hard: { walker: { atOnce: 1, boltDamage: 12, rest: 1.6 }, scout: { boltDamage: 11 } },
 };
 
 // ---------- The jump ----------

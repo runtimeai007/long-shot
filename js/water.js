@@ -85,7 +85,7 @@ export function makeWater(scene, look, slopes, clouds) {
         gl_FragColor = vec4(mix(c, airColor(vec3(d.x, 0.015, d.z)), lost), 1.0);
       }`,
   }));
-  surface.frustumCulled = false;
+  surface.frustumCulled = false; surface.renderOrder = 2;   // after the walls, so it is only painted where it can be seen
   scene.add(surface);
 
   const plane = new THREE.Plane(), corner = new THREE.Vector4(), flip = new THREE.Vector3();

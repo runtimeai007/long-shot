@@ -68,7 +68,7 @@ import { FIRING_LINE } from './range.js';
 import { BRIDGE_VIEW, CLIFF, CRATE, LAST_STOP, START, WINCH } from './canyon.js';
 import { CAMP, CASE, LEDGE, PANEL, PLUG, POSTS } from './mountain.js';
 import { BOTTOM, CASE as CASE_ARC, DESK, HILL, POSTS as LEDGES, UP, UPSTAIRS, WHOLE } from './plant.js';
-import { FROM_EDGE, FROM_LIFT, spotAt, TOWER } from './roof.js';
+import { CORNER, FROM_EDGE, FROM_LIFT, spotAt, TOWER } from './roof.js';
 import { CASE as SCATTER, PARK, PUMPS, RACE, STEP_OUT } from './mine.js';
 
 const line = { ...FIRING_LINE, turn: -Math.PI / 2 };
@@ -689,11 +689,15 @@ export const MISSIONS = [{
     { card: ['The roof', '180 meters up'] },
     { say: [['Foreman', 'The stairs are gone. The lift is gone. There is no way down, Marksman.'],
             ['Pip', 'Um. Wren? There is one way down. But you won\'t like it.']] },
-    { go: { x: 0, y: TOWER.high, z: -24 }, within: 8.4, sign: 'The edge', high: 3, task: 'Run to the edge', fire: true, pad: 'Click [L] Sprint! Blue is safe, orange burns', keys: '[Shift] Sprint! Blue is safe, orange burns', waves: [
+    { go: { x: CORNER.x, y: CORNER.y, z: CORNER.z }, within: 8.4, sign: 'This way', high: 3, task: 'Run to the edge', fire: true, pad: 'Click [L] Sprint! Blue is safe, orange burns', keys: '[Shift] Sprint! Blue is safe, orange burns', waves: [
       { way: 9, say: [['Juno', 'He\'s blowing up his own roof! Run, Wren! Follow the blue lights!']] },
-      { way: 14, scouts: [ROOF_SCOUT(46, -9), ROOF_SCOUT(52, 10, { not: 'easy' })] },
+      { way: 14, scouts: [ROOF_SCOUT(46, -9), ROOF_SCOUT(52, 10, { only: 'hard' })] },
       { way: 34, guards: [ROOF_GUARD(60, 10)] },
       { way: 58, guards: [ROOF_GUARD(92, -9), ROOF_GUARD(96, 9, { not: 'easy' })], scouts: [ROOF_SCOUT(100, 8, { only: 'hard' })] }] },
+    // Halfway, at the last corner
+    { checkpoint: true, at: CORNER, set: { place: 'leap', edge: true } },
+    { loud: true },
+    { go: { x: 0, y: TOWER.high, z: -24 }, within: 8.4, sign: 'The edge', high: 3, task: 'Run to the edge', fire: true, pad: 'Click [L] Sprint! Blue is safe, orange burns', keys: '[Shift] Sprint! Blue is safe, orange burns' },
     { checkpoint: true, at: FROM_EDGE, set: { place: 'leap', edge: true } },
     { loud: true },
     { say: [['Pip', 'I can see the edge! And behind the edge I can see... nothing!']] },
