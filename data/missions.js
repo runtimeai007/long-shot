@@ -30,6 +30,11 @@
 // patrol      a group of walkers from the mission's patrols starts its round. It keeps going during the next steps.
 // walkers     break every walker of that group
 // gate        1 opens the gate, also in a use step
+// locks       can also be a list of groups in the factory: path, cameras, power
+// dark, red   the factory without power, and with the alarm on (see js/plant.js)
+// copies      stay in the control room for this many seconds
+// exit        the door behind the control room opens. rides: the platform starts
+// along       wait until the platform has gone this far, in meters
 // loud        from here on it does not matter if Wren is seen
 //
 // Any step with a task can have waves of robots and lines on the radio. They come at a second (at), or when
@@ -40,6 +45,9 @@
 // Walkers: walk lists the spots [x, z] they go to, back and forth, or round and round with loop. stop: seconds they
 // wait at each one. far: a lookout across the valley. climbers climb up from the spot in climbs, and know where Wren is.
 // With prey: 'beacon' they shoot at the tower, until Wren hits them.
+//
+// In the factory: y is the floor they stand on, shield: a Shield unit, post: never leaves its spot, hunts: knows where Wren is,
+// door: that door on the way out stays locked until it is broken, rides: comes in on this belt, route: the spots it walks to first. help: who comes when the alarm goes off inside.
 //
 // Bikes: from is where they start: [meters ahead of the buggy, meters to the side], or in the yard [x, z]. Their roles are
 // in data/enemies.js.
@@ -56,10 +64,15 @@
 import { FIRING_LINE } from './range.js';
 import { BRIDGE_VIEW, CLIFF, CRATE, LAST_STOP, START, WINCH } from './canyon.js';
 import { CAMP, CASE, LEDGE, PANEL, PLUG, POSTS } from './mountain.js';
+import { BOTTOM, CASE as CASE_ARC, DESK, HILL, POSTS as LEDGES, UP, UPSTAIRS, WHOLE } from './plant.js';
 import { CASE as SCATTER, PARK, PUMPS, RACE, STEP_OUT } from './mine.js';
 
 const line = { ...FIRING_LINE, turn: -Math.PI / 2 };
 const BEACON = { x: 0, z: -16 };
+// Mission 5: robots on ledges along the way out, the way up to the control room, and the factory without power
+const POST = (i, more = {}) => ({ post: true, hunts: true, y: LEDGES.tunnel[i][1], walk: [[LEDGES.tunnel[i][0], LEDGES.tunnel[i][2]]], ...more });
+const LEDGE_POST = (i, more = {}) => ({ post: true, hunts: true, y: LEDGES.shaft[i][1], walk: [[LEDGES.shaft[i][0], LEDGES.shaft[i][2]]], ...more });
+const NO_POWER = { west: false, east: false, north: false };
 const WEST = Math.PI / 2, EAST = -Math.PI / 2;     // which way Wren looks at a checkpoint
 // The escape in Mission 4: how fast the storm comes, and how many bikes may chase the buggy at once
 const FLEE = { easy: 22.5, normal: 24, hard: 27 }, MOST = { easy: 2, normal: 3, hard: 5 };
@@ -69,7 +82,7 @@ const WEST_SIDE = { climbs: [-98, -112], walk: [[-90, -106]] }, EAST_SIDE = { cl
 const FAR_SIDE = { climbs: [-70, -122], walk: [[-73, -112]] }, BACK_SIDE = { climbs: [-88, -124], walk: [[-84, -113]] }, FRONT_SIDE = { climbs: [-57, -84], walk: [[-66, -89]] };
 
 // The next mission on the list, which is not made yet.
-export const COMING = { number: 5, title: '???', note: 'A factory that never sleeps. Bring a pillow. For it.' };
+export const COMING = { number: 6, title: '???', note: 'Snow. Fog. And something in it that shoots back. Bring socks.' };
 
 export const MISSIONS = [{
   id: 'first-light',
@@ -533,5 +546,130 @@ export const MISSIONS = [{
       ['Pip', 'We found something in the tunnel, Wren. A map. It shows a factory. The lights are on.'],
       ['Foreman', 'Bikes. Walkers. Scouts. I can make more every night. Can you?'],
       ['Juno', 'Robots building robots. Okay. That\'s where we go next.']], wait: true },
+  ],
+}, {
+  id: 'night-shift',
+  number: 5,
+  title: 'Night Shift',
+  briefing: 'Pip\'s map leads to a factory. The Foreman builds its robots there, all night long. Sneak in and turn off the lights!',
+  objectives: ['Make a dark path', 'Cut the power', 'Steal the plans', 'Get out'],
+  bonus: 'No alarm before you have the plans',
+  star: 'alarms',
+  place: 'factory',
+  intro: { place: 'The factory', note: 'Somewhere on Pip\'s map', say: [
+    ['Pip', 'There it is, on my map. A big square with a skull on it. I drew the skull.'],
+    ['Juno', 'So that\'s where they come from. It builds them all night, and nobody ever turned it off. Until now.']],
+    shots: [{ from: [150, 60, 210], to: [70, 26, 130], at: [0, 60, -100], then: [0, 30, -60] },
+      { from: [-20, 16, 100], to: [-31, 5, 34], at: [-30, 8, 0], then: [-36, 2, 0] }] },
+  quiet: true,                   // the Surveyor is muffled
+  sight: 0.72,                   // at night the walkers do not see as far
+  ending: 'You have the plans, and they show where the Foreman hides. But the stairs are gone. Next stop: the edge of the roof.',
+  guns: ['surveyor', 'carbine'],
+  gives: 'arc',
+  wind: 0,
+  alarm: { say: [['Juno', 'They know you\'re there! Scouts, coming over the roof!']] },
+  // Who comes when the alarm goes off inside. Only the first two times.
+  help: {
+    say: [['Pip', 'Uh oh. The wall just opened, and something is coming out.']],
+    light: [{ walk: [[-46, -61]] }, { walk: [[46, -61]], not: 'easy' }], dark: [{ walk: [[-46, -61]] }],
+  },
+  patrols: {
+    yard: [
+      { walk: [[-2, 66], [-14, 74]], stop: 3.5 },
+      { walk: [[-30, 38], [-36, 24]], stop: 3 },
+      { walk: [[-26, 8], [-42, 14]], stop: 4 },
+      { walk: [[8, 44], [22, 34]], stop: 3, not: 'easy' },
+      { walk: [[-16, 24], [-28, 20]], stop: 3, only: 'hard' }],
+    hall: [
+      { walk: [[-10, -16], [-25, -16]], stop: 3 },
+      { walk: [[0, -16], [0, -42]], stop: 3 },
+      { y: UP, walk: [[28, -28], [-22, -28]], stop: 4 },
+      { walk: [[-38, -44], [-38, -58]], stop: 3, not: 'easy' },
+      { walk: [[34, -50], [22, -50]], stop: 3, only: 'hard' }],
+    shields: [
+      { shield: true, walk: [[8, -59.6], [-10, -59.6]], stop: 3 },
+      { shield: true, walk: [[42, -34], [42, -23]], stop: 3 },
+      { shield: true, walk: [[-40, -48], [-40, -36]], stop: 3, not: 'easy' },
+      { walk: [[-10, -68], [2, -68]], stop: 4, only: 'hard' }],
+    dark: [
+      { walk: [[-14, -59.6], [14, -59.6]], stop: 2 },
+      { shield: true, walk: [[0, -40], [0, -56]], stop: 3 },
+      { walk: [[22, -67.5], [9, -67.5]], stop: 3 },
+      { walk: [[-24, -67.5], [-9, -67.5]], stop: 3, not: 'easy' },
+      { shield: true, walk: [[-26, -42], [-26, -49]], stop: 3, only: 'hard' }],
+  },
+  steps: [
+    { objective: 0 },
+    { checkpoint: true, at: { x: HILL.x, z: HILL.z, turn: 0 }, set: { patrols: ['yard'] } },
+    { say: [['Pip', 'Okay! See the green lights? Those are cameras. They only see you where it\'s bright.'],
+            ['Juno', 'So make it dark. Your rifle still has its sock on.']] },
+    { locks: ['path', 'cameras'], task: 'Shoot out the lamps and cameras', pad: 'Click [R] Night vision', keys: '[N] Night vision' },
+    { say: [['Pip', 'It\'s so dark now. I love it. Go to the little door on the left!']] },
+    { go: { x: -36, z: 5 }, within: 4, sign: 'Side door', task: 'Sneak to the side door', pad: 'Stay in the dark, and [B] crouch', keys: 'Stay in the dark, and [C] crouch' },
+    { use: { x: -33.5, z: 1.6 }, within: 2.6, seconds: 3, gate: 1, sign: 'Door', high: 1.9, busy: 'Pip is trying numbers', task: 'Open the door', pad: 'Hold [X] at the door', keys: 'Hold [E] at the door' },
+    { say: [['Pip', 'The code was one, two, three, four. Robots are so silly.']] },
+
+    { objective: 1 },
+    { go: { x: -36, z: -7 }, within: 3, sign: 'Inside', task: 'Go inside' },
+    { checkpoint: true, at: { x: -36, z: -7, turn: 0 }, set: { gate: 1, path: true, cameras: true, patrols: ['hall'] } },
+    { say: [['Juno', 'Look at that. Hundreds of them. It never told us it was building an army.'],
+            ['Pip', 'There\'s a long box on the other side. My map says: do not touch. So touch it!']] },
+    { use: CASE_ARC, within: 3, seconds: 1, opens: true, sign: 'Case', busy: 'Opening', task: 'Find the long box', pad: 'Stairs go up to the walkways', keys: 'Stairs go up to the walkways' },
+    { give: 'arc' },
+    { checkpoint: true, at: { x: 22, z: -60.4, turn: 0.6 }, set: { gate: 1, crate: 1, path: true, cameras: true, patrols: ['shields'] } },
+    { say: [['Juno', 'The Arc launcher! It throws lightning. Three shots, and then it needs a rest.'],
+            ['Juno', 'You\'ll like it, because the new ones carry shields.']] },
+    { locks: ['power'], task: 'Break the power boxes', pad: '[RB] Arc launcher. It rips shields off', keys: '[Q] Arc launcher. It rips shields off' },
+    { dark: true },
+    { say: [['Pip', 'Lights out! Night night, factory.']] },
+
+    { objective: 2 },
+    { checkpoint: true, at: { x: 34, z: -69, turn: Math.PI / 2 }, set: { gate: 1, crate: 1, path: true, cameras: true, power: NO_POWER, dark: true, patrols: ['dark'] } },
+    { say: [['Juno', 'Now they only see what\'s in their own light. But you see everything.']] },
+    { go: { x: 13.5, y: UP, z: -81 }, within: 3, sign: 'Control room', task: 'Sneak up to the control room', pad: 'Click [R] Night vision', keys: '[N] Night vision', other: { x: -13.5, y: UP, z: -81 } },
+    { use: { x: DESK.x, y: UP, z: DESK.z + 1.2 }, within: 2.4, seconds: 2, sign: 'Computer', high: 2.1, busy: 'Plugging in Pip', task: 'Plug in Pip\'s box', pad: 'Hold [X] at the desk', keys: 'Hold [E] at the desk' },
+    { loud: true },
+    { red: true },
+    { checkpoint: true, at: { x: 0, y: UP, z: -79.4, turn: Math.PI }, set: { gate: 1, crate: 1, path: true, cameras: true, power: NO_POWER, red: true } },
+    { loud: true },
+    { say: [['Pip', 'I\'m in! Wow, so many files. Oh. It noticed me.'],
+            ['Foreman', 'Marksman in my house. Wake up. All of you.']] },
+    { copies: 70, task: 'Guard Pip\'s box', pad: 'Red switches stop the belts for a while', keys: 'Red switches stop the belts for a while',
+      waves: [
+        { at: 3, guards: [{ rides: 4, walk: [[0, 0]] }] },
+        { at: 9, guards: [{ rides: 5, walk: [[0, 0]] }] },
+        { at: 18, say: [['Pip', 'Some of them know the stairs! Watch the doors!']], guards: [{ rides: 4, walk: [[0, 0]], route: UPSTAIRS(-1) }] },
+        { at: 28, guards: [{ rides: 5, walk: [[0, 0]], shield: true }, { rides: 4, walk: [[0, 0]], only: 'hard' }] },
+        { at: 37, say: [['Pip', 'Halfway! It has drawings of everything in here!']], guards: [{ rides: 5, walk: [[0, 0]], route: UPSTAIRS(1) }, { rides: 4, walk: [[0, 0]], not: 'easy' }] },
+        { at: 48, guards: [{ rides: 4, walk: [[0, 0]], shield: true, not: 'easy' }, { rides: 5, walk: [[0, 0]] }] },
+        { at: 57, guards: [{ rides: 4, walk: [[0, 0]], route: UPSTAIRS(-1), not: 'easy' }, { rides: 5, walk: [[0, 0]], route: UPSTAIRS(1), only: 'hard' }] }] },
+    { say: [['Pip', 'Got it! I got the plans! And I told these ones to take a nap.'],
+            ['Juno', 'Then get out of there. The back door leads to the lift.']] },
+    { calm: true },
+
+    { objective: 3 },
+    { exit: 1 },
+    { checkpoint: true, at: { x: 0, y: UP, z: -84.4, turn: 0 }, set: { gate: 1, crate: 1, exit: 1, path: true, cameras: true, power: NO_POWER, red: true } },
+    { loud: true },
+    { go: { x: 0, y: UP, z: -90.6 }, within: 1.6, sign: 'Platform', high: 1.6, task: 'Get on the platform' },
+    { rides: true },
+    { say: [['Pip', 'It moves! Hold on! Duck when something comes at your head!']] },
+    { along: BOTTOM, task: 'Ride through the machines', waves: [
+      { along: 4, guards: [POST(0, { door: 0 }), POST(1, { door: 0 })] },
+      { along: 50, guards: [POST(2), POST(3), POST(4, { shield: true, not: 'easy' })] },
+      { along: 64, say: [['Foreman', 'You are on my belt. Everything on my belt gets pressed.']] }] },
+
+    { checkpoint: true, at: { x: 0, y: UP, z: -212, turn: 0 }, set: { gate: 1, crate: 1, exit: 1, path: true, cameras: true, power: NO_POWER, red: true, ride: BOTTOM } },
+    { loud: true },
+    { say: [['Juno', 'And now up! Six robots between you and the sky. Look up, Wren!']] },
+    { along: WHOLE, task: 'Ride up to the roof', waves: [
+      { along: BOTTOM + 2, guards: [LEDGE_POST(0, { door: 1 }), LEDGE_POST(1, { door: 1 }), LEDGE_POST(2, { door: 1, not: 'easy' })] },
+      { along: BOTTOM + 59, guards: [LEDGE_POST(3, { door: 2 }), LEDGE_POST(4, { door: 2 }), LEDGE_POST(5, { door: 2, shield: true, not: 'easy' })] },
+      { along: BOTTOM + 103, guards: [LEDGE_POST(6), LEDGE_POST(7), LEDGE_POST(8, { only: 'hard' })] },
+      { along: BOTTOM + 128, say: [['Pip', 'I can see the sky on your camera! It\'s right there!']] }] },
+    { calm: true },
+    { go: { x: 0, y: UP + WHOLE - BOTTOM, z: -188 }, within: 4, sign: 'Roof', task: 'Look around' },
+    { say: [['Foreman', 'The stairs are gone. The lift is gone. There is no way down, Marksman.'],
+            ['Pip', 'Um. Wren? There is one way down. But you won\'t like it.']], wait: true },
   ],
 }];

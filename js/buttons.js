@@ -15,6 +15,7 @@ export const ACTIONS = [
   { id: 'swapBack', label: 'Last gun', button: BTN.LB, keys: 'Q' },
   { id: 'crouch', label: 'Crouch', button: BTN.B, keys: 'C' },
   { id: 'mark', label: 'Mark a walker', button: BTN.Y, keys: 'F' },
+  { id: 'night', label: 'Night vision', button: BTN.R3, keys: 'N' },
   { id: 'jump', label: 'Jump', button: BTN.A, keys: 'Space' },
   { id: 'zoomIn', label: 'Zoom in', button: BTN.RIGHT, keys: 'Wheel' },
   { id: 'zoomOut', label: 'Zoom out', button: BTN.LEFT, keys: 'Wheel' },

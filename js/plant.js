@@ -145,7 +145,7 @@ export function makePlant(scene, terrain, look, sky) {
   const bodies = kit.children.map((part) => { const mesh = new THREE.InstancedMesh(part.geometry, part.material, spots.length); mesh.frustumCulled = false; groups.hall.add(mesh); return mesh; });
   const placeAt = new THREE.Matrix4(), quarter = new THREE.Matrix4();
   const moveBelts = (dt) => {
-    for (const belt of belts) { const go = place.stopped || !lamps.runs(belt.own) || place.dark ? 0 : BELT.speed * dt; belt.shift += go; belt.moves = go; belt.map.offset.y = belt.shift / 0.8 % 1; }
+    for (const belt of belts) { const go = place.stopped || !lamps.runs(belt.own) || place.dark ? 0 : (lamps.emergency ? BELT.fast : BELT.speed) * dt; belt.shift += go; belt.moves = go; belt.map.offset.y = belt.shift / 0.8 % 1; }
     spots.forEach(({ belt, at }, i) => { const x = belt.from + belt.dir * ((at + belt.shift) % belt.long); quarter.makeRotationY(i * 1.3).setPosition(x, BELT.high, belt.z); for (const mesh of bodies) mesh.setMatrixAt(i, quarter); });
     for (const mesh of bodies) mesh.instanceMatrix.needsUpdate = true;
   };
@@ -291,7 +291,7 @@ export function makePlant(scene, terrain, look, sky) {
     solids, floors, lamps, locks: lamps.locks, on: { slam() {}, bump() {}, moving() {}, stopped() {}, door() {}, spark() {} },
     along: 0, riding: false, dark: false, stopped: false, wren: null,
     // The floor under a point that is at height y: the ground, or a walkway close below it
-    floorAt(x, z, y) { let best = terrain.groundAt(x, z); for (const { min, max } of floors) if (max.y > best && max.y < y + 0.55 && x > min.x && x < max.x && z > min.z && z < max.z) best = max.y; return best; },
+    floorAt(x, z, y) { let best = terrain.groundAt(x, z); for (const { min, max } of floors) if (max.y > best && max.y < y + 0.55 && x >= min.x && x <= max.x && z >= min.z - 0.001 && z <= max.z + 0.001) best = max.y; return best; },
     inside: (z, y = 0) => z < -2 && y < top - 1,
     // How bright it is around Wren, from 0 to 1. Up in the shaft it does not matter.
     lightAt: (x, z) => lamps.at(x, z),
@@ -304,6 +304,7 @@ export function makePlant(scene, terrain, look, sky) {
 
     move(dt) {
       time += dt;
+      lamps.away = place.riding;
       lamps.move(dt);
       moveBelts(dt);
       const { wren } = place;

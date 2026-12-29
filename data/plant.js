@@ -9,7 +9,8 @@ export const HALL = { left: -48, right: 48, top: -86, bottom: -4, high: 18 };
 export const UP = 5;                                                         // how high the walkways and the control room are
 export const ROOM = { left: -12, right: 12, top: -86, bottom: -74, high: 3.4 };
 export const DESK = { x: 0, y: UP, z: -81.5 };
-export const COMPUTER = { x: 6.5, y: UP, z: -76 };
+// The way up to the control room for robots. s: -1 for the west stairs, 1 for the east ones
+export const UPSTAIRS = (s) => [[s * 4, -67.4], [s * 14, -68.6], [s * 14, -79.6], [s * 13.6, -81], [s * 9.4, -80.4]];
 export const CASE = { x: 22, z: -58.2 };
 
 // Lamps. Shoot one out and it is dark below it. group: 'path' is the dark way to the side door
@@ -17,7 +18,7 @@ export const CASE = { x: 22, z: -58.2 };
 export const LAMPS = [
   [-6, 72, 11, 'path', 7], [-22, 52, 11, 'path', 7], [-38, 31, 11, 'path', 7], [-36, 7, 10, 'path', 6],
   [24, 66, 11, 'yard', 7], [36, 42, 11, 'yard', 7], [14, 38, 10, 'yard', 7], [24, 14, 11, 'yard', 7], [48, 18, 10, 'yard', 7], [-2, 10, 10, 'yard', 6],
-  ...[-36, -12, 12, 36].flatMap((x) => [-12, -32, -52, -72].map((z) => [x, z, 11.5, z < -60 || (x > -20 && x < 20 && z < -40) ? 'north' : x < 0 ? 'west' : 'east', 13])),
+  ...[-36, -12, 12, 36].flatMap((x) => (x === -36 ? [-32, -52, -72] : [-12, -32, -52, -72]).map((z) => [x, z, 11.5, z < -60 || (x > -20 && x < 20 && z < -40) ? 'north' : x < 0 ? 'west' : 'east', 13])),
   // The way out: these never go out
   ...[-98, -114, -130, -148, -164, -182].flatMap((z) => [[-6, z, 11, 'ride', 10], [6, z, 11, 'ride', 10]]), [-7, -207, 13, 'ride', 0], [7, -217, 13, 'ride', 0],
 ];
@@ -36,10 +37,10 @@ export const CAMERAS = [
   { x: -4.4, y: 6.2, z: -21, look: 0, swing: 1.1, time: 12, group: 'hall' },
   { x: 40, y: 6.2, z: -47, look: 2.6, swing: 0.8, time: 10, group: 'hall' },
 ];
-export const CAMERA = { reach: 34, wide: 21, close: 7, notice: 1.5, blind: 14 };   // meters, degrees to each side, seconds until it is sure
+export const CAMERA = { reach: 34, wide: 21, close: 7, notice: 1.5, blind: 14, slow: { easy: 1.8, normal: 1.15, hard: 0.8 } };   // meters, degrees to each side, seconds until it is sure
 
 // Belts: [from x, to x, z]. The last two bring new robots into the hall at the end.
-export const BELT = { high: 1.1, wide: 2.4, speed: 1.3 };
+export const BELT = { high: 1.1, wide: 2.4, speed: 1.3, fast: 2.9 };                 // fast: while the alarm is on
 export const BELTS = [[-32, -6, -20], [6, 32, -20], [-32, -6, -45], [6, 32, -45], [-47.5, -6, -64], [47.5, 6, -64]];
 export const ARMS = [-26, -13, 13, 26].flatMap((x) => [[x, -22.6], [x + 2, -47.6]]);
 export const SWITCHES = [{ x: -13.5, y: 4.2, z: -64.4 }, { x: 13.5, y: 4.2, z: -64.4 }];   // one for each of the last two belts
@@ -67,7 +68,7 @@ export const RIDE = {
   tunnel: { half: 9.5, high: 12.5, from: -87, to: -198 },
   shaft: { half: 13, z: -212, high: 176 },
   // Steel doors in the way. Each opens when its red switch is shot. at: meters from the start
-  doors: [{ at: 58, switch: [2.6, 4.7] }, { at: 176, switch: [-7, 5] }, { at: 236, switch: [7.5, 5] }],
+  doors: [{ at: 58, switch: [2.6, 4.7] }, { at: 175.4, switch: [-7, 5] }, { at: 219.4, switch: [7.5, 5] }],
   bars: [32, 41, 83, 92],                                                     // low bars that she has to duck under
   presses: [22, 36.5, 68, 87.5],                                              // big hammers beside the belt
 };

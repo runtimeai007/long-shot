@@ -104,7 +104,12 @@ kbd[data-key="Y"] { background: linear-gradient(#dba63a, #8f6410); border-radius
 #cracks { opacity: 0; transition: opacity 0.2s; fill: none; stroke: rgba(255, 255, 255, 0.92); stroke-width: 1.3; }
 #vitals.empty { animation: rattle 0.12s infinite alternate; }
 @keyframes rattle { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
-#wind-speed { position: absolute; left: 50%; bottom: 0.55rem; transform: translateX(-50%); padding: 0 0.35rem; font: 1.25rem/1.15 var(--stencil); color: var(--ink); background: #e6dabb; border-radius: 0.3rem; }
+#hud-light, .night #hud-wind { display: none; }
+.night #hud-light { display: block; }
+#hud-light .glass { fill: #14181b; } #hud-light .bulb { fill: #333a3d; }
+#hud-light[data-light="2"] .bulb { fill: #a87a2c; } #hud-light[data-light="3"] .bulb { fill: #ffb83d; } #hud-light[data-light="4"] .bulb { fill: #ffe08a; }
+#hud-light[data-light="3"] .glass, #hud-light[data-light="4"] .glass { fill: #6d2f16; }
+#wind-speed, #light-word { position: absolute; left: 50%; bottom: 0.55rem; transform: translateX(-50%); padding: 0 0.35rem; font: 1.25rem/1.15 var(--stencil); color: var(--ink); background: #e6dabb; border-radius: 0.3rem; }
 
 #hud-ammo { position: fixed; right: 2.2rem; bottom: 1.8rem; display: flex; gap: 0.35rem; }
 #hud-ammo svg { width: 1.75rem; height: 6.1rem; filter: drop-shadow(0 0.3rem 0.3rem rgba(0, 0, 0, 0.55)); transition: transform 0.3s ease-out, opacity 0.3s; }
@@ -112,6 +117,7 @@ kbd[data-key="Y"] { background: linear-gradient(#dba63a, #8f6410); border-radius
 #hud-ammo[data-round="pulse"] { gap: 0.16rem; }
 #hud-ammo[data-round="pulse"] svg { width: 0.6rem; height: 2.9rem; }
 #hud-ammo[data-round="lance"] svg { width: 1.9rem; height: 9.2rem; }
+#hud-ammo[data-round="arc"] svg { width: 2rem; height: 4.46rem; }
 #hud-ammo[data-round="scatter"] svg { width: 2rem; height: 4.67rem; }
 #hud-ammo svg.used { transform: translate(1.6rem, -3.4rem) rotate(75deg); opacity: 0; transition: transform 0.4s ease-out, opacity 0.35s 0.08s; }
 
@@ -408,3 +414,7 @@ button.locked::before { background: linear-gradient(94deg, #5d5f5a, #494c48); }
 #hold-b b { display: block; height: 100%; width: 0; background: var(--orange); }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* The night vision goggles: thin lines and dark edges over the green picture */
+#goggles { position: fixed; inset: 0; opacity: 0; pointer-events: none; transition: opacity 0.18s; background: repeating-linear-gradient(rgba(0, 22, 9, 0.13) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 52%, rgba(0, 16, 6, 0.55) 82%, rgba(0, 8, 3, 0.92)); }
+#goggles.on { opacity: 1; }

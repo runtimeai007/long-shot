@@ -35,6 +35,39 @@ export const addPlayer = async () => { await page.evaluate(async () => {
       const next = Math.max(0, Math.min(PATH.length - 1.001, at + Math.sign(to - at) * Math.min(Math.abs(to - at), 0.25))), i = Math.floor(next), [ax, az] = PATH[i], [bx, bz] = PATH[i + 1];
       return { x: ax + (bx - ax) * (next - i), z: az + (bz - az) * (next - i) };
     };
+    // In the factory it looks for a way around the machines and up the stairs, on a grid of half meters
+    let way = null, wayFor = '', wayAge = 0;
+    const search = (goal) => {
+      const { world } = game, S = 0.5, first = { x: Math.round(player.pos.x / S), z: Math.round(player.pos.z / S), y: player.pos.y, cost: 0, from: null }, id = (n) => `${n.x},${n.z},${Math.round(n.y / 1.5)}`;
+      const open = [[0, first]], best = new Map([[id(first), 0]]), gx = goal.x / S, gz = goal.z / S, gy = goal.y ?? 0;
+      let nearestOne = first, least = Infinity;
+      for (let n = 0; open.length && n < 60000; n++) {
+        let top = open[0]; const last = open.pop();
+        if (open.length) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= open.length) break; if (c + 1 < open.length && open[c + 1][0] < open[c][0]) c++; if (open[c][0] >= last[0]) break; open[i] = open[c]; i = c; } open[i] = last; }
+        const at = top[1], left = Math.hypot(at.x - gx, at.z - gz) + Math.abs(at.y - gy) * 3;
+        if (left < least) { least = left; nearestOne = at; }
+        if (left < 2.4) break;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+          const x = at.x + dx, z = at.z + dz, y = world.floorAt(x * S, z * S, at.y + 0.02), next = { x, z, y, cost: at.cost + Math.hypot(dx, dz), from: at }, key = id(next);
+          if (Math.abs(y - at.y) > (z * S > 86 ? 1.3 : dx ? 0.3 : 0.56) || (best.get(key) ?? Infinity) <= next.cost) continue;
+          if (y > 0.9 && y < 1.2 && [-20, -45, -64].some((b) => Math.abs(z * S - b) < 1.3)) continue;          // not over the belts
+          if (player.hits(x * S, y + 0.42, z * S, 1.3)) continue;
+          best.set(key, next.cost);
+          let i = open.length; const f = next.cost + Math.hypot(x - gx, z - gz) + Math.abs(y - gy) * 2; open.push(null);
+          while (i > 0) { const p = (i - 1) >> 1; if (open[p][0] <= f) break; open[i] = open[p]; i = p; }
+          open[i] = [f, next];
+        }
+      }
+      const list = []; for (let n = nearestOne; n; n = n.from) list.unshift({ x: n.x * S, z: n.z * S, y: n.y });
+      return list;
+    };
+    window.search = search;
+    const around = (goal) => {
+      const key = `${goal.x},${goal.z}`;
+      if (key !== wayFor || t - wayAge > 6) { wayFor = key; wayAge = t; way = search(goal); }
+      while (way.length > 1 && Math.hypot(way[0].x - player.pos.x, way[0].z - player.pos.z) < 0.36) way.shift();
+      return way.length < 2 ? goal : way[0];
+    };
     let waited = 0, stuck = 0, careless = 0;
     // At the wheel: stays on the road, goes around things, and shoots whatever is close
     const driving = (a) => {
@@ -78,9 +111,9 @@ export const addPlayer = async () => { await page.evaluate(async () => {
       if (!idle && !game.drive.active) {
         const now = m.step, close = robots.drones.list.some((d) => d.wait > 0.5 && d.center.distanceTo(game.camera.position) < 95 && inSight(d.center));
         // It stops to fight when scouts are around, except in Mission 1, where it always ran on
-        const eye = game.camera.position, sneaky = game.world.name === 'mountain', { walkers } = game;
+        const eye = game.camera.position, plant = game.world.plant, sneaky = game.world.name === 'mountain' || !!plant && !m.loud, { walkers } = game;
         // Sneaking: it stops when it sees a walker, stays low and waits for its back
-        const seenWalkers = sneaky ? walkers.list.filter((w) => w.state !== 'off' && w.center.distanceTo(eye) < (w.far ? 500 : 46) && (!w.far || now?.walkers) && inSight(w.center)) : [];
+        const seenWalkers = sneaky || plant ? walkers.list.filter((w) => (w.state !== 'off' || w.belt) && w.center.distanceTo(eye) < (w.far ? 500 : plant?.riding ? 80 : 46) && (!w.far || now?.walkers) && inSight(w.center)) : [];
         const back = (w) => w.facing.x * (eye.x - w.pos.x) + w.facing.z * (eye.z - w.pos.z) < -0.35 * Math.hypot(eye.x - w.pos.x, eye.z - w.pos.z);
         const danger = seenWalkers.find((w) => w.state === 'hunt'), open = seenWalkers.find((w) => w.far || back(w));
         waited = seenWalkers.length ? waited + 1 / 60 : 0;
@@ -88,27 +121,31 @@ export const addPlayer = async () => { await page.evaluate(async () => {
         // Out of rounds: off to the closest ammo box
         const have = (id) => game.arms.carried.includes(id) && game.arms.list[id].weapon.ammo + game.arms.list[id].weapon.spare > 0;
         const box = m.data.spare && !have('spark') && (!have('scatter') || !have('surveyor')) && game.world.ammo.filter((b) => !b.wait).sort((p, q) => Math.hypot(p.x - eye.x, p.z - eye.z) - Math.hypot(q.x - eye.x, q.z - eye.z))[0];
-        const goal = box ? box : seenWalkers.length || pressed || game.mission.data.place !== 'outpost' && close ? null : now?.go || now?.use || now?.find !== undefined && game.world.friends[now.find].center;
+        const hunt = () => { const l = m.locks(now).filter((q) => !q.dead).sort((p, q) => p.center.distanceTo(eye) - q.center.distanceTo(eye))[0]; return l && { x: l.center.x, z: l.center.z, y: 0 }; };
+        const goal = box ? box : seenWalkers.length || pressed || game.mission.data.place !== 'outpost' && close ? null : plant && now?.locks && plant.inside(player.pos.z) && !m.locks(now).some((l) => !l.dead && l.center.distanceTo(eye) < 40 && inSight(l.center)) ? hunt() : now?.go || now?.use || now?.find !== undefined && game.world.friends[now.find].center;
+        // The lamps, boxes and switches that count now. It walks to one that it cannot see.
+        const wanted = !plant ? null : now?.locks ? m.locks(now).filter((l) => !l.dead) : plant.held ? [plant.lamps.doors[plant.doors.indexOf(plant.held)]].filter((l) => !l.dead && !l.locked) : now?.copies && Math.random() < 0.3 + skill ? plant.lamps.switches.filter((s) => !s.dead && walkers.list.some((w) => w.belt && w.rides === s.belt)) : [];
         const plate = now?.plates && targets.list.find((p) => m.plates.has(p.distance));
         // Rolling bombs first, then the closest scout, then the locks
         const near = (p, q) => p.center.distanceTo(eye) - q.center.distanceTo(eye);
         // but a scout that hurts Wren comes before anything else
         const order = (robot) => (robot.isDrone && robot.prey !== 'convoy' && vitals.shield < 80 ? -1 : robot.isRoller ? 0 : robot.isWalker ? (robot.state === 'hunt' ? 0 : 3) : robot.isDrone ? 1 : 2);
-        const foe = robots.list.filter((d) => (d.isWalker ? d === danger || (!danger && (d === open || waited > 14 && seenWalkers.includes(d))) || m.loud && seenWalkers.includes(d) : d.isDrone ? d.wait > 0.5 : true) && d.center.distanceTo(eye) < (d.far || d.label === 'Valve' ? 500 : 330) && (game.world.name === 'outpost' || inSight(d.center))).sort((p, q) => order(p) - order(q) || near(p, q))[0];
-        const mark = plate ? plate.center : foe && (foe.isWalker ? (!foe.far && (back(foe) || foe.stunned > 0 && !walkers.clear(eye, foe.eyeAt)) ? foe.sensor : foe.state === 'hunt' && !foe.far ? foe.eyeAt : foe.center) : foe.sensor || foe.center);
+        const foe = robots.list.filter((d) => (d.isWalker ? d === danger || (!danger && (d === open || waited > 14 && seenWalkers.includes(d))) || m.loud && seenWalkers.includes(d) : d.isDrone ? d.wait > 0.5 : wanted ? wanted.includes(d) : true) && d.center.distanceTo(eye) < (d.far || d.label === 'Valve' ? 500 : 330) && (game.world.name === 'outpost' || inSight(d.center))).sort((p, q) => order(p) - order(q) || near(p, q))[0];
+        const mark = plate ? plate.center : foe && (foe.isWalker ? foe.plate && foe.center.distanceTo(eye) < 55 && !back(foe) && have('arc') ? foe.center : (!foe.far && (back(foe) || foe.stunned > 0 && !walkers.clear(eye, foe.eyeAt)) ? foe.sensor : foe.state === 'hunt' && !foe.far ? foe.eyeAt : foe.center) : foe.sensor || foe.center);
         const gap = mark ? mark.distanceTo(eye) : 0, carbine = game.arms.carried.includes('carbine');
         // The carbine for everything close, the rifle for the rest
-        const want = m.data.spare ? (foe?.kind === 'lock' ? 'surveyor' : gap < 17 && have('scatter') ? 'scatter' : have('spark') && gap < 75 || !have('surveyor') ? 'spark' : 'surveyor') : foe?.far ? 'longbow' : foe?.isWalker && !m.loud && foe.state !== 'hunt' ? 'surveyor' : carbine && gap && gap < (foe?.big ? 130 : 62) ? 'carbine' : 'surveyor';
-        if (mark && !goal && game.arms.held !== want && !game.arms.swap) game.arms.take(want);
-        const weapon = game.arms.weapon;
+        const want = foe?.plate && gap < 55 && have('arc') && !back(foe) ? 'arc' : m.data.spare ? (foe?.kind === 'lock' ? 'surveyor' : gap < 17 && have('scatter') ? 'scatter' : have('spark') && gap < 75 || !have('surveyor') ? 'spark' : 'surveyor') : foe?.far ? 'longbow' : foe?.isWalker && !m.loud && foe.state !== 'hunt' ? 'surveyor' : carbine && gap && gap < (foe?.big ? 130 : 62) ? 'carbine' : 'surveyor';
+        if (mark && (!goal || foe?.kind === 'lock') && game.arms.held !== want && !game.arms.swap) game.arms.take(want);
+        const weapon = game.arms.weapon, arc = game.arms.held === 'arc';
         if (vitals.shield < 45 && !foe?.isRoller && !foe?.isChaser) ducking = true; else if (vitals.shield > 95 || foe?.isChaser) ducking = false;
         const hide = ducking && !goal;
-        const low = hide || sneaky && !m.loud && !danger && walkers.list.some((w) => !w.far && w.center.distanceTo(eye) < 48);
+        const bar = plant?.riding && [32, 41, 83, 92].some((b) => b - plant.along > -1 && b - plant.along < 5);
+        const low = bar || hide || sneaky && !m.loud && !danger && walkers.list.some((w) => !w.far && w.center.distanceTo(eye) < 48);
         if (low !== player.crouching) a.crouch = true;
-        if (goal && !m.near({ go: goal, within: box ? 1.6 : now.go ? Math.min(5, now.within) : now.find !== undefined ? 2 : 2.2 })) {
-          const to = sneaky ? along(goal) : goal;
+        if (goal && !m.near({ go: goal, within: box ? 1.6 : now.go ? Math.min(plant ? now.within * 0.8 : 5, now.within) : now.locks ? 1 : now.find !== undefined ? 2 : 2.2 })) {
+          const to = plant ? around(goal) : sneaky ? along(goal) : goal;
           player.turn = Math.atan2(player.pos.x - to.x, player.pos.z - to.z);
-          a.moveY = -1; a.sprint = true;
+          a.moveY = -1; a.sprint = !(plant && player.pos.y > 0.1);
           if (Math.hypot(player.speed.x, player.speed.z) < 0.5) stuck = 0.5;
           if ((stuck -= 1 / 60) > 0) a.moveX = 0.8;   // slides around things in the way
         } else if (box) a.use = true;

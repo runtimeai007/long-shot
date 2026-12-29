@@ -41,7 +41,7 @@ export class Weapon {
   // Ready to go, with nothing left over from before.
   reset(zero = this.data.zero.start, zoomStep = 0) {
     this.refill();
-    Object.assign(this, { zero, zoomStep: Math.min(zoomStep, this.data.zooms.length - 1), job: null, raise: 0, breath: 1, winded: false, heat: 0 });
+    Object.assign(this, { zero, zoomStep: Math.min(zoomStep, this.data.zooms.length - 1), job: null, raise: 0, breath: 1, winded: false, heat: 0, gain: 0 });
     Object.assign(this.kick, { up: 0, side: 0, upSpeed: 0, sideSpeed: 0 });
   }
 
@@ -80,7 +80,9 @@ export class Weapon {
     this.sway(dt, player);
 
     this.cool(dt);
-    if (actions.reload && !this.job && this.ammo < data.magazine) this.startReload();
+    // The Arc launcher loads itself, one shot after another
+    if (data.charge && this.ammo < data.magazine && (this.gain = (this.gain || 0) + dt) >= data.charge) { this.gain = 0; this.ammo++; this.on.step('charged'); }
+    if (actions.reload && !data.charge && !this.job && this.ammo < data.magazine) this.startReload();
     if (actions.fire && this.ammo > 0 && this.job?.kind === 'reload') this.enough = true;   // stop filling up, and shoot
     if ((data.auto ? actions.trigger || actions.fire : actions.fire) && !this.job) {
       if (this.ammo > 0) this.fire(); else this.startReload();
@@ -185,7 +187,7 @@ export class Weapon {
 
   startReload() {
     const { moves } = this.data;
-    if (this.spare <= 0) { this.on.dry(); this.job = { kind: 'pause', move: '', time: 0, total: 0.4, steps: {}, done: new Set() }; return; }
+    if (this.spare <= 0 || this.data.charge) { this.on.dry(); this.job = { kind: 'pause', move: '', time: 0, total: 0.4, steps: {}, done: new Set() }; return; }
     this.wasEmpty = this.ammo === 0;
     this.enough = false;
     // An empty rifle still has the last fired case inside, so the bolt must be opened first.

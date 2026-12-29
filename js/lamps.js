@@ -17,7 +17,7 @@ class Part {
     this.sensor = this.center;
   }
   reset(dead) { this.dead = !!dead; }
-  crossing(a, b, ball) { return this.dead ? null : ball(a, b, this.center, this.radius); }
+  crossing(a, b, ball) { return this.dead || this.locked ? null : ball(a, b, this.center, this.radius); }
   takeHit() { this.dead = true; this.act?.(this); return true; }
 }
 
@@ -214,7 +214,7 @@ export class Lamps {
     for (const c of this.cameras) { c.reset(cameras && c.group === 'cameras'); Object.assign(c, { aware: 0, blind: 0, rest: 0, phase: 0, told: false }); c.head.rotation.set(0.32, c.def.look, 0, 'YXZ'); c.show(); }
     for (const box of this.boxes) box.reset(!this.power[box.feeds]);
     for (const s of this.switches) { s.reset(false); s.rest = 0; }
-    this.doors.forEach((d, i) => d.reset(doors.includes(i)));
+    this.doors.forEach((d, i) => { d.reset(doors.includes(i)); d.locked = false; });
     lampInfo.lampTint.value.setRGB(1, 1, 1);
     this.changed();
   }
@@ -224,9 +224,10 @@ export class Lamps {
   move(dt) {
     this.time += dt;
     for (const s of this.switches) if (s.dead && (s.rest -= dt) <= 0) s.reset(false);
-    if (this.emergency) { const k = 0.55 + 0.45 * Math.sin(this.time * 4.2); lampInfo.lampTint.value.setRGB(1.1 * k + 0.12, 0.13 * k + 0.05, 0.08 * k + 0.05); }
+    if (this.emergency && this.away) lampInfo.lampTint.value.setRGB(1, 1, 1);   // on the way out the lamps are normal
+    else if (this.emergency) { const k = 0.55 + 0.45 * Math.sin(this.time * 4.2); lampInfo.lampTint.value.setRGB(1.1 * k + 0.12, 0.13 * k + 0.05, 0.08 * k + 0.05); }
     const pulse = 0.6 + 0.4 * Math.sin(this.time * 6);
     for (const box of this.boxes) box.face.material.color.setRGB(...(box.dead ? [0.03, 0.03, 0.03] : [6 * pulse, 1.3 * pulse, 0.2 * pulse]));
-    for (const s of [...this.switches, ...this.doors]) s.look.color.setRGB(...(s.dead ? [0.3, 4, 0.8] : [9 * pulse, 0.55 * pulse, 0.12 * pulse]));
+    for (const s of [...this.switches, ...this.doors]) s.look.color.setRGB(...(s.locked ? [0.05, 0.05, 0.05] : s.dead ? [0.3, 4, 0.8] : [9 * pulse, 0.55 * pulse, 0.12 * pulse]));
   }
 }

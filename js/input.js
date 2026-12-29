@@ -179,6 +179,7 @@ export class Input {
       reload: tap(map.reload, 'KeyR'),
       use: this.held(map.reload) || this.keys.has('KeyE'),
       mark: tap(map.mark, 'KeyF'),
+      night: tap(map.night, 'KeyN'),
       swap: tap(map.swap, 'KeyQ') - tap(map.swapBack),       // 1 is the next gun, -1 the last one
       zoomBy: tap(map.zoomIn, 'WheelUp', 'ArrowRight') - tap(map.zoomOut, 'WheelDown', 'ArrowLeft'),
       dialBy: tap(map.zeroUp, 'ArrowUp') - tap(map.zeroDown, 'ArrowDown'),
