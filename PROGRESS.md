@@ -225,6 +225,8 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 
 **Models for Mission 5** can still come (in `assets/mission5`): Shield unit, robot arm, conveyor belt, power box, security camera, walkway with stairs, control desk, factory door, ceiling lamp, half-built robot. Until then they are made in code.
 
+**Sounds and snow for Mission 6** are ready in `assets/mission6`, not used in the game yet: 8 snow steps (`snow-step-left-1` to `-4`, and `right`), the avalanche (`avalanche.ogg`, 47 seconds: ice breaks, rumble comes closer, roar, settles) and its parts, and the snow ground. He has not heard them yet.
+
 Later: choosing Wren's look and a call sign, more workbench slots, more natural voices, and the stage 1 things the player wants to bring up.
 
 ## Notes for Claude Code
@@ -280,3 +282,5 @@ Later: choosing Wren's look and a call sign, more workbench slots, more natural 
 - Mission 5: the places are in `data/plant.js` and built by `js/plant.js`. Lamps, cameras, power boxes, switches and the painted light map are in `js/lamps.js`. Night vision, the light gauge and the Arc launcher's lightning are in `js/night.js`. Its tougher robots are in `data/missions.js` (`walkers`).
 - In the factory use `world.floorAt(x, z, y)` instead of `groundAt`, because there are floors above each other. `walkers.route()` finds the way around machines.
 - The pretend player in `tests/player.mjs` finds its way through the factory by itself.
+- Mission 6 sounds: `avalanche-far.ogg` and `avalanche-near.ogg` can repeat without a gap, so the game can turn them up as the snow comes closer. `avalanche-crack.ogg` is the start. No free recording of a real snow avalanche was found, so it is ice that breaks off a glacier plus old recordings of an avalanche or rockslide. Made by `tools/make-snow-sounds.py`.
+- Snow ground: use `assets/mission6/snow.jpg` and `snow_normal.jpg` in place of `ground.jpg` and `ground_normal.jpg`, with a `dirt` of about `[3.2, 3.3, 3.5]` in `data/looks.js`. The picture is gray on purpose, because `js/terrain.js` makes it brighter. Tried at the outpost, it looks like snow. Made by `tools/make-snow-texture.py`.

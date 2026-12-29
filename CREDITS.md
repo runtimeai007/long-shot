@@ -29,3 +29,10 @@ Reload sounds mixed from these recordings, all CC0 (cut and mixed for the game):
 - Gun Reload Sound Effects by BMacZero [CC0] https://opengameart.org/content/gun-reload-sound-effects
 - Cloth and hand sounds from RPG Audio and Impact Sounds by Kenney [CC0] https://kenney.nl (copies from the npm package game-sound-effects)
 Pistol shots from The Free Firearm Sound Library by Ben Jaszczak and others [CC0] https://opengameart.org/content/the-free-firearm-sound-library (cut and mixed for the game)
+Snow steps in assets/mission6 from 41 snow shoe steps, recorded by Corsica_S, cut by Iwan Gabovitch [CC0] https://opengameart.org/content/41-snow-shoe-steps (changed for the game)
+Avalanche in assets/mission6 mixed for the game from these recordings, all CC0:
+- glacierCalving by CCCanary [CC0] https://freesound.org/s/271008/ (a glacier in Alaska that breaks off)
+- G43-04-AvalancheRockslide by craigsmith [CC0] https://freesound.org/s/438683/
+- G43-01-Distant Rockslide by craigsmith [CC0] https://freesound.org/s/438680/
+- Freesound was blocked, so the files and their licenses come from the copy at https://huggingface.co/datasets/benjamin-paine/freesound-laion-640k
+Snow ground in assets/mission6 from Seamless Snow Texture by GalaxyFox6969 [CC0] https://opengameart.org/content/seamless-snow-texture-0 (colors and bumps made for the game)
