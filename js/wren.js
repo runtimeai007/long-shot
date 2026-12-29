@@ -72,6 +72,7 @@ let loading = null;
 export const loadWren = () => load();
 const load = () => (loading ||= new GLTFLoader().loadAsync('assets/wren/wren.glb'));
 
+const TOP_SPEED = 11;                                     // meters per second, seen from her
 // A strip of cloth. from: the bone it hangs on, and where its first row of dots is on her body (standing with her arms out)
 class Strip {
   constructor(wren, { bone, row, long, look, taper = 0, heavy = 1, rows = 26, stiff = 0, shade = 1 }) {
@@ -115,11 +116,19 @@ class Strip {
     }
   }
 
-  move(dt, time, wind, pull, drag, balls) {
-    const { now, old, rows, cols, step, across } = this, p = new THREE.Vector3();
+  // The cloth travels along with her, and keeps its speed when the steps get longer or shorter
+  carry(by, longer) {
+    const { now, old } = this;
+    for (let i = 0; i < now.length; i++) { const speed = (now[i] - old[i]) * longer; now[i] += by[i % 3]; old[i] = now[i] - speed; }
+  }
+  // Where the first row hangs right now
+  hangs(out = []) { const p = new THREE.Vector3(); this.pins.forEach((pin, c) => pin.getWorldPosition(p).toArray(out, c * 3)); return out; }
+
+  move(dt, time, wind, pull, drag, balls, pinned = this.hangs()) {
+    const { now, old, rows, cols, step, across } = this;
     for (let r = 1; r < rows; r++) for (let c = 0; c < cols; c++) {
       const i = (r * cols + c) * 3, x = now[i], y = now[i + 1], z = now[i + 2];
-      const vx = (x - old[i]) / dt, vy = (y - old[i + 1]) / dt, vz = (z - old[i + 2]) / dt, power = wind.length() * 0.55;
+      const vx = (x - old[i]) / dt, vy = (y - old[i + 1]) / dt, vz = (z - old[i + 2]) / dt, fast = wind.length(), power = fast * 0.55 / (1 + fast / 45);     // in a very strong wind it is pulled straight and waves less
       // Gusts that travel along the cloth make it wave
       const g = r * 0.34, loose = Math.min(1, r / 6), a = loose * (1.5 * Math.sin(time * 9 - g * 1.5 + c * 0.35) + 0.7 * Math.sin(time * 17.7 - g * 3.1 + 1.3)), b = loose * (1.3 * Math.cos(time * 7 - g * 1.2 + 2.1) + 0.7 * Math.sin(time * 15.3 - g * 2.5 + c * 0.7));
       // Slow swings on top, so it never hangs like a rope
@@ -129,7 +138,7 @@ class Strip {
       old[i] = x; old[i + 1] = y; old[i + 2] = z;
       now[i] = x + (vx + ax * dt) * dt; now[i + 1] = y + (vy + ay * dt) * dt; now[i + 2] = z + (vz + az * dt) * dt;
     }
-    this.pins.forEach((pin, c) => pin.getWorldPosition(p).toArray(now, c * 3));
+    for (let k = 0; k < cols * 3; k++) now[k] = pinned[k];
     const tie = (i, j, long, fixed) => {
       const dx = now[j] - now[i], dy = now[j + 1] - now[i + 1], dz = now[j + 2] - now[i + 2], far = Math.hypot(dx, dy, dz) || 1e-6, off = (far - long) / far * (fixed ? 1 : 0.5);
       if (!fixed) { now[i] += dx * off; now[i + 1] += dy * off; now[i + 2] += dz * off; }
@@ -148,6 +157,9 @@ class Strip {
     for (let r = 1; r < rows; r++) for (let c = 0; c < cols; c++) {
       const i = (r * cols + c) * 3, j = i - cols * 3, dx = now[i] - now[j], dy = now[i + 1] - now[j + 1], dz = now[i + 2] - now[j + 2], far = Math.hypot(dx, dy, dz), most = step * 1.06;
       if (far > most) { const k = 1 - most / far; now[i] -= dx * k; now[i + 1] -= dy * k; now[i + 2] -= dz * k; old[i] -= dx * k * 0.5; old[i + 1] -= dy * k * 0.5; old[i + 2] -= dz * k * 0.5; }
+      // The end never cracks like a whip
+      const mx = now[i] - old[i], my = now[i + 1] - old[i + 1], mz = now[i + 2] - old[i + 2], fast = Math.hypot(mx, my, mz) / dt;
+      if (fast > TOP_SPEED) { const k = TOP_SPEED / fast; old[i] = now[i] - mx * k; old[i + 1] = now[i + 1] - my * k; old[i + 2] = now[i + 2] - mz * k; }
     }
     this.keepOut(balls);
   }
@@ -205,7 +217,24 @@ export async function makeWren(scene) {
     // A moment of one of the ready-made moves
     clip(name, at) { mixer.stopAllAction(); const action = mixer.clipAction(THREE.AnimationClip.findByName(file.animations, name)); action.play(); mixer.setTime(at); },
     // Lets the cloth move. wind: how the air moves past her
-    blow(dt, time, wind, pull = 9.8, drag = 5.5) {
+    blow(dt, time, wind, pull = 9.8, drag = 5.5) { this.push(dt, time, wind, pull, drag, this.shape()); },
+    // The same for a whole picture, in small even steps, while she moves and turns. wind: how the air moves past her.
+    // Without this the scarf is torn along once per picture, and shakes.
+    live(dt, time, wind, pull, drag) {
+      const steps = Math.min(16, Math.max(1, Math.round(dt * 120))), step = dt / steps, to = this.shape(), hang = this.strips.map((s) => s.hangs()), at = whole.position, was = this.last || { at: at.clone(), step, balls: to, hang };
+      const by = [at.x - was.at.x, at.y - was.at.y, at.z - was.at.z], blend = (a, b, k) => b.map((v, i) => { const from = a[i] + by[i % 3]; return from + (v - from) * k; });
+      // Wind and air never change from one moment to the next
+      const air = this.air ||= { wind: wind.clone(), pull, drag }, soon = 1 - Math.exp(-dt / 0.3); air.wind.lerp(wind, soon); air.pull += (pull - air.pull) * soon; air.drag += (drag - air.drag) * soon;
+      this.strips.forEach((s) => s.carry(by, step / was.step));
+      const mixed = (a, b, k) => new THREE.Vector3(...blend(a.toArray(), b.toArray(), k));
+      for (let i = 1; i <= steps; i++) {
+        const k = i / steps, balls = k === 1 ? to : to.map(([a, size, b], n) => { const [a0, , b0] = was.balls[n]; return b ? [mixed(a0, a, k), size, mixed(b0, b, k)] : [mixed(a0, a, k), size]; });
+        this.push(step, time - dt + step * i, air.wind, air.pull, air.drag, balls, this.strips.map((s, n) => blend(was.hang[n], hang[n], k)));
+      }
+      this.last = { at: at.clone(), step, balls: to, hang };
+    },
+    // Her body as the cloth feels it
+    shape() {
       whole.updateMatrixWorld(true);
       const balls = [['Head', 0.17], ['spine_03', 0.17], ['spine_01', 0.165], ['pelvis', 0.17]].map(([b, r]) => [bones[b].getWorldPosition(new THREE.Vector3()), r]);
       balls[0][0].addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(bones.Head.getWorldQuaternion(turn)), 0.09);
@@ -215,12 +244,14 @@ export async function makeWren(scene) {
         const [hip, knee, foot] = ['thigh_', 'calf_', 'foot_'].map((n) => bones[n + s].getWorldPosition(new THREE.Vector3()));
         balls.push([hip, thick, knee], [knee, 0.085, foot]);
       }
-      this.body = balls;
+      return this.body = balls;
+    },
+    push(dt, time, wind, pull, drag, balls, pinned = []) {
       const along = wind.lengthSq() > 0.01 ? wind.clone().normalize() : new THREE.Vector3(0, -1, 0), a = new THREE.Vector3(0.3, 0.2, 0.93).cross(along).normalize(), b = along.clone().cross(a);
-      for (const strip of this.strips) { strip.waveA = a; strip.waveB = b; if (!strip.started) { strip.start(along); strip.started = true; } strip.move(dt, time + (strip.late || 0), wind, pull, drag, balls); }
+      this.strips.forEach((strip, n) => { strip.waveA = a; strip.waveB = b; if (!strip.started) { strip.start(along); strip.started = true; } strip.move(dt, time + (strip.late || 0), wind, pull, drag, balls, pinned[n]); });
     },
     drawCloth() { this.strips.forEach((s) => s.draw()); },
-    settle(seconds, wind, pull, drag, from = 0) { for (const s of this.strips) s.started = false; for (let t = 0; t < seconds; t += 1 / 120) this.blow(1 / 120, from + t, wind, pull, drag); this.drawCloth(); },
+    settle(seconds, wind, pull, drag, from = 0) { this.last = this.air = null; for (const s of this.strips) s.started = false; for (let t = 0; t < seconds; t += 1 / 120) this.blow(1 / 120, from + t, wind, pull, drag); this.drawCloth(); },
   };
   const pack = bones.spine_03.worldToLocal(new THREE.Vector3(0, 1.27 - HIPS, -0.18).applyMatrix4(whole.matrixWorld));   // the scarf slides over her backpack
   // The light on the case with the plans. It shows where she is when she is tiny.

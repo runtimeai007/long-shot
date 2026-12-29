@@ -16,6 +16,7 @@ import { Arms } from './arms.js';
 import { Bench } from './bench.js';
 import { BenchPage } from './bench-page.js';
 import { Music } from './music.js';
+import { Score } from './score.js';
 import { ScopeView } from './scope-view.js';
 import { Bullets } from './bullets.js';
 import { Casings } from './casings.js';
@@ -85,6 +86,7 @@ const arms = new Arms(camera, progress);
 const scopeView = new ScopeView();
 const sound = new Sound(settings);
 const music = new Music(sound, settings);
+const score = new Score(sound, settings);                // the music of The Leap
 settings.onChange((key) => { if (key === 'menuTune' && ui.screen === 'settings') music.play(true); });   // so a new tune can be heard at once
 const rumble = new Rumble(input, settings);
 const hud = new Hud();
@@ -423,7 +425,7 @@ function clearAll(place = 'outpost') {
   robots.clear(); stealth.clear(); bolts.clear(); bullets.clear(); radio.clear();
   vitals.refill();
   arms.reset(); arms.carry();
-  intro.stop(); glide.stop(); jump.stop(); curtain(0, 0);
+  intro.stop(); glide.stop(); jump.stop(); score.clear(); curtain(0, 0);
   player.wide = 0;
   for (const name of Object.keys(sound.loops || {})) sound.setLoop(name, 0);
   shaking = 0;
@@ -483,7 +485,9 @@ async function travel(place, name = '', more = []) {
   world.sun.shadow.needsUpdate = true;
   warmUp();
   // Places that come later in the same mission are made now, so she can go there without waiting
+  const tunes = more.includes('leap') && score.load();
   if (more.includes('leap') && !world.has('leap')) {
+    await tunes;
     await world.loadRoof();
     arrive('leap');
     camera.position.set(-60, 184, -82); camera.lookAt(0, 180, -60); camera.updateMatrixWorld();
@@ -777,13 +781,21 @@ function tick(dt, actions) {
 }
 let signs = [];
 
+// The music of The Leap starts with the fire on the roof, and stops while a menu is open
+function followScore() {
+  const fire = mission && input.playing ? mission.data.steps.findIndex((step) => step.fire) : -1, { phase } = jump;
+  let part = '';
+  if (fire >= 0 && mission.index >= fire) part = !jump.on || phase === 'run' || phase === 'stop' && !jump.slid ? 'run' : phase === 'air' ? 'drop' : phase === 'gone' ? '' : 'edge';
+  score.follow(part, jump.time, !!radio.now);
+}
+
 // During the jump nobody shoots and nothing else is played
 function fallOn(dt, actions) {
   world.move(dt);
   jump.update(dt, actions);
   effects.update(dt, wind);
   bullets.fadeTrails(dt);
-  sound.setWind(jump.rush);
+  sound.setWind(jump.rush, jump.phase === 'air' ? 0.15 : 0.5);
   radio.update(dt);
   mission.update(dt, actions);
   signs = [];
@@ -824,6 +836,7 @@ function frame(now) {
   }
 
   music.update();
+  followScore();
   if (ui.screen === 'bench') {
     const [, , x, y] = input.pad.axes, push = (v) => (Math.abs(v) > 0.15 ? v : 0);
     bench.rotate(push(x) * dt * 2.4, push(y) * dt * 1.6);
@@ -893,5 +906,5 @@ function warmUp() {
   robots.clear();
 }
 DefaultLoadingManager.onLoad = begin;
-window.game = { jump, chasers, night, drive, intro, glide, walkers, stealth, player, input, settings, graphics, ui, bullets, targets, wind, sound, rumble, rollers, robots, aimHelp, arms, progress, buttons, bench, benchPage, music, casings, world, camera, drones, bolts, vitals, radio, tick, startRange, startMission, missions: MISSIONS, get mission() { return mission; }, get weapon() { return arms.weapon; }, get rifle() { return arms.rifle.model; } };   // for tests and the browser console
+window.game = { jump, chasers, night, drive, intro, glide, walkers, stealth, player, input, settings, graphics, ui, bullets, targets, wind, sound, rumble, rollers, robots, aimHelp, arms, progress, buttons, bench, benchPage, music, score, followScore, casings, world, camera, drones, bolts, vitals, radio, tick, startRange, startMission, missions: MISSIONS, get mission() { return mission; }, get weapon() { return arms.weapon; }, get rifle() { return arms.rifle.model; } };   // for tests and the browser console
 requestAnimationFrame(frame);
