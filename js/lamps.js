@@ -94,6 +94,10 @@ export class Lamps {
       ctx.restore();
     };
     for (const lamp of this.lamps) if (this.lit(lamp)) shine(lamp.x, lamp.z, lamp.wide, lamp.color, 0.78, lamp.z > -2 ? -1 : lamp.fixed ? -230 : -87, lamp.z > -2 ? 200 : lamp.fixed ? -87 : -2.5);
+    // A little light everywhere in the hall while the power is on, or the red alarm
+    const on = this.emergency ? 1 : (this.power.west + this.power.east + this.power.north) / 3 || 0;
+    ctx.fillStyle = `rgb(${[56, 50, 44].map((c) => Math.round(c * Math.sqrt(on))).join()})`;
+    ctx.fillRect((-48 - LIT.left) * sx, (-87 - LIT.top) * sy, 96 * sx, 84.5 * sy);
     // Screens and the computer in the control room keep a little light of their own
     shine(0, -81, 6, [0.25, 0.6, 1], 0.45, -86, -75);
     this.map.needsUpdate = true;

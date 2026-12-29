@@ -271,7 +271,7 @@ class Walker {
       if (--this.left === 0) this.gap = data.rest * (0.7 + Math.random() * 0.6);
       // Aims at where she will be, but never perfectly. Changing direction makes it miss.
       const time = this.eyeAt.distanceTo(owner.spot.set(wren.x, wren.y, wren.z)) / data.boltSpeed * this.leads;
-      const dir = owner.spot.set(wren.x + (wren.vx || 0) * time, wren.y + wren.height * 0.56, wren.z + (wren.vz || 0) * time).clone().sub(this.eyeAt).normalize(), off = () => (Math.random() - 0.5) * 2 * data.aimErrorMils * 0.001;
+      const dir = owner.spot.set(wren.x + (wren.vx || 0) * time, wren.y + (wren.vy || 0) * time + wren.height * 0.56, wren.z + (wren.vz || 0) * time).clone().sub(this.eyeAt).normalize(), off = () => (Math.random() - 0.5) * 2 * data.aimErrorMils * 0.001;
       dir.x += off(); dir.y += off(); dir.z += off();
       owner.on.fire(this, this.eyeAt.clone(), dir.normalize());
       return;
@@ -319,7 +319,12 @@ class Walker {
       const above = last.y - pos.y > 2.5 && !this.shot;   // she is up there: steps back until it can see her
       // If that does not help, it takes the stairs.
       this.below = above && !this.way.length && this.owner.world.plant ? (this.below || 0) + dt : 0;
-      if (this.below > this.data.climbWait && !this.post && !this.owner.list.some((w) => w !== this && !w.dead && w.state === 'hunt' && w.upstairs)) { this.upstairs = true; this.below = 0; this.way = UPSTAIRS(pos.x < 0 ? -1 : 1); }
+      if (this.below > this.data.climbWait && !this.post && this.owner.list.filter((w) => w !== this && !w.dead && w.state === 'hunt' && w.upstairs).length < this.data.climbers) { this.upstairs = true; this.below = 0; this.way = UPSTAIRS(pos.x < 0 ? -1 : 1); }
+      // Hung up behind a machine or a belt: it looks for a way around. When it can shoot, it forgets that way again.
+      if (this.routed && (this.shot || !this.way.length)) { this.way = []; this.routed = false; }
+      if (this.shot || above || this.post || this.far || !this.owner.world.plant || this.way.length || pos.y > 0.3) { this.hung = 0; this.mark = null; }
+      else if (!this.mark || Math.hypot(pos.x - this.mark.x, pos.z - this.mark.z) > 1.2) { this.hung = 0; this.mark = { x: pos.x, z: pos.z }; }
+      else if ((this.hung += dt) > 1.6) { this.hung = 0; this.way = this.owner.route(pos, last); this.routed = true; }
       if (free && this.way.length) this.go(...this.way[0], this.data.run, dt);
       else if (free && above && gap < 21) { if (!this.go(pos.x + (pos.x - last.x) / (gap || 1) * 4 + this.dodge, pos.z + (pos.z - last.z) / (gap || 1) * 4, this.data.run, dt)) this.dodge = -this.dodge; }
       else if (free && gap > (this.shot ? this.data.near || 17 : 3.5)) this.go(last.x, last.z, this.data.run, dt);
@@ -499,6 +504,26 @@ export class Walkers {
       return !solids.some(({ min, max, floor }) => x > min.x - HALF && x < max.x + HALF && z > min.z - HALF && z < max.z + HALF && y + 1 > min.y && y + (floor ? 0.95 : 0.4) < max.y);
     }
     return !solids.some(({ min, max }) => x > min.x - HALF && x < max.x + HALF && z > min.z - HALF && z < max.z + HALF && y + 1 > min.y && y + 0.4 < max.y);
+  }
+
+  // The way around the machines in the factory hall, on a grid of one meter: a list of spots to walk to
+  route(from, to) {
+    const LEFT = -47, TOP = -85, W = 95, D = 85, at = (x, z) => Math.min(W - 1, Math.max(0, Math.round(x - LEFT))) + W * Math.min(D - 1, Math.max(0, Math.round(z - TOP)));
+    if (this.gridOf !== this.world.plant) {
+      this.gridOf = this.world.plant;
+      this.grid = Array.from({ length: W * D }, (_, i) => this.free(LEFT + i % W, TOP + Math.floor(i / W), 0));
+    }
+    const start = at(from.x, from.z), goal = at(to.x, to.z), came = new Int32Array(W * D).fill(-1), line = [start], far = (i) => Math.hypot(i % W - goal % W, Math.floor(i / W) - Math.floor(goal / W));
+    came[start] = start;
+    let best = start;
+    for (let n = 0; n < line.length && best !== goal; n++) {
+      const i = line[n], x = i % W;
+      if (far(i) < far(best)) best = i;
+      for (const next of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (next >= 0 && next < came.length && came[next] < 0 && this.grid[next]) { came[next] = i; line.push(next); }
+    }
+    const way = [];
+    for (let i = best; i !== start; i = came[i]) way.unshift([LEFT + i % W, TOP + Math.floor(i / W)]);
+    return way.filter((_, i) => i % 2 === 1 || i === way.length - 1);
   }
 
   // Everyone close enough hears it. at: where it came from

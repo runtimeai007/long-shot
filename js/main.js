@@ -43,6 +43,7 @@ import { Mission } from './mission.js';
 import { Night } from './night.js';
 import { MISSIONS, COMING } from '../data/missions.js';
 import { ENEMIES, LEVELS, WREN } from '../data/enemies.js';
+import { BOTTOM } from '../data/plant.js';
 import { VOICES } from '../data/voices.js';
 import { RANKS } from '../data/ranks.js';
 import { WEAPONS } from '../data/weapons.js';
@@ -476,6 +477,7 @@ function startMission(data, level = settings.get('level'), saved = null, flight 
   rollers.bigData = { ...ENEMIES.bigRoller, ...LEVELS[level].bigRoller };
   walkers.data = { ...ENEMIES.walker, ...LEVELS[level].walker };
   walkers.data.sight *= data.sight || 1;
+  Object.assign(walkers.data, data.walkers?.[level]);
   chasers.data = { ...ENEMIES.chaser, ...LEVELS[level].chaser };
   night.level(level);
   vitals.data = { ...WREN, ...LEVELS[level].wren };
@@ -697,7 +699,8 @@ function tick(dt, actions) {
   drones.update(dt, preyOf);
   rollers.update(dt, preyOf);
   rideAlong(dt);
-  walkers.update(dt, { ...player.pos, height: player.height, crouching: player.crouching, vx: player.speed.x, vz: player.speed.z, light: night.light });
+  const lift = world.plant?.riding ? world.plant.speed : 0, rises = lift && world.plant.along >= BOTTOM;   // the platform carries her too
+  walkers.update(dt, { ...player.pos, height: player.height, crouching: player.crouching, vx: player.speed.x, vy: rises ? lift : 0, vz: player.speed.z - (rises ? 0 : lift), light: night.light });
   stealth.update(dt, player);
   if (actions.mark && stealth.mark(camera.position, camera.getWorldDirection(look), held().scoped ? 0.02 : 0.06)) { sound.marked(); learned.marked = true; }
   bolts.update(dt, player);

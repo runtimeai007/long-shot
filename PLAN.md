@@ -147,7 +147,7 @@ A workbench screen, opened from mission select, shows the weapon in 3D. Rotate i
 | --- | --- | --- |
 | Scout drone | Flies and raises alarms | Hit the sensor |
 | Walker | Patrols on foot | Hit the power pack |
-| Shield unit | Blocks frontal shots | Wait for it to turn or bank a shot off metal |
+| Shield unit | Blocks frontal shots | Get behind it, wait for its slit to open, or use the Arc launcher |
 | Hunter | Uses cover and searches for Wren | Move after firing |
 | Excavator | Final giant boss | Break its cooling vents, then hit the core |
 

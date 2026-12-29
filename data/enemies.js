@@ -49,7 +49,8 @@ export const ENEMIES = {
     aimTime: 1.05, bolts: 3, boltGap: 0.17, rest: 1.6,
     boltSpeed: 52, boltDamage: 11, objectDamage: 0.8, aimErrorMils: 14, atOnce: 2,
     lead: [0.3, 1],              // aims ahead of her when she moves: 0 is not at all, 1 is exactly right
-    climbWait: 9,                // in the factory: seconds below her until one of them takes the stairs, one at a time
+    climbWait: 7,                // in the factory: seconds below her until it takes the stairs
+    climbers: 1,                 // and how many may do that at the same time
     forget: 10,                  // seconds without seeing her until it gives up
     // The lookouts far away. They shoot back once they are awake: one strong, fast bolt at a time.
     sniper: { aimTime: 2.1, bolts: 1, boltSize: 2.5, rest: 2.2, boltSpeed: 190, boltDamage: 45, objectDamage: 1, aimErrorMils: 2.2, lead: [0, 0.8], atOnce: 2 },

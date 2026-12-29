@@ -20,6 +20,7 @@ for (const [name, how] of Object.entries(players).filter(([name]) => !only || na
       for (let tries = 0; tries < 8; tries++) {
         const run = play({ ...how, seed: seed + tries * 7 });
         total += run.t;
+        if (run.screen !== 'end') { const at = 'STUCK at ' + game.mission.step.task; lost[at] = (lost[at] || 0) + 1; return { minutes: +(total / 60).toFixed(1), fails: 'stuck', lost, at: run.at }; }
         if (document.getElementById('end-stamp').textContent === 'Complete') return { minutes: +(total / 60).toFixed(1), fails: tries, lost, guarded: run.beacon, spotted: run.score.spotted, alarms: run.score.alarms, walkers: run.score.walkers, bikes: run.score.bikes, boxes: run.score.boxes, health: run.health };
         const at = game.mission.step.task || 'talking';
         lost[at] = (lost[at] || 0) + 1;

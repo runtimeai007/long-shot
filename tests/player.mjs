@@ -52,6 +52,7 @@ export const addPlayer = async () => { await page.evaluate(async () => {
           if (Math.abs(y - at.y) > (z * S > 86 ? 1.3 : dx ? 0.3 : 0.56) || (best.get(key) ?? Infinity) <= next.cost) continue;
           if (y > 0.9 && y < 1.2 && [-20, -45, -64].some((b) => Math.abs(z * S - b) < 1.3)) continue;          // not over the belts
           if (player.hits(x * S, y + 0.42, z * S, 1.3)) continue;
+          if (dx && dz && (player.hits(x * S, y + 0.42, at.z * S, 1.3) || player.hits(at.x * S, y + 0.42, z * S, 1.3))) continue;   // no cutting corners
           best.set(key, next.cost);
           let i = open.length; const f = next.cost + Math.hypot(x - gx, z - gz) + Math.abs(y - gy) * 2; open.push(null);
           while (i > 0) { const p = (i - 1) >> 1; if (open[p][0] <= f) break; open[i] = open[p]; i = p; }
@@ -65,7 +66,7 @@ export const addPlayer = async () => { await page.evaluate(async () => {
     const around = (goal) => {
       const key = `${goal.x},${goal.z}`;
       if (key !== wayFor || t - wayAge > 6) { wayFor = key; wayAge = t; way = search(goal); }
-      while (way.length > 1 && Math.hypot(way[0].x - player.pos.x, way[0].z - player.pos.z) < 0.36) way.shift();
+      while (way.length > 1 && Math.hypot(way[0].x - player.pos.x, way[0].z - player.pos.z) < 0.25) way.shift();
       return way.length < 2 ? goal : way[0];
     };
     let waited = 0, stuck = 0, careless = 0;
@@ -113,7 +114,7 @@ export const addPlayer = async () => { await page.evaluate(async () => {
         // It stops to fight when scouts are around, except in Mission 1, where it always ran on
         const eye = game.camera.position, plant = game.world.plant, sneaky = game.world.name === 'mountain' || !!plant && !m.loud, { walkers } = game;
         // Sneaking: it stops when it sees a walker, stays low and waits for its back
-        const seenWalkers = sneaky || plant ? walkers.list.filter((w) => (w.state !== 'off' || w.belt) && w.center.distanceTo(eye) < (w.far ? 500 : plant?.riding ? 80 : 46) && (!w.far || now?.walkers) && inSight(w.center)) : [];
+        const seenWalkers = sneaky || plant ? walkers.list.filter((w) => (w.state !== 'off' || w.belt) && w.center.distanceTo(eye) < (w.far ? 500 : plant?.riding ? 80 : 46) && (!w.far || now?.walkers) && (plant ? walkers.clear(eye, w.eyeAt) || walkers.clear(eye, w.center) : inSight(w.center))) : [];
         const back = (w) => w.facing.x * (eye.x - w.pos.x) + w.facing.z * (eye.z - w.pos.z) < -0.35 * Math.hypot(eye.x - w.pos.x, eye.z - w.pos.z);
         const danger = seenWalkers.find((w) => w.state === 'hunt'), open = seenWalkers.find((w) => w.far || back(w));
         waited = seenWalkers.length ? waited + 1 / 60 : 0;
@@ -138,7 +139,7 @@ export const addPlayer = async () => { await page.evaluate(async () => {
         if (mark && (!goal || foe?.kind === 'lock') && game.arms.held !== want && !game.arms.swap) game.arms.take(want);
         const weapon = game.arms.weapon, arc = game.arms.held === 'arc';
         if (vitals.shield < 45 && !foe?.isRoller && !foe?.isChaser) ducking = true; else if (vitals.shield > 95 || foe?.isChaser) ducking = false;
-        const hide = ducking && !goal;
+        const hide = ducking && !goal && !(plant && danger && danger.center.distanceTo(eye) < 16);   // no hiding from a robot in the same room
         const bar = plant?.riding && [32, 41, 83, 92].some((b) => b - plant.along > -1 && b - plant.along < 5);
         const low = bar || hide || sneaky && !m.loud && !danger && walkers.list.some((w) => !w.far && w.center.distanceTo(eye) < 48);
         if (low !== player.crouching) a.crouch = true;
@@ -147,7 +148,7 @@ export const addPlayer = async () => { await page.evaluate(async () => {
           player.turn = Math.atan2(player.pos.x - to.x, player.pos.z - to.z);
           a.moveY = -1; a.sprint = !(plant && player.pos.y > 0.1);
           if (Math.hypot(player.speed.x, player.speed.z) < 0.5) stuck = 0.5;
-          if ((stuck -= 1 / 60) > 0) a.moveX = 0.8;   // slides around things in the way
+          if ((stuck -= 1 / 60) > 0) a.moveX = plant && t % 4 < 2 ? -0.8 : 0.8;   // slides around things in the way
         } else if (box) a.use = true;
         else if (now?.use && (goal || !sneaky && !pressed)) a.use = true;
         else if (mark && !hide) {
@@ -181,9 +182,10 @@ export const addPlayer = async () => { await page.evaluate(async () => {
           if (foe?.isChaser) { a.scope = far > 14; if (foe.state === 'charge' && far < 16) { foe.seen ??= Math.random() < 0.25 + skill * 0.6; if (foe.seen) { a.moveX = 1; a.sprint = true; } } else foe.seen = undefined; }
         } else react = Math.max(0, react - 1 / 60);
       }
-      const hurt = m.score.hurt;
+      const strong = vitals.shield + vitals.health;
       game.tick(1 / 60, a);
-      if (m.score.hurt > hurt) { const key = `${m.index}`; notes[key] = (notes[key] || 0) + m.score.hurt - hurt; }
+      const less = strong - vitals.shield - vitals.health;      // damage in each step
+      if (less > 0) notes[m.index] = (notes[m.index] || 0) + less;
     }
     return { t, log, screen: game.ui.screen, score: { ...game.mission.score }, notes, health: vitals.health, shield: vitals.shield, beacon: game.mission.health, at: { ...player.pos } };
   };

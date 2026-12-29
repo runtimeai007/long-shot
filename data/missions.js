@@ -562,7 +562,8 @@ export const MISSIONS = [{
     shots: [{ from: [150, 60, 210], to: [70, 26, 130], at: [0, 60, -100], then: [0, 30, -60] },
       { from: [-20, 16, 100], to: [-31, 5, 34], at: [-30, 8, 0], then: [-36, 2, 0] }] },
   quiet: true,                   // the Surveyor is muffled
-  sight: 0.72,                   // at night the walkers do not see as far
+  sight: 0.8,                    // at night the walkers do not see as far
+  walkers: { normal: { atOnce: 3, climbers: 2, aimTime: 0.95, boltDamage: 12.5 }, hard: { atOnce: 4, climbers: 3, aimTime: 0.85 } },   // tougher here than in the other missions
   ending: 'You have the plans, and they show where the Foreman hides. But the stairs are gone. Next stop: the edge of the roof.',
   guns: ['surveyor', 'carbine'],
   gives: 'arc',
@@ -590,7 +591,7 @@ export const MISSIONS = [{
       { shield: true, walk: [[8, -59.6], [-10, -59.6]], stop: 3 },
       { shield: true, walk: [[42, -34], [42, -23]], stop: 3 },
       { shield: true, walk: [[-40, -48], [-40, -36]], stop: 3, not: 'easy' },
-      { walk: [[-10, -68], [2, -68]], stop: 4, only: 'hard' }],
+      { walk: [[-10, -68], [2, -68]], stop: 4, not: 'easy' }],
     dark: [
       { walk: [[-14, -59.6], [14, -59.6]], stop: 2 },
       { shield: true, walk: [[0, -40], [0, -56]], stop: 3 },
@@ -639,7 +640,7 @@ export const MISSIONS = [{
         { at: 3, guards: [{ rides: 4, walk: [[0, 0]] }] },
         { at: 9, guards: [{ rides: 5, walk: [[0, 0]] }] },
         { at: 18, say: [['Pip', 'Some of them know the stairs! Watch the doors!']], guards: [{ rides: 4, walk: [[0, 0]], route: UPSTAIRS(-1) }] },
-        { at: 28, guards: [{ rides: 5, walk: [[0, 0]], shield: true }, { rides: 4, walk: [[0, 0]], only: 'hard' }] },
+        { at: 28, guards: [{ rides: 5, walk: [[0, 0]], shield: true }, { rides: 4, walk: [[0, 0]], not: 'easy' }] },
         { at: 37, say: [['Pip', 'Halfway! It has drawings of everything in here!']], guards: [{ rides: 5, walk: [[0, 0]], route: UPSTAIRS(1) }, { rides: 4, walk: [[0, 0]], not: 'easy' }] },
         { at: 48, guards: [{ rides: 4, walk: [[0, 0]], shield: true, not: 'easy' }, { rides: 5, walk: [[0, 0]] }] },
         { at: 57, guards: [{ rides: 4, walk: [[0, 0]], route: UPSTAIRS(-1), not: 'easy' }, { rides: 5, walk: [[0, 0]], route: UPSTAIRS(1), only: 'hard' }] }] },
@@ -661,11 +662,11 @@ export const MISSIONS = [{
 
     { checkpoint: true, at: { x: 0, y: UP, z: -212, turn: 0 }, set: { gate: 1, crate: 1, exit: 1, path: true, cameras: true, power: NO_POWER, red: true, ride: BOTTOM } },
     { loud: true },
-    { say: [['Juno', 'And now up! Six robots between you and the sky. Look up, Wren!']] },
+    { say: [['Juno', 'And now up! There are robots all the way to the sky. Look up, Wren!']] },
     { along: WHOLE, task: 'Ride up to the roof', waves: [
       { along: BOTTOM + 2, guards: [LEDGE_POST(0, { door: 1 }), LEDGE_POST(1, { door: 1 }), LEDGE_POST(2, { door: 1, not: 'easy' })] },
       { along: BOTTOM + 59, guards: [LEDGE_POST(3, { door: 2 }), LEDGE_POST(4, { door: 2 }), LEDGE_POST(5, { door: 2, shield: true, not: 'easy' })] },
-      { along: BOTTOM + 103, guards: [LEDGE_POST(6), LEDGE_POST(7), LEDGE_POST(8, { only: 'hard' })] },
+      { along: BOTTOM + 103, guards: [LEDGE_POST(6), LEDGE_POST(7), LEDGE_POST(8, { shield: true, not: 'easy' })] },
       { along: BOTTOM + 128, say: [['Pip', 'I can see the sky on your camera! It\'s right there!']] }] },
     { calm: true },
     { go: { x: 0, y: UP + WHOLE - BOTTOM, z: -188 }, within: 4, sign: 'Roof', task: 'Look around' },

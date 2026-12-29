@@ -30,7 +30,7 @@ In 2150, a corrupted program called the Foreman takes over the mining robots on 
 | Button | Action |
 | --- | --- |
 | Left stick | Move (click to sprint, or hold breath while scoped) |
-| Right stick | Look around and aim |
+| Right stick | Look around and aim (click for night vision in Mission 5) |
 | Left trigger | Scope in |
 | Right trigger | Fire (hold it for the Pulse carbine) |
 | Left bumper | Previous weapon |
@@ -49,9 +49,10 @@ You can change the buttons in Settings, under Controls.
 | --- | --- | --- |
 | Surveyor | Sniper rifle, five shots | Everywhere |
 | Spark | Sidearm, ten shots | Practice range, Missions 1, 2 and 4 |
-| Pulse carbine | Keeps firing, but overheats | Practice range, Missions 2 and 3 |
+| Pulse carbine | Keeps firing, but overheats | Practice range, Missions 2, 3 and 5 |
 | Longbow | Heavy sniper rifle: one shot is enough, but slow and loud | Practice range, and Mission 3 |
 | Scatter blaster | Shotgun, best up close | Practice range, and Mission 4 |
+| Arc launcher | Lightning: stuns groups and rips off shields. Three shots, loads itself | Practice range, and Mission 5 |
  
 ## Saving
  
