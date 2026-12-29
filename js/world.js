@@ -11,6 +11,8 @@ import { makeCanyon } from './canyon.js';
 import { makeMountain } from './mountain.js';
 import { makeMine } from './mine.js';
 import { makePlant } from './plant.js';
+import { makeRoof } from './roof.js';
+import { loadWren } from './wren.js';
 import { makeRocks, makeDust } from './scenery.js';
 import { CAMP, PATH, nearest, onPath } from '../data/mountain.js';
 import * as MINE from '../data/mine.js';
@@ -254,8 +256,10 @@ export class World {
 
   // Building a place takes a moment, so it is only done the first time Wren goes there.
   has(name) { return !!this.places[name]; }
+  // The roof has Wren's own model in it, which has to be there first. After that nothing waits, so no picture is drawn halfway.
+  async loadRoof() { await loadWren(); this.places.leap ||= await makeRoof(); }
   go(name) {
-    const { look, map, ...rest } = PLACES[name];
+    const { look, map, ...rest } = PLACES[name] || this.places[name];
     useAir(look);                                    // must run before any material is made
     this.places[name] ||= makePlace({ look, map: map(look), ...rest });
     for (const key of Object.keys(this.places[this.name] || {})) delete this[key];

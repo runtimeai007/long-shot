@@ -6,7 +6,7 @@ import { addPlayer } from './player.mjs';
 await openGame();
 await addPlayer();
 const start = (level = 'normal') => page.evaluate(async (level) => { game.settings.set('level', level); await game.startMission(game.missions[4]); }, level);
-// Starts Mission 5 again at checkpoint n: 0 hill, 1 hall, 2 Arc launcher, 3 dark hall, 4 Pip's box, 5 platform, 6 lift
+// Starts Mission 5 again at checkpoint n: 0 hill, 1 hall, 2 Arc launcher, 3 dark hall, 4 Pip's box, 5 platform, 6 lift, 7 roof, 8 edge
 const jump = (n) => page.evaluate((n) => {
   const m = game.mission, index = m.data.steps.map((s, i) => (s.checkpoint ? i : -1)).filter((i) => i >= 0)[n], guns = n > 1 ? ['surveyor', 'carbine', 'arc'] : ['surveyor', 'carbine'];
   game.radio.clear(); game.arms.carried = guns;
@@ -139,14 +139,14 @@ if (part === 'ride') {
     // It waits at the first door until the robots there are broken and the switch is hit
     go(50, {}, () => plant.held); out.held = !!plant.held; out.locked = plant.lamps.doors[0].locked; go(25); const at = plant.along; out.waits = Math.abs(at - plant.doors[0].stop) < 0.6 && plant.speed === 0 && Math.abs(player.pos.y - 5) < 0.1; walkers.list.forEach((w) => { if (!w.dead) w.break?.(); }); calm(); go(0.5); out.unlocked = !plant.lamps.doors[0].locked;
     plant.lamps.doors[0].takeHit('out', plant.lamps.doors[0].center, 9); go(5); out.goes = plant.along > at + 2; out.bumps = bumps;
-    let least = 9; go(200, {}, () => { calm(); plant.lamps.doors.forEach((d) => { if (!d.dead && !d.locked && plant.held) d.takeHit('out', d.center, 9); }); least = Math.min(least, player.pos.y); return player.pos.y > 171; });
+    let least = 9; go(200, {}, () => { calm(); plant.lamps.doors.forEach((d) => { if (!d.dead && !d.locked && plant.held) d.takeHit('out', d.center, 9); }); least = Math.min(least, player.pos.y); out.high = Math.max(out.high || 0, plant.along); return game.world.name === 'leap'; });
     out.top = player.pos.y; out.least = least; out.along = plant.along; vitals.hit = real; return out;
   });
   check('the platform starts when she steps on it', r.riding, r);
   check('the door stays shut until the robots are broken', r.held && r.locked && r.unlocked && r.goes, r);
   check('it really waits there, and she stays on it', r.waits, r);
   check('low bars hit her when she does not duck', r.bumps > 0, r);
-  check('it brings her up to the roof and never drops her', r.top > 171 && r.least > 4.9, r);
+  check('it brings her up to the roof and never drops her', r.top > 179 && r.least > 4.9 && r.along > 277, r);
 }
 
 if (part === 'mission') {
@@ -160,7 +160,7 @@ if (part === 'mission') {
 
 if (part === 'coming-back') {
   await start('hard'); await lab(); const bad = [];
-  for (let n = 0; n < 7; n++) {
+  for (let n = 0; n < 9; n++) {
     const index = await jump(n), r = await page.evaluate(() => { const { mission, player, world, vitals } = game; go(1.5); return { index: mission.index, over: mission.over, y: player.pos.y - (world.floorAt ? world.floorAt(player.pos.x, player.pos.z, player.pos.y + 0.2) : 0), at: { ...player.pos }, health: vitals.health, guns: game.arms.carried.length }; });
     if (r.over || r.index < index || r.health < 100 || n < 5 && Math.abs(r.y) > 0.4) bad.push([n, r]);
   }

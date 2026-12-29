@@ -525,6 +525,22 @@ export class Sound {
     source.connect(shape).connect(this.windGain).connect(this.master);
     source.start();
   }
+  // ---------- The Leap ----------
+  footstep() { if (this.ready) { const t = this.ctx.currentTime; this.hiss(t, 0.16, 0.07, 'lowpass', 1500, 500); this.tone(t, 0.14, 0.08, 170, 110); } }
+  skid() { if (this.ready) { const t = this.ctx.currentTime; this.hiss(t, 0.4, 0.5, 'bandpass', 1900, 700); this.hiss(t + 0.55, 0.12, 0.3, 'highpass', 3000, 2200); } }
+  jump() { if (this.ready) { const t = this.ctx.currentTime; this.tone(t, 0.35, 0.18, 130, 60); this.hiss(t, 0.3, 0.12, 'lowpass', 1300, 300); this.hiss(t + 0.05, 0.22, 0.8, 'bandpass', 500, 1500); } }
+  // Fire that shoots out of the roof
+  jet(distance, pan) { if (this.ready) { const t = this.ctx.currentTime, loud = 0.5 / (1 + (distance / 9) ** 2); this.hiss(t, loud, 1.1, 'bandpass', 900, 420, pan); this.hiss(t, loud * 0.8, 0.9, 'lowpass', 260, 130, pan); } }
+  // She goes into the sea: a hard slap, deep water, and then only bubbles
+  plunge(soft = false) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime, k = soft ? 0.4 : 1;
+    this.windGain.gain.cancelScheduledValues(t); this.windGain.gain.setTargetAtTime(0, t, 0.04);
+    this.hiss(t, 1.0 * k, 0.5, 'highpass', 900, 500); this.hiss(t, 1.2 * k, 1.5, 'lowpass', 1600, 130); this.tone(t, 1.0 * k, 1.1, 78, 30);
+    this.hiss(t + 0.25, 0.6 * k, 2.6, 'lowpass', 300, 90);
+    for (let i = 0; i < 14; i++) { const at = t + 0.5 + i * 0.13 + Math.random() * 0.1, pitch = 260 + Math.random() * 420; this.tone(at, 0.07 * k * (1 - i / 18), 0.09, pitch, pitch * 1.7); }
+  }
+
   setWind(speed) {
     if (!this.ready) return;
     this.windGain.gain.setTargetAtTime(0.015 + speed * 0.014, this.ctx.currentTime, 0.5);

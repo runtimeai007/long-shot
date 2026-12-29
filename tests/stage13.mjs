@@ -1,0 +1,143 @@
+// Checks for step 4 of The Leap: the roof, the run to the edge, the jump and the fall, inside Mission 5.
+// node tests/stage13.mjs PART SHOTS, with PART: place, run, edge, fall, end, looks
+import { part, page, check, frames, shot, openGame, finish } from './harness.mjs';
+import { addPlayer } from './player.mjs';
+
+await openGame();
+await addPlayer();
+// Starts Mission 5 at checkpoint n: 7 is the lift house on the roof, 8 is the edge
+const start = (n = 7, level = 'normal') => page.evaluate(async ({ n, level }) => {
+  const data = game.missions[4], marks = data.steps.map((s, i) => (s.checkpoint ? i : -1)).filter((i) => i >= 0), at = data.steps[marks[n]].at;
+  await game.startMission(data, level); game.startMission(data, level, { index: marks[n], at, guns: ['surveyor', 'carbine', 'arc'], objective: 4, score: {}, zero: 100, zoomStep: 0 });
+  window.draw ||= game.graphics.draw; game.graphics.draw = () => {};
+  window.go = (s, actions = {}, each) => { for (let i = 0; i < s * 60 && game.input.playing; i++) { game.tick(1 / 60, { ...still, ...(typeof actions === 'function' ? actions() : actions) }); if (each?.()) return i / 60; } return s; };
+  window.put = (along, side = 0) => { const p = game.spot(along, side); game.player.place(p.x, game.world.groundAt(p.x, p.z), p.z, p.turn); };
+  game.spot = (await import('./data/roof.js')).spotAt;
+  // From the edge into the jump. at: seconds in the air
+  window.leap = (at = 0, press = true) => { game.robots.clear(); game.player.place(1, 180.25, 12, Math.PI); game.mission.index = data.steps.findIndex((s) => s.jump) - 1; game.mission.next(); if (press) go(30, () => ({ jump: game.jump.asked === 'jump' }), () => game.jump.phase === 'air' && game.jump.time >= at); };
+}, { n, level });
+
+if (part === 'place') {
+  await start();
+  check('the roof is ready when the mission starts', await page.evaluate(() => game.world.name === 'leap' && game.input.playing && Math.abs(game.player.pos.y - 179.95) < 0.05));
+  const costs = await page.evaluate(() => {
+    const { world, graphics: g, camera, input, jump } = game, info = g.renderer.info, out = {}; input.playing = false; info.autoReset = false;
+    const cost = (name) => { info.reset(); world.update(1 / 60, camera, game.wind, 720); world.before(g.renderer, camera); const mirror = [info.render.triangles, info.render.calls]; draw.call(g); draw.call(g); const both = info.render.triangles; info.reset(); world.before(g.renderer, camera); draw.call(g); out[name] = [info.render.triangles, info.render.calls, mirror, both]; };
+    const look = (name, a, b) => { camera.up.set(0, 1, 0); camera.position.set(...a); camera.lookAt(...b); camera.updateMatrixWorld(true); cost(name); };
+    look('lift', [-74, 181.6, -82], [0, 180, -80]); look('corner', [-14, 181.6, -80], [0, 180, 0]); look('back', [0, 182, 20], [0, 181, -60]); look('sea', [-72, 46, 190], [20, 104, 0]);
+    input.playing = true; for (const t of [0.5, 2.2, 6, 9, 13]) { leap(t); camera.fov = jump.view(); camera.updateProjectionMatrix(); cost('air ' + t); jump.stop(); }
+    return out;
+  });
+  const list = Object.entries(costs);
+  check('every view stays under 300,000 triangles, with the mirror in the sea', list.every(([, c]) => c[0] < 300000), costs);
+  check('and under 220 draw calls', list.every(([, c]) => c[1] < 220), costs);
+  console.log('      ' + list.map(([n, c]) => `${n} ${Math.round(c[0] / 1000)}k/${c[1]}`).join('  '));
+}
+
+if (part === 'run') {
+  await start();
+  const r = await page.evaluate(() => {
+    const { player, world, vitals, walkers, robots } = game, out = {}, calm = () => robots.clear(), hits = []; const real = vitals.hit.bind(vitals); vitals.hit = (n) => { hits.push(n); };
+    const right = () => { const n = world.along(player.pos); return n; };
+    out.shut = !!player.hits(-71.1, 179.96, -82); go(3); out.open = !player.hits(-71.1, 179.96, -82);
+    // Pipes have to be jumped over, ducts need ducking, walls stop her
+    const run = (from, side, seconds, more = {}) => { put(from, side); player.tilt = 0; if (player.crouching) go(0.05, { crouch: true }); if (more.low) go(0.05, { crouch: true }); go(seconds, { moveY: -1, sprint: !more.low, jump: false }, () => { calm(); if (more.hop && right() > more.hop) { more.hop = 0; go(0.02, { moveY: -1, sprint: true, jump: true }); } }); return +right().toFixed(1); };
+    out.pipe = run(12, 5, 2); out.hopped = run(12, 5, 2, { hop: 15.4 }); out.duct = run(33, 0.5, 2); out.ducked = run(33, 0.5, 2.5, { low: true }); if (player.crouching) go(0.05, { crouch: true }); out.wall = run(24, -4, 1);
+    // She stays on the roof, also in the corners
+    out.off = 0; for (let a = 4; a < 150; a += 3) for (const s of [-30, 30]) { put(a, s); go(0.05); const { x, y, z } = player.pos; if (y < 179.9 || Math.abs(world.onPath(x, z) ? 0 : 1)) out.off++; }
+    // Fire hurts, blue does not
+    calm(); hits.length = 0; put(31.5, 0); go(4, {}, calm); out.jet = hits.length; hits.length = 0; world.fire.on = false; put(63, 0); go(3, {}, () => { calm(); world.fire.on = false; }); out.safe = hits.length;
+    vitals.hit = real; return out;
+  });
+  check('the door of the lift opens', r.shut && r.open, r);
+  check('a pipe stops her until she jumps', r.pipe < 17 && r.hopped > 18.5, r);
+  check('a duct stops her until she ducks', r.duct < 36.5 && r.ducked > 37.5, r);
+  check('a wall is a wall', r.wall < 27, r);
+  check('she cannot fall off or leave the way', r.off === 0, r);
+  check('orange fire hurts, and beside it she is safe', r.jet >= 1 && r.safe === 0, r);
+  // The explosions come after her, and they can catch her
+  await start();
+  const f = await page.evaluate(() => {
+    const { world, robots, mission, player } = game, out = {}; let blasts = 0; const old = world.on.blast; world.on.blast = (at) => { blasts++; old(at); };
+    go(2, {}, () => robots.clear()); out.before = world.fire.on; put(8); go(6, {}, () => robots.clear()); out.at = world.fire.at; out.blasts = blasts; const s = go(40, {}, () => { robots.clear(); return mission.over; }); out.caught = s; world.on.blast = old; return out;
+  });
+  check('explosions start when she runs, and come closer', !f.before && f.at > 2 && f.blasts > 8, f);
+  check('standing still in the fire is not a good idea', f.caught > 1 && f.caught < 20, f);
+  // And the whole run
+  await start();
+  const run = await page.evaluate(() => { let r, tries = 0; do { r = play({ skill: 0.9, speed: 1.2, seconds: 200, seed: 5 + tries * 7, until: () => game.jump.on }); if (game.jump.on) break; document.getElementById('btn-retry').click(); } while (++tries < 4); return { tries, t: r.t, on: game.jump.on, robots: game.robots.list.length }; });
+  check('the whole roof can be run, and the jump starts at its end', run.on, run);
+}
+
+if (part === 'edge') {
+  await start(8);
+  const r = await page.evaluate(() => {
+    const { jump, wren } = { ...game, wren: game.world.places.leap.wren }, { camera } = game, out = {}; leap(0, false); out.phase = jump.phase; let biggest = 0, last = null; const v = camera.position.clone();
+    game.player.placeCamera(0, { up: 0, side: 0 });
+    go(6, {}, () => { jump.view(); if (last) biggest = Math.max(biggest, camera.position.distanceTo(last)); last = camera.position.clone(); return jump.asked === 'jump'; });
+    out.step = biggest; out.asked = jump.asked; out.seen = wren.whole.visible; out.guards = jump.guards.filter((g) => g.model.visible).length; out.alone = game.robots.list.length;
+    go(12); out.waits = jump.phase; go(0.02, { jump: true }); out.jumped = jump.phase; void v; return out;
+  });
+  check('she runs to the edge and waits there for the button', r.phase === 'run' && r.asked === 'jump' && r.waits === 'edge', r);
+  check('the camera never makes a cut on the way out of her eyes', r.step < 0.35, r);
+  check('she is seen, and robots come after her that cannot shoot', r.seen && r.guards === 5 && r.alone === 0, r);
+  check('a press of A makes her jump', r.jumped === 'air', r);
+  check('the button is asked for on the screen', await page.evaluate(async () => { game.input.device = 'pad'; game.jump.stop(); leap(0, false); go(5, {}, () => game.jump.asked === 'jump'); await new Promise((ok) => setTimeout(ok, 400)); const el = document.getElementById('ask'); return el.textContent.includes('Jump') && getComputedStyle(el).display !== 'none'; }));
+}
+
+if (part === 'fall') {
+  await start(8);
+  const r = await page.evaluate(async () => {
+    const { jump, camera } = game, { solids } = game.world, wren = game.world.places.leap.wren, out = { step: 0, turn: 0, inWall: 0, hidden: 0, small: [], near: 99 }, path = []; const { AIR_TIME } = await import('./data/roof.js');
+    leap(0); let last = null, q = null; const names = new Set(), real = jump.acting.show.bind(jump.acting); jump.acting.show = (n, ...a) => { names.add(n); return real(n, ...a); };
+    go(20, {}, () => {
+      if (jump.phase !== 'air') return true;
+      camera.fov = jump.view(); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+      const { x, y, z } = camera.position, hip = jump.hip, moved = camera.position.clone().sub(hip);
+      if (last) { out.step = Math.max(out.step, moved.distanceTo(last)); out.turn = Math.max(out.turn, camera.quaternion.angleTo(q)); }
+      last = moved; q = camera.quaternion.clone(); path.push(jump.acting.place.y);
+      // Not inside the factory: the tower, the wall, or anything solid
+      if (Math.abs(x) < 9 && z < 25.4 && y < 180.2 || z < 0.5 && y < 179.9 || solids.some((b) => x > b.min.x && x < b.max.x && y > b.min.y && y < b.max.y && z > b.min.z && z < b.max.z)) out.inWall++;
+      // Her middle is in the picture, and she is not tiny
+      const p = hip.clone().project(camera); if (Math.abs(p.x) > 0.75 || Math.abs(p.y) > 0.72 || p.z > 1) out.hidden++;
+      const share = 1.7 / (2 * Math.tan(camera.fov * Math.PI / 360) * moved.length()); if (share < 0.2) out.small.push([+jump.time.toFixed(1), +share.toFixed(2)]);
+      out.near = Math.min(out.near, moved.length());
+    });
+    out.phase = jump.phase; out.seconds = +(path.length / 60).toFixed(1); out.end = path.at(-1); out.long = AIR_TIME; out.names = [...names].join(' '); out.falls = path.every((y, i) => !i || y <= path[i - 1] + 1e-6); return out;
+  });
+  check('she jumps, flips, falls, turns and dives', ['leap', 'flip', 'drop', 'fall', 'turn', 'dive'].every((n) => r.names.includes(n)), r);
+  check('the fall is long and ends in the sea', r.seconds > 13 && r.end < 1.5 && r.falls && r.phase === 'gone', r);
+  check('one camera move without a cut', r.step < 0.2 && r.turn < 0.12, r);
+  check('the camera never goes through a wall', r.inWall === 0, r);
+  check('she is always in the picture and never tiny', r.hidden === 0 && r.small.length === 0, r);
+}
+
+if (part === 'end') {
+  await start(8);
+  const r = await page.evaluate(() => {
+    const { jump, progress } = game, out = {}; out.before = progress.mission('night-shift').done; leap(0);
+    // The first time, holding A does nothing
+    go(3, { boost: true }); out.first = [jump.phase, jump.asked]; go(14, {}, () => jump.phase === 'gone'); out.screen = game.ui.screen; go(6, {}, () => game.ui.screen === 'end'); out.after = game.ui.screen; out.stamp = document.getElementById('end-stamp').textContent; out.done = progress.mission('night-shift').done; out.on = jump.on; return out;
+  });
+  check('Mission Complete only comes after the splash', !r.before && r.screen !== 'end' && r.after === 'end' && /Complete/.test(r.stamp) && r.done && !r.on, r);
+  check('the first time it cannot be skipped', r.first[0] === 'air' && r.first[1] === '', r);
+  await page.waitForTimeout(3000); await page.evaluate(() => { game.graphics.draw = draw; }); await frames(3); await shot('s13-end');
+  check('the page after it is not dark', await page.evaluate(() => +getComputedStyle(document.getElementById('curtain')).opacity < 0.05));
+  await start(8);
+  const s = await page.evaluate(() => { const { jump } = game, out = {}; leap(1); go(0.1); out.asked = jump.asked; go(0.5, { boost: true }); go(0.1); out.short = jump.phase; const t = go(3, { boost: true }, () => jump.phase === 'gone'); out.t = t; go(4, {}, () => game.ui.screen === 'end'); out.screen = game.ui.screen; return out; });
+  check('later, holding A skips it', s.asked === 'skip' && s.short === 'air' && s.t < 1.3 && s.screen === 'end', s);
+  // Leaving in the middle puts everything back
+  await start(8);
+  const q = await page.evaluate(async () => { leap(5); await game.startMission(game.missions[4], 'normal'); go(0.5); const { leap: roof } = game.world.places; return { name: game.world.name, on: game.jump.on, body: document.body.className, film: roof.film, up: game.camera.up.toArray(), guards: game.jump.guards.length }; });
+  check('starting again in the middle of the jump leaves nothing behind', q.name === 'factory' && !q.on && !/leaping|flying/.test(q.body) && !q.film && q.up[1] === 1 && q.guards === 0, q);
+}
+
+if (part === 'looks') {
+  for (const level of ['low', 'high']) {
+    await page.evaluate((level) => { game.settings.set('graphics', level); }, level);
+    await start(8); await page.evaluate(() => { game.graphics.draw = draw; });
+    await page.evaluate(() => { leap(6.4); window.held = game.tick; game.input.playing = false; }); await frames(4); await shot('s13-fall-' + level);
+    check('the fall is drawn on ' + level, await page.evaluate(() => game.jump.phase === 'air'));
+  }
+}
+await finish();

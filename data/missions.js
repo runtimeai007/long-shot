@@ -35,6 +35,9 @@
 // copies      stay in the control room for this many seconds
 // exit        the door behind the control room opens. rides: the platform starts
 // along       wait until the platform has gone this far, in meters
+// curtain     1 makes the picture dark, 0 shows it again. move: goes on in another place, at this spot. lift: its door opens
+// fire        explosions come after Wren along the roof (numbers in data/roof.js). A wave there can come at so many meters: way
+// jump        The Leap: what is said at the edge and in the air
 // loud        from here on it does not matter if Wren is seen
 //
 // Any step with a task can have waves of robots and lines on the radio. They come at a second (at), or when
@@ -65,6 +68,7 @@ import { FIRING_LINE } from './range.js';
 import { BRIDGE_VIEW, CLIFF, CRATE, LAST_STOP, START, WINCH } from './canyon.js';
 import { CAMP, CASE, LEDGE, PANEL, PLUG, POSTS } from './mountain.js';
 import { BOTTOM, CASE as CASE_ARC, DESK, HILL, POSTS as LEDGES, UP, UPSTAIRS, WHOLE } from './plant.js';
+import { FROM_EDGE, FROM_LIFT, spotAt, TOWER } from './roof.js';
 import { CASE as SCATTER, PARK, PUMPS, RACE, STEP_OUT } from './mine.js';
 
 const line = { ...FIRING_LINE, turn: -Math.PI / 2 };
@@ -72,6 +76,9 @@ const BEACON = { x: 0, z: -16 };
 // Mission 5: robots on ledges along the way out, the way up to the control room, and the factory without power
 const POST = (i, more = {}) => ({ post: true, hunts: true, y: LEDGES.tunnel[i][1], walk: [[LEDGES.tunnel[i][0], LEDGES.tunnel[i][2]]], ...more });
 const LEDGE_POST = (i, more = {}) => ({ post: true, hunts: true, y: LEDGES.shaft[i][1], walk: [[LEDGES.shaft[i][0], LEDGES.shaft[i][2]]], ...more });
+// On the roof: a walker that comes from beside the way, so many meters along it
+const ROOF_GUARD = (at, side, more = {}) => { const { x, z } = spotAt(at, side); return { hunts: true, walk: [[x, z]], ...more }; };
+const ROOF_SCOUT = (at, side, more = {}) => { const { x, z } = spotAt(at, side), far = spotAt(at, side * 7); return { from: [far.x, 30, far.z], around: [x, 6, z], roam: [6, 1.5, 6], armed: true, ...more }; };
 const NO_POWER = { west: false, east: false, north: false };
 const WEST = Math.PI / 2, EAST = -Math.PI / 2;     // which way Wren looks at a checkpoint
 // The escape in Mission 4: how fast the storm comes, and how many bikes may chase the buggy at once
@@ -552,10 +559,11 @@ export const MISSIONS = [{
   number: 5,
   title: 'Night Shift',
   briefing: 'Pip\'s map leads to a factory. The Foreman builds its robots there, all night long. Sneak in and turn off the lights!',
-  objectives: ['Make a dark path', 'Cut the power', 'Steal the plans', 'Get out'],
+  objectives: ['Make a dark path', 'Cut the power', 'Steal the plans', 'Get out', 'Reach the edge'],
   bonus: 'No alarm before you have the plans',
   star: 'alarms',
   place: 'factory',
+  more: ['leap'],                // the roof, which is a place of its own
   intro: { place: 'The factory', note: 'Somewhere on Pip\'s map', say: [
     ['Pip', 'There it is, on my map. A big square with a skull on it. I drew the skull.'],
     ['Juno', 'So that\'s where they come from. It builds them all night, and nobody ever turned it off. Until now.']],
@@ -564,7 +572,7 @@ export const MISSIONS = [{
   quiet: true,                   // the Surveyor is muffled
   sight: 0.8,                    // at night the walkers do not see as far
   walkers: { normal: { atOnce: 3, climbers: 2, aimTime: 0.95, boltDamage: 12.5 }, hard: { atOnce: 4, climbers: 3, aimTime: 0.85 } },   // tougher here than in the other missions
-  ending: 'You have the plans, and they show where the Foreman hides. But the stairs are gone. Next stop: the edge of the roof.',
+  ending: 'You have the plans, and they show where the Foreman hides. And you jumped off his roof to get them. Next stop: the sea.',
   guns: ['surveyor', 'carbine'],
   gives: 'arc',
   wind: 0,
@@ -663,14 +671,35 @@ export const MISSIONS = [{
     { checkpoint: true, at: { x: 0, y: UP, z: -212, turn: 0 }, set: { gate: 1, crate: 1, exit: 1, path: true, cameras: true, power: NO_POWER, red: true, ride: BOTTOM } },
     { loud: true },
     { say: [['Juno', 'And now up! There are robots all the way to the sky. Look up, Wren!']] },
-    { along: WHOLE, task: 'Ride up to the roof', waves: [
+    { along: WHOLE - 10, task: 'Ride up to the roof', waves: [
       { along: BOTTOM + 2, guards: [LEDGE_POST(0, { door: 1 }), LEDGE_POST(1, { door: 1 }), LEDGE_POST(2, { door: 1, not: 'easy' })] },
       { along: BOTTOM + 59, guards: [LEDGE_POST(3, { door: 2 }), LEDGE_POST(4, { door: 2 }), LEDGE_POST(5, { door: 2, shield: true, not: 'easy' })] },
       { along: BOTTOM + 103, guards: [LEDGE_POST(6), LEDGE_POST(7), LEDGE_POST(8, { shield: true, not: 'easy' })] },
       { along: BOTTOM + 128, say: [['Pip', 'I can see the sky on your camera! It\'s right there!']] }] },
+
+    // Just below the roof it gets dark, and the lift comes out on the real roof
     { calm: true },
-    { go: { x: 0, y: UP + WHOLE - BOTTOM, z: -188 }, within: 4, sign: 'Roof', task: 'Look around' },
+    { curtain: 1 },
+    { move: 'leap', at: FROM_LIFT },
+    { objective: 4 },
+    { checkpoint: true, at: FROM_LIFT, set: { place: 'leap' } },
+    { loud: true },
+    { curtain: 0 },
+    { lift: true },
+    { card: ['The roof', '180 meters up'] },
     { say: [['Foreman', 'The stairs are gone. The lift is gone. There is no way down, Marksman.'],
-            ['Pip', 'Um. Wren? There is one way down. But you won\'t like it.']], wait: true },
+            ['Pip', 'Um. Wren? There is one way down. But you won\'t like it.']] },
+    { go: { x: 0, y: TOWER.high, z: -24 }, within: 8.4, sign: 'The edge', high: 3, task: 'Run to the edge', fire: true, pad: 'Click [L] Sprint! Blue is safe, orange burns', keys: '[Shift] Sprint! Blue is safe, orange burns', waves: [
+      { way: 9, say: [['Juno', 'He\'s blowing up his own roof! Run, Wren! Follow the blue lights!']] },
+      { way: 14, scouts: [ROOF_SCOUT(46, -9), ROOF_SCOUT(52, 10, { not: 'easy' })] },
+      { way: 34, guards: [ROOF_GUARD(60, 10)] },
+      { way: 58, guards: [ROOF_GUARD(92, -9), ROOF_GUARD(96, 9, { not: 'easy' })], scouts: [ROOF_SCOUT(100, 8, { only: 'hard' })] }] },
+    { checkpoint: true, at: FROM_EDGE, set: { place: 'leap', edge: true } },
+    { loud: true },
+    { say: [['Pip', 'I can see the edge! And behind the edge I can see... nothing!']] },
+    { go: { x: 0, y: TOWER.high, z: 17.5 }, within: 8.6, sign: 'The edge', high: 1.6, task: 'Go to the edge', waves: [
+      { at: 0.1, guards: [ROOF_GUARD(98, -5), ROOF_GUARD(98, 5), ROOF_GUARD(92, 0, { not: 'easy' })] }] },
+    { jump: { edge: { say: [['Foreman', 'This is the end of my roof, Marksman. Give me the plans.'], ['Pip', 'It\'s only water down there. Very, very, VERY far down.']] },
+        air: { say: [['Pip', 'She jumped! Juno! She really JUMPED!']] } } },
   ],
 }];

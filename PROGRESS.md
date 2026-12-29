@@ -2,9 +2,9 @@
 
 ## Now
 
-Missions 1 to 4 are tested and merged. **Mission 5, Night Shift, is built up to the roof** (step 3 of The Leap) and waits for the player's test. He approved Wren's moves and wanted a backflip, which is in: after the jump off the roof, before the long fall. **The roof run and the jump (step 4) start when he says Mission 5 is good.**
+Missions 1 to 4 are tested and merged. **Mission 5, Night Shift, now goes on over the roof and ends with the jump** (steps 3 and 4 of The Leap). Both wait for the player's test. He asked for the jump inside the mission, not on a page of its own. After the splash the mission is over for now. **The water (step 5) starts when he says the jump is good.**
 
-To see her live, open `wren.html` in the game folder, the same way as the game. Left and right change the move, Space or A stops it, B or Y shows her as a black shape, the mouse or right stick looks around. The pictures are in `leap.html`: 1 to 6 or the d-pad changes the picture, G or Y the graphics.
+`wren.html` (her moves) and `leap.html` (test pictures) are only for building. He does not need them.
 
 ## Done
 
@@ -146,8 +146,20 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - **Arc launcher:** stuns every robot close to the hit, drops shields, blinds cameras. Three shots, and it loads itself. Also on the practice range and the workbench.
 - **Star:** no alarm before the plans. 47 steps, seven checkpoints, never endless robots.
 
+**Step 4 of The Leap: roof run, jump and fall.** Built on 2026-12-29. Not tested by the player yet.
+
+- **The way there:** just below the roof it gets dark for a moment, and the lift opens on the real roof, 180 m up.
+- **Roof run:** 155 m to the edge. Blue lamps show the way. Pipes to jump over, air ducts to duck under, walls to go around, jets of fire that go on and off. The Foreman blows up his roof behind Wren, and the explosions catch her when she is too slow. Walkers and scouts come from the sides, and never endlessly.
+- **The edge:** the camera leaves her eyes and moves behind her without a cut. She runs, slides to a stop and looks down. Then: press A.
+- **The jump:** 14.4 seconds. Leap, backflip, long fall as in picture 2b, turn, dive, splash. One camera move. Robots run to the edge and look down. Wren is always at least a fifth of the picture high.
+- The first time it can only be paused. After the mission is done once, holding A skips it.
+- Two new checkpoints: in the lift on the roof, and before the edge. Five new radio lines.
+- Fixed on the way: robots that were in the factory and then in another place lost the light of the lamps when they came back.
+
 ## Not confirmed yet
 
+- The roof and the jump: how they feel, all new sounds (wind, steps, fire, splash; made by code) and the speed on his computer.
+- The roof by pretend players, from the lift to the splash: a decent one gets through on Normal in about six of ten tries, an expert always. On Hard an expert needs about two tries.
 - Mission 5: everything about how it feels, if it is too dark on his screen, all new sounds (made by code), and the speed on his computer.
 - Mission 5 by pretend players: a beginner finishes Easy without failing, a decent one Normal with zero to three fails, an expert Hard with zero to two. A decent one fails Hard three times or more. 6 to 11 minutes. They know the way, so a real player needs longer.
 
@@ -170,7 +182,7 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 
 **The Leap (end of Mission 5).** Approved on 28 December 2026. He approves each step before the next one starts.
 
-- **Steps:** 1 test pictures (done, he picked fall 2b), 2 finish Wren (done, with a backflip), 3 Mission 5 up to the roof (built, waiting for him), 4 roof run, jump and fall, 5 water, 6 ending with music and voices, 7 polish.
+- **Steps:** 1 test pictures (done, he picked fall 2b), 2 finish Wren (done, with a backflip), 3 Mission 5 up to the roof (built, waiting for him), 4 roof run, jump and fall (built, waiting for him), 5 water, 6 ending with music and voices, 7 polish.
 - **What happens:** Wren runs over the roof (he plays), stops at the edge, press A, jump, backflip, long fall, silence, splash, swim up, come up in front of the factory. Pip: "You made it." Wren: "Got the plans, didn't I?" Fade to black, and only then Mission Complete.
 - **Rules:** one camera move without visible cuts from the jump until she comes up. Orange is danger, blue is free. The roof is 180 m high. The robots stop at the edge and look down. Her path is calculated, not physics.
 - The first time it can be paused but not skipped. Later, holding A skips it. Checkpoints are before the roof and at the edge.
@@ -182,7 +194,7 @@ Later: choosing Wren's look and a call sign, more workbench slots, more natural 
 
 ## Notes for Claude Code
 
-- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices), `node tests/stage2.mjs PART` (scope, shooting, reload, extras), `node tests/stage3.mjs PART` (place, missing), `node tests/stage4.mjs PART` (mission, failing, robots, screens) `node tests/stage5.mjs PART` (saving, damaged, bench, sidearm, buttons) `node tests/stage6.mjs PART` (carbine, scatter, hands, ranks) `node tests/stage7.mjs PART` (place, robots, mission, coming-back) `node tests/stage8.mjs PART` (place, walkers, alarm, longbow, mission, coming-back) and `node tests/stage9.mjs PART` (starts, place, driving, bikes, yard, mission, coming-back). `node tests/stage10.mjs PART` (low, medium, high) checks The Leap's pictures, `node tests/stage11.mjs PART` (moves, routine) checks Wren's moves, `node tests/stage12.mjs PART` (place, dark, arc, shields, robots, ride, mission, coming-back) checks Mission 5. `node tests/balance.mjs LEVEL MISSION SKILL` shows how hard a mission is. Run the checks after a change, up to four browser parts at a time.
+- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices), `node tests/stage2.mjs PART` (scope, shooting, reload, extras), `node tests/stage3.mjs PART` (place, missing), `node tests/stage4.mjs PART` (mission, failing, robots, screens) `node tests/stage5.mjs PART` (saving, damaged, bench, sidearm, buttons) `node tests/stage6.mjs PART` (carbine, scatter, hands, ranks) `node tests/stage7.mjs PART` (place, robots, mission, coming-back) `node tests/stage8.mjs PART` (place, walkers, alarm, longbow, mission, coming-back) and `node tests/stage9.mjs PART` (starts, place, driving, bikes, yard, mission, coming-back). `node tests/stage10.mjs PART` (low, medium, high) checks The Leap's pictures, `node tests/stage11.mjs PART` (moves, routine) checks Wren's moves, `node tests/stage12.mjs PART` (place, dark, arc, shields, robots, ride, mission, coming-back) checks Mission 5, `node tests/stage13.mjs PART` (place, run, edge, fall, end, looks) checks its roof and the jump. `node tests/balance.mjs LEVEL MISSION SKILL` shows how hard a mission is. Run the checks after a change, up to four browser parts at a time.
 - Gun feel is in `data/weapons.js`. Its `moves` list times every hand step, and the animation, sound and rumble follow it.
 - Other numbers: targets are in `data/range.js`, graphics are in `data/graphics.js`. "100%" graphics is capped at 1080p to protect the target PC on larger screens.
 - `js/world.js` puts the place together from `sky.js`, `terrain.js`, `outpost.js` and `scenery.js`. Colors and light are in `data/looks.js`. Keep the shooting lane clear and list solid things in `solids` and rocks in `rocks`, so bullets can hit them.
@@ -223,7 +235,8 @@ Later: choosing Wren's look and a call sign, more workbench slots, more natural 
 - Do not start Wren exactly on a line of the ground grid while she looks straight ahead: on the test computer the ground lost its texture there.
 - When a pretend player does badly, first check that it can play that part at all. It once held its fire while bikes ran it over.
 - A pretend driver that steers perfectly while it looks back hides problems. Real people cannot see the road while they aim behind them.
-- The Leap: pictures, cameras, light and Wren's poses are in `data/leap.js`. `js/leap.js` puts the stage together from `factory.js`, `water.js`, `mist.js`, `wren.js` and `deep.js` (under water, its own scene). `leap.html` shows it. None of it is in the game yet.
+- The Leap: pictures, cameras, light and Wren's poses are in `data/leap.js`. `js/leap.js` puts the stage together from `factory.js`, `water.js`, `mist.js`, `wren.js` and `deep.js` (under water, its own scene). `leap.html` shows it. In the game, `js/roof.js` turns the stage into a place to play in, and `js/jump.js` runs the jump and its camera. All numbers for both are in `data/roof.js`: the way, what stands on it, the fire, the path of the fall, the camera and the lamps.
+- A mission can use more places (`more` in `data/missions.js`). They are made while the mission loads. The steps `curtain` and `move` go from one to the next.
 - Wren's moves are in `data/wren-moves.js`: a few poses with times for each move. `js/wren-moves.js` fills in between them, keeps her feet on the ground and blends one move into the next. A move only depends on the time, so any moment can be looked at again. `wren.html` shows them.
 - Wren's outside model is `assets/wren/wren.glb`, made by `tools/make-wren.py`, which explains what it needs. Her scarf and coat tails are cloth in `js/wren.js`, not part of the file.
 - `js/sky.js` and `js/atmosphere.js` have a few extra settings for The Leap. Without them the older places look the same as before.

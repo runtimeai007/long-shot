@@ -138,6 +138,10 @@ kbd[data-key="Y"] { background: linear-gradient(#dba63a, #8f6410); border-radius
 @keyframes card-in { from { transform: translateX(-3rem); letter-spacing: 0.12em; } }
 #skip { display: none; position: fixed; right: 2.4rem; bottom: 3.6vh; font: 1.35rem var(--stencil); color: #cfc7b2; }
 .flying #skip { display: block; }
+#curtain { position: fixed; inset: 0; opacity: 0; pointer-events: none; }
+#ask { display: none; position: fixed; left: 50%; bottom: 24vh; transform: translateX(-50%); font: 3.2rem var(--stencil); color: #fff6e2; text-shadow: 0 0.15rem 0.7rem rgba(0, 0, 0, 0.85); }
+.leaping #ask { display: block; }
+.leaping #mouse-hint, .leaping #markers { display: none; }
 .flying #subtitle { bottom: 2.4vh; }
 
 #hud-heat { position: fixed; right: 2.2rem; bottom: 5.4rem; width: 22.6rem; display: flex; align-items: center; gap: 0.7rem; font: 1.1rem var(--stencil); text-shadow: 0 0.1rem 0.2rem #000; }

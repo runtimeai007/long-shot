@@ -2,6 +2,7 @@
 import { Vector3 } from 'three';
 import { LEVELS } from '../data/enemies.js';
 import { RIDE, ROOM, UP, WHOLE } from '../data/plant.js';
+import { FIRE } from '../data/roof.js';
 
 const NEW_SCORE = { time: 0, shots: 0, misses: 0, longest: 0, scouts: 0, eyes: 0, rollers: 0, hurt: 0, low: 100, walkers: 0, packs: 0, spotted: 0, bikes: 0, boxes: 0, alarms: 0 };
 const BOX = 2.4, OPENING = 0.7;                       // how close to an ammo box, and seconds to open it
@@ -11,7 +12,7 @@ export class Mission {
   constructor(data, game) {
     this.data = data;
     this.game = game;
-    this.on = { card() {}, box() {}, stones() {}, checkpoint() {}, give() {}, done() {}, failed() {}, stepDone() {}, tooSlow() {}, save() {}, dark() {} };
+    this.on = { card() {}, box() {}, stones() {}, checkpoint() {}, give() {}, done() {}, failed() {}, stepDone() {}, tooSlow() {}, save() {}, dark() {}, place() {}, curtain() {}, burn() {}, jump() {} };
     this.score = { ...NEW_SCORE };
     this.objective = 0;
     this.saved = null;
@@ -62,6 +63,10 @@ export class Mission {
     if (step.red) game.world.plant.alarm(true);      // red lamps, and the belts run again
     if (step.exit) game.world.setExit(1);
     if (step.rides) game.world.plant.ride();
+    if (step.curtain !== undefined) this.on.curtain(step.curtain);
+    if (step.move) { this.on.place(step.move); game.world.reset(step.set); this.placeWren(step.at); }
+    if (step.lift) game.world.openLift();
+    if (step.jump) this.on.jump(step.jump);
     if (step.storm) game.world.storm.set(step.storm);
     if (step.wind !== undefined) game.wind.strength = this.windOf(step.wind);
     if (step.pump !== undefined) game.world.usePump(step.pump);
@@ -103,7 +108,7 @@ export class Mission {
   // Waves come after a number of seconds, or when the convoy or the buggy gets to a place (x).
   sendWaves(step) {
     for (const wave of [...(step.waves || []), ...(step.lines || [])]) {
-      if (this.sent.has(wave) || (wave.along !== undefined ? this.game.world.plant.along < wave.along : wave.x === undefined ? this.time < wave.at : !this.passed(wave.x))) continue;
+      if (this.sent.has(wave) || (wave.along !== undefined ? this.game.world.plant.along < wave.along : wave.way !== undefined ? this.game.world.along(this.game.player.pos) < wave.way : wave.x === undefined ? this.time < wave.at : !this.passed(wave.x))) continue;
       this.sent.add(wave);
       this.send(wave);
       if (wave.storm) this.game.world.storm.set(wave.storm);
@@ -144,6 +149,8 @@ export class Mission {
     game.arms.carry({ ...this.data.spare, ...saved.spare });
     game.wind.strength = this.windOf(this.data.steps[saved.index].wind ?? this.data.wind);
     const { set } = this.data.steps[saved.index];
+    this.on.curtain(0);
+    this.on.place(set?.place || this.data.place);
     game.world.reset(set);
     this.sendPatrols(set?.patrols || []);
     if (saved.guns) game.arms.carried = saved.guns.filter((id) => game.arms.list[id]);
@@ -219,6 +226,7 @@ export class Mission {
     this.sendWaves(step);
     this.openBox(dt, actions);
     if (step.flee) this.flee(step.flee[game.level], dt);
+    if (step.fire) this.burning(dt);
     if (this.over || !this.finished(step, dt, actions)) return;
     if (step.task) this.on.stepDone();
     this.next();
@@ -244,8 +252,19 @@ export class Mission {
     if (this.stones <= 0) { this.stones = 0.45; this.on.stones(); }
   }
 
+  // Explosions come along the roof, behind her. In between them it burns.
+  burning(dt) {
+    const { world, player, level } = this.game, along = world.along(player.pos);
+    if (along > FIRE.from) world.burnAfter(FIRE.speed[level]);
+    if (!world.fire.on) return;
+    this.burnt = along < world.fire.at ? (this.burnt ?? 0) - dt : 0;
+    if (this.burnt < 0) { this.burnt = 0.5; this.on.burn(FIRE.damage[level]); }
+  }
+
   finished(step, dt, actions) {
     const { game } = this;
+    if (step.curtain) return this.time > 0.8;        // until it is dark
+    if (step.jump) return !!this.landed;
     if (step.plates) {
       if (this.drill) this.drill += dt;
       if (this.plates.size && step.limit && this.drill > step.limit[game.level]) {
@@ -356,6 +375,7 @@ export class Mission {
       else if (door && !door.dead) { view.task = 'Shoot the red switch'; view.markers.push({ kind: 'goal', label: 'Switch', point: door.center.clone().setY(door.center.y + 0.9) }); }
       else if (game.player.height > 1.4 && RIDE.bars.some((at) => at - plant.along > 0 && at - plant.along < 9)) view.hint = device === 'pad' ? '[B] Duck!' : '[C] Duck!';
     }
+    if (step.fire && game.world.fire.on) { const gap = game.world.along(game.player.pos) - game.world.fire.at; view.bars.push({ label: gap < 2 ? 'You are in the fire!' : `Fire ${Math.round(gap)} m behind`, share: Math.max(0, Math.min(1, gap / 45)), warn: gap < 14 }); }
     if (step.defend) view.bars.push({ label: step.bridge ? 'Bridge' : 'Power', share: this.time / step.defend });
     if (step.guard) view.bars.push({ label: step.guard, share: this.health / 100, warn: this.health < 40 });
     if (step.guard === 'Convoy') view.markers.push({ kind: 'friend', label: 'Convoy', point: game.world.convoy.middle.clone().setY(game.world.convoy.middle.y + 3.4) });
