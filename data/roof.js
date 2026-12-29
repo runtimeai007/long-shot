@@ -54,6 +54,8 @@ export const ROOF_ROBOTS = {
 export const AIR = [['leap', 1.5, 0.3], ['flip', 1.5, 0.2], ['drop', 2.2, 0.2], ['fall', 2.6, 0.2], ['turn', 4, 0.4], ['dive', 2.6, 0.4]];
 export const AIR_TIME = AIR.reduce((sum, [, long]) => sum + long, 0);
 export const OFF_AT = 0.72;                               // her foot leaves the roof
+export const SAID_AT = 3.1;                               // what is said in the air: after the big hit of the music
+export const SILENT_AT = 1.5 + 16 * 60 / 84;              // the music stops here (tools/make-leap-music.py), and all is silent until the water
 // How fast she goes: [second, down, out to sea, to the side]. The way down is stretched a little so she ends in the water.
 export const SPEED = [[OFF_AT, 0, 2.4, 0], [1.5, 2.0, 2.6, 0], [3, 7, 3.4, -0.2], [5.2, 14, 3, -1], [9, 16, 2.4, -1.4], [12, 17, 2, -1], [14.4, 26, 1.4, 0]];
 

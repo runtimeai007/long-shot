@@ -541,9 +541,9 @@ export class Sound {
     for (let i = 0; i < 14; i++) { const at = t + 0.5 + i * 0.13 + Math.random() * 0.1, pitch = 260 + Math.random() * 420; this.tone(at, 0.07 * k * (1 - i / 18), 0.09, pitch, pitch * 1.7); }
   }
 
-  setWind(speed) {
+  setWind(speed, slow = 0.5) {
     if (!this.ready) return;
-    this.windGain.gain.setTargetAtTime(0.015 + speed * 0.014, this.ctx.currentTime, 0.5);
-    this.windShape.frequency.setTargetAtTime(220 + speed * 55, this.ctx.currentTime, 0.5);
+    this.windGain.gain.setTargetAtTime(0.015 + speed * 0.014, this.ctx.currentTime, slow);
+    this.windShape.frequency.setTargetAtTime(220 + speed * 55, this.ctx.currentTime, slow);
   }
 }

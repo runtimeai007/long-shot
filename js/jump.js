@@ -1,7 +1,7 @@
 // THE LEAP: Wren runs the last meters, stops at the edge, waits for a press of A, jumps, flips and falls into the sea.
 // The camera leaves her eyes and follows her in one move, without a cut. The numbers are in data/roof.js.
 import * as THREE from 'three';
-import { AIR, AIR_TIME, EDGE_VIEW, LAMPS, OFF_AT, SPEED, TAKE_OFF, TOWER, VIEWS } from '../data/roof.js';
+import { AIR, AIR_TIME, EDGE_VIEW, LAMPS, OFF_AT, SAID_AT, SILENT_AT, SPEED, TAKE_OFF, TOWER, VIEWS } from '../data/roof.js';
 import { makeRandom } from './noise.js';
 import { makeActing, through } from './wren-moves.js';
 
@@ -28,10 +28,12 @@ export class Jump {
     Object.assign(this, { world, camera, player, walkers, robots, bolts, radio, sound, effects, rumble, curtain });
     this.phase = '';                                      // '', 'run', 'stop', 'edge', 'air' or 'gone'
     this.hip = new THREE.Vector3(); this.at = new THREE.Vector3(); this.look = new THREE.Vector3(); this.up = new THREE.Vector3(); this.spot = new THREE.Vector3();
-    this.old = new THREE.Vector3(); this.flow = new THREE.Vector3(); this.aim = new THREE.Matrix4(); this.turn = new THREE.Quaternion(); this.fromTurn = new THREE.Quaternion(); this.fromAt = new THREE.Vector3();
+    this.aim = new THREE.Matrix4(); this.turn = new THREE.Quaternion(); this.fromTurn = new THREE.Quaternion(); this.fromAt = new THREE.Vector3();
     this.guards = [];
   }
   get on() { return this.phase !== ''; }
+  // She slides to the edge: here the music stops
+  get slid() { return this.phase === 'stop' && this.time > 0.05; }
 
   // Once, while the place is being loaded
   prepare(place) {
@@ -55,7 +57,6 @@ export class Jump {
     this.acting.place.copy(this.from);
     this.acting.show('run', 0);
     place.setLight(0, TOWER.high, 16, 15);
-    this.old.copy(this.wren.whole.position);
     this.settle();
     // Robots come after her and stop at the edge
     this.guards = [[-5.4, 11, 0.5], [-2.6, 9, 1.1], [3.4, 10, 0.2], [5.9, 12.5, 1.6], [0.4, 7.5, 2.1]].map(([x, z, own]) => {
@@ -114,10 +115,8 @@ export class Jump {
     else if (this.phase === 'gone' && time > AFTER) { const { onDone } = this; this.stop(); onDone?.(); return; }
 
     // She moves, and so does the air around her
-    const { whole } = this.wren, body = whole.position;
     if (this.phase !== 'gone') {
-      this.flow.copy(body).sub(this.old).divideScalar(Math.max(dt, 1e-4)).add(acting.wind); this.old.copy(body);
-      for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 1 / 120) this.wren.blow(Math.min(left, 1 / 120), this.all, this.flow, acting.pull, acting.drag);
+      this.wren.live(Math.min(dt, 0.1), this.all, acting.wind, acting.pull, acting.drag);
       this.wren.drawCloth();
     }
     this.hip.copy(acting.place); this.hip.y += HIPS;
@@ -133,11 +132,11 @@ export class Jump {
     acting.place.set(TAKE_OFF.x, TOWER.high, TAKE_OFF.z).add(pathAt(time, this.spot));
     acting.show(name, own, own < melt ? before : null, own / melt);
     if (this.passed(OFF_AT, dt)) { sound.jump(); rumble.play(0.5, 0.6, 180); }
-    if (this.passed(1.0, dt)) this.say('air');
+    if (this.passed(SAID_AT, dt)) this.say('air');
     if (this.passed(1.95, dt)) { sound.whoosh(0.2); rumble.play(0.1, 0.35, 260); }
     if (this.passed(3.2, dt)) { place.setLight(0, 110, 0, 330); this.stage.watchers.visible = true; }   // from here on the moon has to light the whole wall
-    if (this.passed(12.6, dt)) sound.heartbeat();
-    if (this.passed(13.5, dt)) sound.heartbeat();
+    if (this.passed(SILENT_AT + 0.3, dt)) sound.heartbeat();
+    if (this.passed(SILENT_AT + 1.0, dt)) sound.heartbeat();
     // The searchlight of the robots finds her
     this.beam.visible = t > 3; this.beam.material.uniforms.power.value = 0.2 * ease((t - 3) / 1.5); this.beam.aim(this.wren.whole.position);
     // The first time it can only be paused. Later, holding A skips it.
@@ -181,7 +180,8 @@ export class Jump {
   // How fast the air rushes past, for the sound of the wind
   get rush() {
     if (this.phase !== 'air') return this.phase === 'gone' ? 0 : 6;
-    return through([0, 0.7, 1.4, 2.6, 5, 9, 12, AIR_TIME], [6, 6, 2, 1.5, 15, 18, 20, 30], this.time);
+    // The wind stays under the music. When the music stops, the wind stops with it: silence, and then the water.
+    return through([0, 0.7, 1.4, 2.6, 5, 9, 12, SILENT_AT - 0.1, SILENT_AT + 0.15, AIR_TIME], [6, 5, 1, 1.5, 7, 8, 10, 13, 0, 0], this.time);
   }
 
   // Puts the camera there. Returns how wide it sees.

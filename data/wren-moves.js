@@ -77,7 +77,7 @@ export const MOVES = {
   },
   // A backflip: she throws her arms up, pulls her knees in, goes all the way over, and opens up again
   flip: {
-    title: 'Backflip', time: 1.5, late: 0.7, ...AIR, wind: [0, 26, -5], life: { shake: 0.3 },
+    title: 'Backflip', time: 1.5, late: 0.7, ...AIR, wind: [0, 11, -5], life: { shake: 0.3 },
     keys: [
       { t: 0, turn: [20], at: [0, 0.4, 1.1], pose: OFF },
       { t: 0.26, turn: [2], at: [0, 0.52, 1.0], pose: { spine_01: [-12], spine_02: [-14], spine_03: [-8], neck_01: [-14], Head: [-22], clavicle: [0, 0, 18], upperarm: [-20, 0, 54], lowerarm: [0, -14, 10], hand: [0, 0, 10], thigh_l: [22, 0, 4], calf_l: [40], thigh_r: [-6, 0, -4], calf_r: [44], foot: [44], fingers: [4] } },

@@ -112,6 +112,55 @@ if (part === 'fall') {
   check('she is always in the picture and never tiny', r.hidden === 0 && r.small.length === 0, r);
 }
 
+// The scarf: it moves with her, softly, however fast the game runs
+if (part === 'scarf') {
+  await start(8);
+  const r = await page.evaluate(() => {
+    const { jump } = game, out = {}, idle = { moveX: 0, moveY: 0, turnRate: 0, tiltRate: 0, turnBy: 0, tiltBy: 0, swap: 0, zoomBy: 0, dialBy: 0 }; let seed = 5; const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const [name, step] of [['60', () => 1 / 60 + (random() - 0.5) * 0.002], ['30 to 60', () => 1 / 60 + random() / 60], ['144', () => 1 / 144]]) {
+      jump.stop(); jump.start(null, false); const [scarf] = jump.wren.strips, count = scarf.rows * scarf.cols, shakes = []; let last = null, was = null, when = '', fast = 0, far = 0, stretch = 0;
+      for (let i = 0; i < 4000 && jump.phase !== 'gone'; i++) {
+        const dt = step(); jump.update(dt, { ...idle, jump: jump.phase === 'edge' && jump.time > 1 }); if (jump.phase === 'gone') break;
+        const { x, y, z } = jump.wren.whole.position, spots = Array.from(scarf.now.slice(0, count * 3), (v, k) => v - [x, y, z][k % 3]); let shake = 0;
+        for (let k = 0; k < count * 3; k += 3) far = Math.max(far, Math.hypot(spots[k], spots[k + 1], spots[k + 2]));
+        for (let k = scarf.cols * 3; k < count * 3; k += 3) { const j = k - scarf.cols * 3; stretch = Math.max(stretch, Math.hypot(spots[k] - spots[j], spots[k + 1] - spots[j + 1], spots[k + 2] - spots[j + 2]) / scarf.step); }
+        if (last) { const speed = spots.map((v, k) => (v - last[k]) / dt); for (let k = 0; k < count * 3; k += 3) { const v = Math.hypot(speed[k], speed[k + 1], speed[k + 2]); if (v > fast) { fast = v; when = `${jump.phase} ${jump.time.toFixed(2)} row ${k / 3 / scarf.cols | 0}`; } if (was) shake = Math.max(shake, Math.hypot(speed[k] - was[k], speed[k + 1] - was[k + 1], speed[k + 2] - was[k + 2])); } was = speed; shakes.push(shake); }
+        last = spots;
+      }
+      out[name] = { fast: +fast.toFixed(1), when, shake: +shakes.sort((a, b) => a - b)[shakes.length >> 1].toFixed(2), most: +shakes.at(-1).toFixed(1), far: +far.toFixed(2), stretch: +stretch.toFixed(2) }; jump.stop();
+    }
+    return out;
+  });
+  check('the scarf does not shake, at any speed of the game', Object.values(r).every((v) => v.shake < 2.5 && v.most < 14), r);
+  check('it never shoots away or gets longer', Object.values(r).every((v) => v.fast < 24 && v.far < 3.6 && v.stretch < 1.2), r);
+}
+
+// The music: run, edge, drop, silence. It stops in a pause and follows the slider.
+if (part === 'music') {
+  await page.mouse.click(5, 5); await start(8);
+  const r = await page.evaluate(async () => {
+    const { score, jump, sound, settings, input } = game, out = {}, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)); game.radio.say = () => {};
+    sound.start(); await score.load(); out.files = Object.fromEntries(Object.entries(score.files).map(([k, b]) => [k, +b.duration.toFixed(2)])); out.ready = sound.ready;
+    const now = () => { game.followScore(); return score.now ? score.part : ''; }, heard = async () => { const a = new AnalyserNode(sound.ctx, { fftSize: 8192 }), d = new Float32Array(8192); score.now?.gain.connect(a); await wait(260); a.getFloatTimeDomainData(d); return Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length); };
+    leap(0, false); out.run = now(); out.runLoud = await heard();
+    settings.set('music', 0); now(); await wait(500); out.off = await heard(); settings.set('music', 0.5); now(); await wait(300);
+    input.playing = false; out.paused = now(); const spot = score.from; await wait(200); input.playing = true; out.again = now(); out.sameSpot = Math.abs(score.at - spot) < 0.1;
+    go(6, {}, () => jump.phase === 'edge'); out.edge = now(); go(1); go(0.05, { jump: true }); out.air = now(); out.start = +(score.at - jump.time).toFixed(2);
+    // The game was slower than the music
+    go(3); now(); out.follows = +(score.at - jump.time).toFixed(2); await wait(300); out.dropLoud = await heard();
+    go(20, {}, () => jump.phase === 'gone'); out.gone = now(); go(4, {}, () => game.ui.screen === 'end'); out.end = now();
+    const d = score.files.drop, x = d.getChannelData(0), loud = (from, to) => { let sum = 0; for (let i = Math.floor(from * d.sampleRate); i < to * d.sampleRate; i++) sum += x[i] ** 2; return Math.sqrt(sum / ((to - from) * d.sampleRate)); }; const { SILENT_AT, AIR_TIME } = await import('./data/roof.js');
+    out.hold = +(loud(1.4, 1.48) / loud(1.5, 1.9)).toFixed(3); out.silent = +(loud(SILENT_AT + 0.6, SILENT_AT + 1.1) / loud(6, 9)).toFixed(3); out.quiet = +(AIR_TIME - SILENT_AT).toFixed(2);
+    return out;
+  });
+  check('all three parts are there', Object.keys(r.files).length === 3 && r.ready, r);
+  check('run, edge, drop, and silence in the water', r.run === 'run' && r.edge === 'edge' && r.air === 'drop' && r.gone === '' && r.end === '', r);
+  check('it can be heard, and the slider turns it off', r.runLoud > 0.01 && r.dropLoud > 0.01 && r.off < 0.001, r);
+  check('a pause stops it, and it goes on from the same spot', r.paused === '' && r.again === 'run' && r.sameSpot, r);
+  check('the drop stays with the picture', Math.abs(r.start) < 0.15 && Math.abs(r.follows) < 0.15, r);
+  check('nothing for a moment, then the hit, and silence before the water', r.hold < 0.1 && r.silent < 0.05 && r.quiet > 1, r);
+}
+
 if (part === 'end') {
   await start(8);
   const r = await page.evaluate(() => {
