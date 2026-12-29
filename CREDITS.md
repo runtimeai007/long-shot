@@ -12,6 +12,8 @@ Hand shape (generic-hand) from WebXR Input Profiles by Amazon [MIT] https://www.
 
 Mission 3 models in assets/mission3 made for this game with Claude Code
 Mission 4 models in assets/mission4 made for this game with Claude Code
+Mission 5 models in assets/mission5 made for this game with Claude Code
+Mission 6 models (.glb) in assets/mission6 made for this game with Claude Code
 
 Wren's body and moves in The Leap from Universal Animation Library 1 and 2 by Quaternius [CC0] https://quaternius.com (downloaded from opengameart.org; clothes, helmet, scarf and gear made for this game with Claude Code)
 
