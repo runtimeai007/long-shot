@@ -137,13 +137,14 @@ if (part === 'ride') {
     const { world: { plant }, walkers, player, vitals } = game, out = { stops: [] }; const real = vitals.hit.bind(vitals); let bumps = 0; vitals.hit = () => { bumps++; };
     go(0.5); go(4, { moveY: -1 }, () => plant.riding); out.riding = plant.riding;
     // It waits at the first door until the robots there are broken and the switch is hit
-    go(50, {}, () => plant.held); out.held = !!plant.held; out.locked = plant.lamps.doors[0].locked; go(6); const at = plant.along; walkers.list.forEach((w) => { if (!w.dead) w.break?.(); }); calm(); go(0.5); out.unlocked = !plant.lamps.doors[0].locked;
+    go(50, {}, () => plant.held); out.held = !!plant.held; out.locked = plant.lamps.doors[0].locked; go(25); const at = plant.along; out.waits = Math.abs(at - plant.doors[0].stop) < 0.6 && plant.speed === 0 && Math.abs(player.pos.y - 5) < 0.1; walkers.list.forEach((w) => { if (!w.dead) w.break?.(); }); calm(); go(0.5); out.unlocked = !plant.lamps.doors[0].locked;
     plant.lamps.doors[0].takeHit('out', plant.lamps.doors[0].center, 9); go(5); out.goes = plant.along > at + 2; out.bumps = bumps;
     let least = 9; go(200, {}, () => { calm(); plant.lamps.doors.forEach((d) => { if (!d.dead && !d.locked && plant.held) d.takeHit('out', d.center, 9); }); least = Math.min(least, player.pos.y); return player.pos.y > 171; });
     out.top = player.pos.y; out.least = least; out.along = plant.along; vitals.hit = real; return out;
   });
   check('the platform starts when she steps on it', r.riding, r);
   check('the door stays shut until the robots are broken', r.held && r.locked && r.unlocked && r.goes, r);
+  check('it really waits there, and she stays on it', r.waits, r);
   check('low bars hit her when she does not duck', r.bumps > 0, r);
   check('it brings her up to the roof and never drops her', r.top > 171 && r.least > 4.9, r);
 }

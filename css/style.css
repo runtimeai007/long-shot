@@ -287,8 +287,8 @@ h3 { margin: 0 0 0.6rem; font: 1.8rem/1.2 var(--stencil); text-transform: upperc
 #brief-map text { font: 13px var(--stencil); fill: var(--faded); text-anchor: middle; }
 #brief-map g > path { fill: none; stroke: var(--red); stroke-width: 2.6; stroke-dasharray: 5 5; stroke-linecap: round; opacity: 0; }
 #brief-map g > .cross { stroke-dasharray: none; stroke-width: 4; }
-#brief-map[data-place="outpost"] .outpost path, #brief-map[data-place="canyon"] .canyon path, #brief-map[data-place="mountain"] .mountain path, #brief-map[data-place="mine"] .mine path { opacity: 1; }
-#brief-map[data-place="outpost"] .outpost text, #brief-map[data-place="canyon"] .canyon text, #brief-map[data-place="mountain"] .mountain text, #brief-map[data-place="mine"] .mine text { fill: var(--red); }
+#brief-map[data-place="outpost"] .outpost path, #brief-map[data-place="canyon"] .canyon path, #brief-map[data-place="mountain"] .mountain path, #brief-map[data-place="mine"] .mine path, #brief-map[data-place="factory"] .factory path { opacity: 1; }
+#brief-map[data-place="outpost"] .outpost text, #brief-map[data-place="canyon"] .canyon text, #brief-map[data-place="mountain"] .mountain text, #brief-map[data-place="mine"] .mine text, #brief-map[data-place="factory"] .factory text { fill: var(--red); }
 
 /* Rows on paper that can be picked, for the controls */
 #controls-tip { margin-bottom: 0.4rem; color: var(--faded); font-size: 1.1rem; }

@@ -22,6 +22,8 @@ export class ArcModel extends GunModel {
     this.coils.forEach((look, i) => { this.looks['coil' + i] = look; });
     this.color = new THREE.Color();
     this.build();
+    // The same holds as on the Scatter blaster
+    this.tips = { scatterGrip: { index: [-0.002, -0.038, 0.028], thumb: [-0.021, -0.036, 0.05] }, scatterPump: { thumb: [-0.034, -0.006, -0.255] } };
   }
 
   build() {

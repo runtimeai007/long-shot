@@ -195,10 +195,11 @@ export class Lamps {
       return Object.assign(part, { face, feeds });
     });
     const button = (x, y, z, home, group, act) => {
-      const part = new Part([x, y, z], 0.62, group, 'Switch', 'hit', act), look = glow(8, 0.5, 0.12), plate = new Builder();
+      const part = new Part([x, y, z], 0.62, group, 'Switch', 'hit', act), look = glow(4, 0.08, 0.04), plate = new Builder();
       plate.box(dark, 0, -0.62, -0.18, 1.24, 1.24, 0.24); plate.box(white, 0, -0.5, -0.05, 1, 1, 0.06);
       const base = new THREE.Group(); plate.finish(base); base.position.set(x, y, z);
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 10), look);
+      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.37, 0.16, 28).rotateX(PI / 2), look);
+      lamp.position.z = 0.06;
       base.add(lamp); home.add(base);
       // The switches on the big doors are put in place later
       return Object.assign(part, { look, lampAt(at, flat) { base.position.copy(at); base.rotation.x = flat ? PI / 2 : 0; } });
@@ -232,6 +233,6 @@ export class Lamps {
     else if (this.emergency) { const k = 0.55 + 0.45 * Math.sin(this.time * 4.2); lampInfo.lampTint.value.setRGB(1.1 * k + 0.12, 0.13 * k + 0.05, 0.08 * k + 0.05); }
     const pulse = 0.6 + 0.4 * Math.sin(this.time * 6);
     for (const box of this.boxes) box.face.material.color.setRGB(...(box.dead ? [0.03, 0.03, 0.03] : [6 * pulse, 1.3 * pulse, 0.2 * pulse]));
-    for (const s of [...this.switches, ...this.doors]) s.look.color.setRGB(...(s.locked ? [0.05, 0.05, 0.05] : s.dead ? [0.3, 4, 0.8] : [9 * pulse, 0.55 * pulse, 0.12 * pulse]));
+    for (const s of [...this.switches, ...this.doors]) s.look.color.setRGB(...(s.locked ? [0.05, 0.05, 0.05] : s.dead ? [0.3, 4, 0.8] : [4.2 * pulse, 0.09 * pulse, 0.04 * pulse]));
   }
 }

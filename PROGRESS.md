@@ -149,7 +149,7 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 ## Not confirmed yet
 
 - Mission 5: everything about how it feels, if it is too dark on his screen, all new sounds (made by code), and the speed on his computer.
-- Mission 5 by pretend players: a beginner finishes Easy without failing, a decent one Normal with zero or one fail, an expert Hard with zero or one. A decent one fails Hard three times or more. 6 to 9 minutes. They know the way, so a real player needs longer.
+- Mission 5 by pretend players: a beginner finishes Easy without failing, a decent one Normal with zero to three fails, an expert Hard with zero to two. A decent one fails Hard three times or more. 6 to 11 minutes. They know the way, so a real player needs longer.
 
 - If the escape is too easy now. The user only said it is way better.
 

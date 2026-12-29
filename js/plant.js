@@ -336,7 +336,7 @@ export function makePlant(scene, terrain, look, sky) {
     },
     // Wren stays in the yard, in the building, or on the platform.
     keep(pos) {
-      if (place.riding && place.along < WHOLE) { const { y, z } = rideAt(place.along), m = size - 0.58; pos.x = clamp(pos.x, -m, m); pos.z = clamp(pos.z, z - m, z + m); if (pos.y < y) pos.y = y; return; }
+      if (place.riding && place.along < WHOLE) { const { y, z } = rideAt(place.along), m = size - 0.58; pos.x = clamp(pos.x, -m, m); pos.z = clamp(pos.z, z - m, z + m); if (pos.y < y || pos.y > y + 4) pos.y = y; return; }
       if (pos.y > top - 2) { pos.x = clamp(pos.x, -span + 1, span - 1); pos.z = clamp(pos.z, sz - span + 1, sz + span - 1); return; }
       pos.x = clamp(pos.x, left + 0.6, right - 0.6);
       if (pos.z > bottom) { const w = 3.2 + (pos.z - bottom) * 0.3; pos.x = clamp(pos.x, HILL.x - w, HILL.x + w + 1); }
@@ -358,19 +358,19 @@ export function makePlant(scene, terrain, look, sky) {
   // The switch of each door hangs on that door
   const placeSwitches = () => doors.forEach((door, i) => { const part = lamps.doors[i], [x, up] = door.switch; if (door.flat) part.center.set(x, door.spot.y - 0.75, sz); else part.center.set(x, UP + up + 1.3, door.spot.z + 0.8); part.lampAt(part.center, door.flat); });
   function rideOn(dt) {
-    const { wren } = place, before = rideAt(place.along), wait = doors.find((door) => door.open < 0.95 && door.stop >= place.along - 0.01 && door.stop - place.along < 4);
+    const { wren } = place, before = rideAt(place.along), wait = doors.find((door) => door.open < 0.95 && door.stop >= place.along - 0.5 && door.stop - place.along < 5);
     const most = place.along < 12 ? 3 : place.along > BOTTOM - 8 && place.along < BOTTOM ? 2.6 : place.along > WHOLE - 7 ? 1.7 : place.along < BOTTOM ? 4.6 : 3.7;
     const goal = place.along >= WHOLE ? 0 : wait ? Math.min(most, Math.max(0, wait.stop - place.along) * 1.6) : most;
     place.speed = THREE.MathUtils.lerp(place.speed || 0, goal, 1 - Math.exp(-dt * 2.4));
-    if (wait && place.speed < 0.05) place.speed = 0;
+    if (wait) { place.speed = Math.min(place.speed, Math.max(0, wait.stop - place.along) * 1.9); if (place.speed < 0.05) place.speed = 0; }   // never slides past the door
     if (wait && wait.stop - place.along < 0.6 && place.held !== wait) { place.held = wait; place.on.stopped(wait); }
     if (!wait && place.held) place.held = null;
-    place.along = Math.min(WHOLE, place.along + place.speed * dt);
+    place.along = Math.min(wait ? Math.max(wait.stop, place.along) : WHOLE, place.along + place.speed * dt);
     const now = rideAt(place.along), dy = now.y - before.y, dz = now.z - before.z;
     placeCar();
     if (wren) { wren.pos.y += dy; wren.old.y += dy; wren.pos.z += dz; wren.old.z += dz; if (wren.pos.y < now.y) wren.pos.y = now.y; }
     // A low bar goes over the platform: duck, or it hurts
-    bars.forEach((at, i) => { if (!place.bars[i] && wren && at <= BOTTOM && zOf(at) >= wren.pos.z - 0.1) { place.bars[i] = true; if (wren.pos.y + wren.height > UP + 1.36) place.on.bump(new THREE.Vector3(0, UP + 1.5, wren.pos.z - 1)); } });
+    bars.forEach((at, i) => { if (!place.bars[i] && wren && at <= BOTTOM && zOf(at) >= wren.pos.z - 1.5) { place.bars[i] = true; if (wren.pos.y + wren.height > UP + 1.36) { wren.setCrouch(true); place.on.bump(new THREE.Vector3(0, UP + 1.5, wren.pos.z - 1)); } } });   // it knocks her down
   }
   place.doors = doors; place.placeCar = placeCar; place.belts = belts; place.groups = groups;
   lamps.slow = 1;
