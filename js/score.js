@@ -1,4 +1,4 @@
-// The music of The Leap: it runs with Wren over the roof, holds its breath at the edge, and drops when she jumps.
+// The music of The Leap: it runs with Wren over the roof, holds its breath at the edge, drops when she jumps, and comes back big and calm at the end.
 // The files are in assets/music. tools/make-leap-music.py makes them.
 const EXTRA = 0.25;                                       // a loop has this much more on both sides (the same number as in the tool)
 // loud: next to the music slider. loop: how long one round is. rise and fall: seconds to come and to go
@@ -6,6 +6,7 @@ const PARTS = {
   run: { loud: 0.95, loop: 32 * 60 / 84, rise: 0.05, fall: 0.18 },
   edge: { loud: 1.3, loop: 16 * 60 / 84, rise: 0.4, fall: 0.06 },
   drop: { loud: 1.25, rise: 0.01, fall: 0.12 },
+  end: { loud: 1.25, rise: 0.02, fall: 0.35 },
 };
 const UNDER_VOICES = 0.5;                                 // so every word is still clear
 const LATE = 0.15;                                        // when music and picture are this far apart, the music jumps to the right spot
@@ -27,14 +28,15 @@ export class Score {
   // Where the music is, in seconds from the start of its part
   get at() { return this.now ? this.from + this.sound.ctx.currentTime - this.begun : this.from; }
 
-  // Called for every picture. part: 'run', 'edge', 'drop' or '' for silence. time: how long she has been in the air, for the drop
+  // Called for every picture. part: 'run', 'edge', 'drop', 'end' or '' for silence. time: how far the picture is, for the parts that are no loop
   follow(part, time, talking) {
     const { sound, files } = this;
     if (!sound.ctx || !sound.ready) return;
     if (!part || !files[part]) { this.hold(); return; }
     if (part !== this.part) { this.hold(); this.part = part; this.from = 0; }
-    if (part === 'drop' && this.now && Math.abs(this.at - time) > LATE) this.hold(0.02);
-    if (!this.now) this.begin(part === 'drop' ? time : this.from);
+    const fixed = !PARTS[part].loop;                      // it plays once, together with the picture
+    if (fixed && this.now && Math.abs(this.at - time) > LATE) this.hold(0.02);
+    if (!this.now) this.begin(fixed ? time : this.from);
     const level = this.settings.get('music') ** 1.5 * PARTS[part].loud * (talking ? UNDER_VOICES : 1);
     if (Math.abs(level - this.level) > 1e-4) { this.level = level; this.now?.gain.gain.setTargetAtTime(level, sound.ctx.currentTime, 0.08); }
   }

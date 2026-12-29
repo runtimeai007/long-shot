@@ -23,6 +23,9 @@ export async function makeLeap() {
   // The robots that stop at the edge of the roof and look down after her: from far away only their red eyes
   const watchers = makeGlows(Array.from({ length: 13 }, (_, i) => ({ at: [-13.2 + i * 2.2 + Math.sin(i * 7) * 0.5, 181.75 + Math.sin(i * 5) * 0.12, 24.2], color: [2.4, 0.1, 0.04], size: 1.5 })));
   scene.add(watchers);
+  // The blue light on Wren. In the ending it shows where she is when the camera is far away (js/dive.js).
+  const beacon = makeGlows([{ at: [0, 0, 0], color: [0.3, 0.75, 1.3], size: 1 }]);
+  beacon.material.uniforms = watchers.info; beacon.visible = false; scene.add(beacon);
   sun.shadow.autoUpdate = false;
   scene.add(sun, sun.target, new THREE.HemisphereLight(new THREE.Color(...NIGHT.skyFill), new THREE.Color(...NIGHT.groundFill), NIGHT.fillPower));
   const factory = makeFactory(sky.clouds);
@@ -48,7 +51,7 @@ export async function makeLeap() {
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 5000);
   camera.layers.enable(1);
   const stage = {
-    scene, sun, sky, water, factory, wren, camera, beams, watchers, rim, cool, time, beam, deep: null, extras: new THREE.Group(), mist,
+    scene, sun, sky, water, factory, wren, camera, beams, watchers, beacon, rim, cool, time, beam, deep: null, extras: new THREE.Group(), mist,
     get shot() { return shot; },
     // Metal shows a small, blurry copy of the night
     addReflections(renderer) {

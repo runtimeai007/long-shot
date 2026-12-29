@@ -786,9 +786,10 @@ let signs = [];
 // The music of The Leap starts with the fire on the roof, and stops while a menu is open
 function followScore() {
   const fire = mission && input.playing ? mission.data.steps.findIndex((step) => step.fire) : -1, { phase } = jump;
-  let part = '';
+  let part = '', time = jump.time;
   if (fire >= 0 && mission.index >= fire) part = !jump.on || phase === 'run' || phase === 'stop' && !jump.slid ? 'run' : phase === 'air' ? 'drop' : ['stop', 'edge'].includes(phase) ? 'edge' : '';
-  score.follow(part, jump.time, !!radio.now);
+  if (jump.on && input.playing && !jump.skipped && jump.dive.music >= 0) { part = 'end'; time = jump.dive.music; }
+  score.follow(part, time, !!radio.now);
 }
 
 // During the jump nobody shoots and nothing else is played

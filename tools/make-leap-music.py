@@ -1,15 +1,17 @@
-"""Makes the music of The Leap (assets/music): the roof run, the edge and the drop. Players do not need this file.
+"""Makes the music of The Leap (assets/music): the roof run, the edge, the drop and the ending. Players do not need this file.
 
-    python tools/make-leap-music.py
+    python tools/make-leap-music.py [run edge drop end]
 
 Needs ffmpeg, and: pip install numpy scipy
 Every sound is worked out here from nothing, and the tune was written for this game. No samples, no recordings.
-All three parts have the same speed and key (84 beats per minute, D minor), so they fit together:
+All four parts have the same speed and key (84 beats per minute, D minor), so they fit together:
   run   loops while Wren runs over the roof
   edge  loops, very quiet, while she looks down
   drop  starts when she jumps. The big hit comes HIT seconds later, when she flips. It stops just before the water.
+  end   starts when she is safe: two quiet bars while they talk, and then the big melody, slow, while the camera flies away.
 """
 import subprocess
+import sys
 from pathlib import Path
 import numpy as np
 from scipy.signal import butter, fftconvolve, sosfilt, sosfiltfilt
@@ -414,7 +416,65 @@ def make_drop():
     save("drop", finish(x, 0.26))
 
 
+def make_end():
+    """The melody of the drop again, but slow and happy. It ends in major, so everybody knows: she made it."""
+    chords = [("D2", ["D3", "A3", "D4", "F4"]), ("Bb1", ["Bb2", "F3", "D4", "F4"]),                          # quiet
+              ("Bb1", ["Bb3", "D4", "F4"]), ("F1", ["A3", "C4", "F4"]), ("C2", ["G3", "C4", "E4"]), ("A1", ["A3", "C#4", "E4"]), ("D2", ["A3", "D4", "F#4"])]
+    song = {2: [("D5", 0, 2.9), ("C5", 3, 0.95)], 3: [("A4", 0, 1.9), ("F5", 2, 1.95)], 4: [("E5", 0, 2.9), ("D5", 3, 0.95)], 5: [("E5", 0, 1.4), ("D5", 1.5, 0.5), ("C#5", 2, 1.95)], 6: [("D5", 0, 8)]}
+    end = BAR * 8
+    drums, bass, body, tune, air = (Track(end) for _ in range(5))
+    # Two quiet bars: the first three notes of the melody, on a piano
+    for name, beat, loud in (("D4", 0, 0.8), ("F4", 1.5, 0.7), ("A4", 3, 0.85), ("G4", 4, 0.75), ("F4", 5.5, 0.65), ("A4", 7, 0.9)):
+        tune.put(piano(name, 5), beat * BEAT, loud * 0.5, rng.random() * 0.4 - 0.2)
+        tune.put(piano(name[:-1] + str(int(name[-1]) + 1), 4), beat * BEAT, loud * 0.12, 0.2)
+    for bar in (0, 1):
+        low1, high1 = chords[bar]
+        air.put(pad(high1[:3], BAR * 1.15, 250, 700 + 1500 * bar) * shape(int(BAR * 1.15 * RATE), 1.2, 0.5)[:, None], bar * BAR, 0.1 + 0.05 * bar)
+        t = times(BAR * 1.1)
+        bass.put(np.sin(2 * np.pi * hz(low1) * t) * shape(len(t), 0.5, 0.4), bar * BAR, 0.3)
+    n = int(BAR * RATE)                                      # a wave that rises into the big part
+    wave = sweep(rng.normal(0, 1, (n, 2)), 400, 8000) * (np.linspace(0, 1, n) ** 2.6)[:, None]
+    air.put(high(wave, 350), BAR, 0.13)
+    air.put(crash(BAR)[::-1][:n], BAR, 0.32)
+    for i in range(8):
+        drums.put(taiko(58, 0.8), BAR + (2 + i / 4) * BEAT, 0.08 + 0.045 * i, 0.1)
+    # The big part. The last chord lasts two bars and fades with the picture.
+    for bar in range(2, 7):
+        low1, chord = chords[bar]
+        at, last = bar * BAR, bar == 6
+        bars = 2 if last else 1
+        long = BAR * bars
+        fade = shape(int(long * 1.04 * RATE), 0.06, BAR * 1.7 if last else 0.3)[:, None]
+        up = low1[:-1] + str(int(low1[-1]) + 1)
+        t = times(long * 1.02)
+        bass.put((np.tanh(np.sin(2 * np.pi * hz(low1) * t) * 1.5) * 0.7 + np.sin(2 * np.pi * hz(up) * t) * 0.3) * shape(len(t), 0.02, BAR * 1.5 if last else 0.15, 0.7, 1.2), at, 0.5)
+        body.put(pad([up] + chord + [chord[0][:-1] + str(int(chord[0][-1]) + 1)], long * 1.04, 1500, 4200 if not last else 900, 0.7) * fade, at, 0.42)
+        for name in [up] + chord:
+            body.put(brass(name, 4 * bars * 0.98, 0.75, 7) * fade[: int((4 * bars * 0.98 * BEAT + 0.12) * RATE)], at, 0.17)
+        for name in chord:
+            tune.put(choir(name, long, "ah", 9, 0.25) * fade[: int(long * RATE)], at, 0.42)
+        for name, beat, beats in song[bar]:
+            slow = fade[: int(beats * BEAT * RATE)] if last else 1
+            tune.put(choir(name, beats * BEAT, "ah", 8, 0.12) * slow, at + beat * BEAT, 0.6)
+            horn = brass(name, beats, 1.0, 12)
+            tune.put(horn * (fade[: len(horn)] if last else 1), at + beat * BEAT, 0.42)
+            tune.put(piano(name, 5), at + beat * BEAT, 0.3)
+        for i in range(0 if last else 8):                    # soft, quick notes, like light on the water
+            name = (chord + chord[1:2])[i % 4]
+            body.put(strings(name[:-1] + str(int(name[-1]) + 1), BEAT * 0.5, 0.01), at + i * BEAT / 2, 0.26 if i % 2 else 0.36)
+        for beat, loud in ((0, 0.75),) if last else ((0, 0.75), (2.5, 0.3), (3, 0.4)):
+            drums.put(taiko(50, 1.3), at + beat * BEAT, loud, 0.05)
+        if bar in (2, 4, 6):
+            air.put(crash(4.0), at, 0.26 if bar != 4 else 0.16)
+    for name, beat in (("F#5", 2), ("A5", 3), ("D6", 4)):    # a last star: three high notes over the end
+        tune.put(piano(name, 5), BAR * 6 + beat * BEAT, 0.22, 0.25)
+    tracks = [bright(drums.data, 1.3) * 0.7, bass.data * 0.5, tail(body.data, 2.6, 0.5)[: len(body.data)] * 0.95, tail(tune.data, 3.2, 0.6)[: len(tune.data)] * 1.35, tail(air.data, 3.0, 0.5)[: len(air.data)]]
+    x = sum(tracks)[: int((end + 0.6) * RATE)]
+    x *= np.clip((len(x) - np.arange(len(x))) / RATE / 2.2, 0, 1)[:, None] ** 1.3
+    save("end", finish(x, 0.17))
+
+
 if __name__ == "__main__":
-    make_run()
-    make_edge()
-    make_drop()
+    for name in sys.argv[1:] or ("run", "edge", "drop", "end"):         # or only the parts that are named
+        rng = np.random.default_rng(12) if len(sys.argv) > 1 else rng
+        {"run": make_run, "edge": make_edge, "drop": make_drop, "end": make_end}[name]()

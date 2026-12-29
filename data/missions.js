@@ -704,6 +704,7 @@ export const MISSIONS = [{
     { go: { x: 0, y: TOWER.high, z: 17.5 }, within: 8.6, sign: 'The edge', high: 1.6, task: 'Go to the edge', waves: [
       { at: 0.1, guards: [ROOF_GUARD(98, -5), ROOF_GUARD(98, 5), ROOF_GUARD(92, 0, { not: 'easy' })] }] },
     { jump: { edge: { say: [['Foreman', 'This is the end of my roof, Marksman. Give me the plans.'], ['Pip', 'It\'s only water down there. Very, very, VERY far down.']] },
-        air: { say: [['Pip', 'She jumped! Juno! She really JUMPED!']] } } },
+        air: { say: [['Pip', 'She jumped! Juno! She really JUMPED!']] },
+        made: { say: [['Pip', 'You... made it.'], ['Wren', 'Got the plans, didn\'t I?']] } } },
   ],
 }];

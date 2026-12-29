@@ -39,7 +39,7 @@ export class Radio {
       if (this.now.time < this.now.lasts) return;
       this.now = null;
       this.wait = GAP;
-      this.sound.radio(false);
+      if (!this.here) this.sound.radio(false);
       return;
     }
     this.wait -= dt;
@@ -54,7 +54,8 @@ export class Radio {
     line.lasts = voice ? voice.seconds + 0.15 : 1.1 + text.split(' ').length * 0.32;
     line.time = 0;
     this.now = line;
-    this.sound.radio(true);
+    this.here = who === 'Wren';                           // we are with her, so she does not talk over the radio
+    if (!this.here) this.sound.radio(true);
     if (voice) this.sound.voice(voice.file, this.settings.get('voice'));
     const name = Object.assign(document.createElement('b'), { textContent: who });
     this.box.replaceChildren(name, text);

@@ -1,23 +1,24 @@
-// THE LEAP, the last part: Wren goes under, sinks, swims up and takes her first breath. js/jump.js starts it after the splash.
+// THE LEAP, the last part: Wren goes under, sinks, swims up and takes her first breath. Then the camera flies away from her. js/jump.js starts it after the splash.
 // Under water is a scene of its own (js/deep.js). Foam covers the picture while one scene takes over from the other,
 // so it looks like one camera move. The numbers are in data/sea.js.
 import * as THREE from 'three';
 import { DEEP, NIGHT } from '../data/leap.js';
-import { DOWN_AT, HEAD, PATH, UNDER, UNDER_AT, UNDER_TIME, UNDER_VIEWS, UP, UP_AT, UP_TIME, UP_VIEWS } from '../data/sea.js';
+import { DOWN_AT, ENDING, HEAD, PATH, SEARCH, UNDER, UNDER_AT, UNDER_TIME, UNDER_VIEWS, UP, UP_AT, UP_TIME, UP_VIEWS } from '../data/sea.js';
 import { useAir } from './atmosphere.js';
 import { makeDeep } from './deep.js';
 import { makeActing, through } from './wren-moves.js';
 
-const HIPS = 0.95, ease = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+const HIPS = 0.95, HEAD_AT = 0.17, ease = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 const along = (views, key, t, out) => { const times = views.map((v) => v.t); return out.set(...[0, 1, 2].map((k) => through(times, views.map((v) => v[key][k]), t))); };
 const TIMES = PATH.map((p) => p[0]), pathAt = (t, k) => through(TIMES, PATH.map((p) => p[k]), t);
 
 export class Dive {
-  constructor({ place, camera, sound, rumble, splash }) {
-    Object.assign(this, { place, camera, sound, rumble, splash, stage: place.leap, part: '', time: 0 });
+  constructor({ place, camera, sound, rumble, splash, say }) {
+    Object.assign(this, { place, camera, sound, rumble, splash, say, stage: place.leap, part: '', time: 0 });
     this.at = new THREE.Vector3(); this.look = new THREE.Vector3(); this.up = new THREE.Vector3(); this.hip = new THREE.Vector3(); this.wind = new THREE.Vector3(); this.aim = new THREE.Matrix4();
     this.acting = makeActing(place.wren);
     this.veil = makeVeil(this.stage); place.scene.add(this.veil);
+    this.lights = SEARCH.map((own) => { const beam = this.stage.beam(own.from, own.to, 0.5, 13, [0.8, 0.9, 1.0], 0); beam.visible = false; return { ...own, beam, spot: new THREE.Vector3() }; });
   }
   // Once, while the place is being loaded: makes the deep and draws it, so nothing stutters later
   async make(graphics) {
@@ -65,9 +66,12 @@ export class Dive {
     if (!this.on) return;
     this.part = ''; this.stage.diving = this.stage.mirrored = false; this.foam(0, -1);
     this.stage.water.info.ring.value.set(0, 0, 0, 0); this.stage.water.info.choppy.value = 1; this.splash.info.size.value = 1;
+    this.stage.beacon.visible = false; for (const { beam } of this.lights) beam.visible = false;
     this.sound.under(false);
     this.ready();
   }
+  // How long the music of the ending has been playing. Below 0: not yet
+  get music() { return this.part === 'up' ? this.time - ENDING.music : -1; }
   passed(t, dt) { return this.time >= t && this.time - dt < t; }
 
   // Returns true when all of it is over
@@ -113,15 +117,30 @@ export class Dive {
   float(dt) {
     const { acting, place, stage, time, splash, sound } = this, { wren } = place;
     this.put(acting, time, UP);
+    // Once she has her breath back she stays low in the water. Without this her belt would come out with every stroke.
+    wren.whole.position.y -= (wren.bones.Head.getWorldPosition(this.look).y - HEAD_AT) * 0.8 * ease((time - 2.2) / 1.2);
+    wren.whole.updateMatrixWorld(true);
     this.hip.copy(wren.whole.position);
     if (dt) { wren.live(Math.min(dt, 0.1), 5 + time * 0.8, acting.wind, acting.pull, acting.drag); wren.drawCloth(); }
-    wren.light.scale.setScalar(0.2);
     splash.position.set(UP_AT[0], 0, UP_AT[1] - 0.1); splash.info.time.value = Math.max(0, time - 0.3); splash.visible = time > 0.3 && time < 1.6;
     stage.water.info.ring.value.z = 0.12 + 0.16 * Math.exp(-time * 1.1);
     for (const [lamp, at, power, reach] of [[stage.rim, [-1.7, 1.4, -1.6], 9, 8], [stage.cool, [2.1, 2.2, 1], 5, 9]]) { lamp.position.set(UP_AT[0] + at[0], at[1], UP_AT[1] + at[2]); lamp.intensity = power; lamp.distance = reach; }
     if (this.passed(0.62, dt)) sound.gasp();
     if (this.passed(2.7, dt)) sound.gasp(0.5);
-    for (const t of [1.9, 3.6, 5.2]) if (this.passed(t, dt)) sound.lap();
+    if (this.passed(ENDING.talk, dt)) this.say('made');
+    for (const t of [1.9, 3.6, 5.2, 7.3, 9.4, 11.6]) if (this.passed(t, dt)) sound.lap();
+    // Far away she is only a small blue light. The light is drawn bigger there, so it can still be seen.
+    const gone = along(UP_VIEWS, 'at', time, this.at).length(), away = ease((time - ENDING.away) / 6);
+    wren.light.scale.setScalar(0.2);
+    const { beacon } = stage, { size } = beacon.geometry.attributes;
+    beacon.visible = away > 0; beacon.position.set(this.hip.x, HEAD - HIPS + this.hip.y + 0.1, this.hip.z); size.setX(0, gone * 0.03 * away); size.needsUpdate = true;
+    // So far away she is smaller than her light, so nobody sees that she is not drawn any more
+    const small = gone > 110; wren.whole.visible = !small; for (const { mesh } of wren.strips) mesh.visible = !small;
+    stage.water.info.choppy.value = 0.6 + 0.4 * away;
+    for (const { beam, spot, to, swing, speed } of this.lights) {
+      beam.visible = away > 0; beam.material.uniforms.power.value = 0.3 * ease((time - ENDING.away - 2) / 4);
+      beam.aim(spot.set(to[0] + Math.sin(time * speed * 2) * swing, to[1], to[2] + Math.cos(time * speed * 1.3) * swing * 0.5));
+    }
     // The water runs down the picture, and the last drops slide off
     this.wet = Math.max(0, 1 - time / 3.6);
     this.foam(1, 1.25 - 1.7 * ease(time / 0.42));
