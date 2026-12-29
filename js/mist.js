@@ -15,6 +15,7 @@ export function makeMist(puffs, clouds) {
     fragmentShader: `uniform sampler2D clouds; uniform float time; varying vec2 vUv; varying vec4 vTint; varying float vOwn, vFar, vHigh;
       void main() {
         vec2 c = vUv - 0.5; float r = length(c) * 2.0;
+        if (r > 1.0) discard;
         float a = texture2D(clouds, vUv * 0.5 + vec2(vOwn, vOwn * 1.7 - time * 0.006)).r, b = texture2D(clouds, vUv * 1.3 + vec2(-vOwn, time * -0.013) + a * 0.25).r;
         float there = smoothstep(0.28, 0.85, a * 0.62 + b * 0.38 + 0.16 * (1.0 - r)) * smoothstep(1.0, 0.15, r) * vTint.a * smoothstep(8.0, 60.0, vFar) * smoothstep(0.0, 22.0, vHigh);   // thinner where it touches the sea
         gl_FragColor = vec4(vTint.rgb * there, there * 0.75);
@@ -37,7 +38,7 @@ export function makeBeam(from, to, start, end, color, power, clouds, time) {
     fragmentShader: `uniform vec3 color; uniform float power, time, reach; uniform sampler2D clouds; varying vec3 vOut, vTo, vSpot; varying float vAlong;
       void main() {
         float edge = abs(dot(normalize(vTo), normalize(vOut)));
-        float soft = pow(smoothstep(0.0, 0.95, edge), 2.4), along = vAlong;
+        float soft = pow(smoothstep(0.0, 0.95, edge), 2.4), along = clamp(vAlong, 0.0, 1.0);   // at the very end it can be a bit more than 1, and pow() of a negative number draws black
         float dust = 0.55 + 0.9 * texture2D(clouds, vSpot.xy * 0.012 + vec2(vSpot.z * 0.01 + time * 0.01, -time * 0.004)).r;
         float fade = pow(1.0 - along, 1.5) * (0.35 + 0.65 / (1.0 + along * reach * 0.03));
         gl_FragColor = vec4(color * power * soft * fade * dust * smoothstep(1.0, 14.0, length(vTo)), 1.0);

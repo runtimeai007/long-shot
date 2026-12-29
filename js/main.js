@@ -41,7 +41,7 @@ import { Driving } from './driving.js';
 import { Glide } from './glide.js';
 import { Intro } from './intro.js';
 import { Jump } from './jump.js';
-import { ROOF_ROBOTS } from '../data/roof.js';
+import { JET, ROOF_ROBOTS } from '../data/roof.js';
 import { Mission } from './mission.js';
 import { Night } from './night.js';
 import { MISSIONS, COMING } from '../data/missions.js';
@@ -338,7 +338,7 @@ function wireRoof() {
   Object.assign(world.on, {
     door: () => sound.slide(4, 0),
     roar: (at) => { const far = farFrom(at); if (far < 45) sound.jet(far, panOf(at)); },
-    burn: (damage, at) => { vitals.hit(damage, at); effects.sparks(at, 4); },
+    burn: (at) => { vitals.hit(world.jetHurts, at); effects.sparks(at, 4); },
     blast(at) {
       const far = farFrom(at), force = Math.max(0, 1 - far / 60);
       effects.blast(at, far, false); sound.blast(far, panOf(at), false);
@@ -532,7 +532,7 @@ function startMission(data, level = settings.get('level'), saved = null, flight 
   mission.on.box = () => { sound.ammoBox(); hud.toast('Ammo filled up', true); };
   mission.on.stones = () => { vitals.hit(LEVELS[level].stones, { x: player.pos.x - 5, y: 0, z: player.pos.z }); shaking = Math.max(shaking, 0.5); };
   mission.on.dark = () => { night.turn(false); };
-  mission.on.place = (name) => { jump.stop(); if (world.name !== name) arrive(name); if (name === 'leap') { Object.assign(walkers.data, ROOF_ROBOTS[level].walker); Object.assign(drones.data, ROOF_ROBOTS[level].scout); } };
+  mission.on.place = (name) => { jump.stop(); if (world.name !== name) arrive(name); if (name === 'leap') { Object.assign(walkers.data, ROOF_ROBOTS[level].walker); Object.assign(drones.data, ROOF_ROBOTS[level].scout); world.jetHurts = JET.damage[level]; } };
   mission.on.curtain = (on) => curtain(on);
   mission.on.burn = (damage) => { vitals.hit(damage, { x: player.pos.x, y: 0, z: player.pos.z - 4 }); };
   mission.on.jump = (lines) => { jump.onDone = () => { mission.landed = true; }; jump.start(lines, progress.mission(data.id).done); arms.hide(); };
@@ -881,7 +881,8 @@ function frame(now) {
   scopeView.update(weapon);
   world.update(input.playing ? dt : dt * 0.3, camera, wind, canvas.height);
   if (world.before) { world.stage.visible = false; world.before(graphics.renderer, camera); world.stage.visible = true; }   // the sea shows the factory upside down
-  graphics.setScoped(weapon.scoped);
+  graphics.setScoped(weapon.scoped, jump.barred);
+  if (world.leap && input.playing) graphics.keepUp(real);
   graphics.draw();
 }
 

@@ -85,6 +85,8 @@ export class Jump {
   }
   ask(text) { this.asked = text; }                        // js/main.js writes it on the screen
 
+  // The black bars have come in, so nobody sees what is behind them
+  get barred() { return this.on && this.all > 0.9; }
   settle() { const { wind, pull, drag } = this.acting; this.wren.settle(1.2, wind, pull, drag, this.all); }
   next(phase) { this.phase = phase; this.time = 0; }
   say(name) { if (this.said.has(name) || !this.lines?.[name]) return; this.said.add(name); this.radio.say(this.lines[name].say); }

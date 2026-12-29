@@ -6,7 +6,7 @@ import { addPlayer } from './player.mjs';
 await openGame();
 await addPlayer();
 const start = (level = 'normal') => page.evaluate(async (level) => { game.settings.set('level', level); await game.startMission(game.missions[4]); }, level);
-// Starts Mission 5 again at checkpoint n: 0 hill, 1 hall, 2 Arc launcher, 3 dark hall, 4 Pip's box, 5 platform, 6 lift, 7 roof, 8 edge
+// Starts Mission 5 again at checkpoint n: 0 hill, 1 hall, 2 Arc launcher, 3 dark hall, 4 Pip's box, 5 platform, 6 lift, 7 roof, 8 its corner, 9 edge
 const jump = (n) => page.evaluate((n) => {
   const m = game.mission, index = m.data.steps.map((s, i) => (s.checkpoint ? i : -1)).filter((i) => i >= 0)[n], guns = n > 1 ? ['surveyor', 'carbine', 'arc'] : ['surveyor', 'carbine'];
   game.radio.clear(); game.arms.carried = guns;

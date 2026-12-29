@@ -2,7 +2,7 @@
 
 ## Now
 
-Missions 1 to 4 are tested and merged. **Mission 5, Night Shift, goes on over the roof, and now ends in the water** (steps 3 and 4 of The Leap, both merged). He saw the jump: the scarf flew everywhere, and he wants music with the feeling of "What's Up Danger". Both are done and merged. Then he asked for the next stage: the water (step 5) is built. All three wait for his test. **The ending with music and voices (step 6) comes next.**
+Missions 1 to 4 are tested and merged. **Mission 5, Night Shift, now ends in the water** (steps 3, 4 and 5 of The Leap, all merged). He tested it on 2026-12-29: the water feels good and the jump music is good. The roof was too hard, there was a black ring around the explosions, and it ran at about 50 FPS on the roof and 45 in the scene. All three are changed and wait for his test. **The ending with music and voices (step 6) comes next.**
 
 `wren.html` (her moves) and `leap.html` (test pictures) are only for building. He does not need them.
 
@@ -162,20 +162,24 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - **Music:** our own tune in three parts, no copy of the song. Fast drums and strings from the first explosion on the roof, almost nothing at the edge (it waits for him), then a climb, a moment of nothing, and the drop exactly when she starts the flip. It stops 1.5 seconds before the water: silence, two heartbeats, splash.
 - It follows the Music slider, stops in a pause, goes on from the same spot, and gets quieter when somebody talks. The wind is quieter under it. Pip's line in the air comes 2 seconds later, after the big hit.
 
-**Step 5 of The Leap: the water.** Built on 2026-12-29. Not tested by the player yet.
+**Step 5 of The Leap: the water.** Built on 2026-12-29. Tested by the player: it feels good, and so does the jump music.
 
 - After the splash the picture goes under too. Foam closes over it, big bubbles rise, and Wren sinks to almost ten meters. It is silent: only a deep hum and three heartbeats.
 - She lifts her head and sees the furnace glow through the waves. Then she swims up, breaks through the surface with one hand first, takes a loud breath, and treads water in front of the whole factory. Drops run down the picture.
 - About 17 seconds from the splash until it goes dark, and only then Mission Complete. The first time it can only be paused, later holding A skips it.
 - Under water is a scene of its own. Foam hides the change, so it looks like one camera move. She comes up farther out than she went in, so that the whole factory fits in the picture.
 
+**After step 5: his feedback.** Changed on 2026-12-29. Not tested again yet.
+
+- **Speed:** the roof and the fall now cost about 40% less to draw, coming out of the water about a third less, and under water about an eighth less. That was measured on the test computer, not on his. The walls of the factory are only painted where they can be seen, use a cheaper reflection, and skip lamps that do not reach them. Nothing is painted behind the black bars. The mirror picture in the sea is a bit smaller.
+- **Safety net:** when Low or Medium still drops below 57 FPS on the roof or in the scene, the picture gets a few pixels smaller, step by step (`keepUp` in `js/graphics.js`). High never does that.
+- **Black ring:** the top edge of the fire gave broken numbers (a negative number in `pow`), the same mistake as with the walkers in Mission 3. It never showed on the test computer. Any broken pixel is now also caught at the end, in `js/graphics.js`.
+- **Roof, easier:** a new checkpoint halfway, at the last corner. The explosions start farther behind and come a bit slower on Normal. Fire jets warn earlier, pause longer and hurt less. One scout fewer on Normal. Robot bolts hurt as before on Normal, and a bit more on Hard.
+
 ## Not confirmed yet
 
-- The water: how it feels, its sounds (made by code), and the speed on his computer.
-
-- The music of the jump: nobody has heard it yet. It was only measured (loudness, low against high, timing).
-- The roof and the jump: how they feel, all new sounds (wind, steps, fire, splash; made by code) and the speed on his computer.
-- The roof by pretend players, from the lift to the splash: a decent one gets through on Normal in about six of ten tries, an expert always. On Hard an expert needs about two tries.
+- The changes above: the speed on his computer, if the black ring is gone, and if the roof is right now or too easy.
+- The roof by pretend players, from the lift to the edge, six runs each: on Normal a decent one always gets through (before: six of ten) and a beginner five times. On Hard an expert five times.
 - Mission 5: everything about how it feels, if it is too dark on his screen, all new sounds (made by code), and the speed on his computer.
 - Mission 5 by pretend players: a beginner finishes Easy without failing, a decent one Normal with zero to three fails, an expert Hard with zero to two. A decent one fails Hard three times or more. 6 to 11 minutes. They know the way, so a real player needs longer.
 
@@ -198,7 +202,7 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 
 **The Leap (end of Mission 5).** Approved on 28 December 2026. He approves each step before the next one starts.
 
-- **Steps:** 1 test pictures (done, he picked fall 2b), 2 finish Wren (done, with a backflip), 3 Mission 5 up to the roof (merged), 4 roof run, jump and fall (merged; scarf and music redone and merged), 5 water (built, waiting for him), 6 ending with music and voices, 7 polish.
+- **Steps:** 1 test pictures (done, he picked fall 2b), 2 finish Wren (done, with a backflip), 3 Mission 5 up to the roof (merged), 4 roof run, jump and fall (merged; scarf and music redone and merged), 5 water (merged, he likes it), 6 ending with music and voices, 7 polish.
 - **What happens:** Wren runs over the roof (he plays), stops at the edge, press A, jump, backflip, long fall, silence, splash, swim up, come up in front of the factory. Pip: "You made it." Wren: "Got the plans, didn't I?" Fade to black, and only then Mission Complete.
 - **Rules:** one camera move without visible cuts from the jump until she comes up. Orange is danger, blue is free. The roof is 180 m high. The robots stop at the edge and look down. Her path is calculated, not physics.
 - The first time it can be paused but not skipped. Later, holding A skips it. Checkpoints are before the roof and at the edge.

@@ -111,7 +111,7 @@ export async function makeRoof() {
   const at3 = new THREE.Vector3();
   const place = {
     leap, scene, sun, sky, look: NIGHT, rocks: [], solids, jets, wren, film: false,
-    spawn: { x: FROM_LIFT.x, y: FROM_LIFT.y, z: FROM_LIFT.z }, spawnTurn: FROM_LIFT.turn, groundAt, fire: { on: false, at: FIRE.start, wait: 0, speed: 1 }, setLight, hideWren,
+    spawn: { x: FROM_LIFT.x, y: FROM_LIFT.y, z: FROM_LIFT.z }, spawnTurn: FROM_LIFT.turn, groundAt, fire: { on: false, at: -FIRE.behind, wait: 0, speed: 1 }, setLight, hideWren,
     on: { blast() {}, burn() {}, roar() {}, door() {} },
     // Where a straight line goes into the roof (0 to 1), or null. Beside the roof there is only the sea.
     groundHit(a, c) {
@@ -132,7 +132,7 @@ export async function makeRoof() {
     onPath: (x, z, room = 0) => whereOn(x, z).off < WAY.half + 9 - room && (z < TOWER.from || Math.abs(x) < TOWER.half - room && z < TOWER.to - 0.4),
     // open: the door of the lift. fire: the explosions come (their speed), or null
     openLift() { place.opens = true; place.on.door(); },
-    burnAfter(speed) { if (!fire.on) Object.assign(fire, { on: true, at: FIRE.start, wait: 0, speed }); },
+    burnAfter(speed, along) { if (!fire.on) Object.assign(fire, { on: true, at: along - FIRE.behind, wait: 0, speed }); },
     reset({ edge = false } = {}) {
       open = edge ? 1 : 0; place.opens = edge; fire.on = false; place.film = false; watchers.visible = false; hideWren(true);
       for (const jet of jets) { jet.burnt = 0; for (const f of jet.flames) f.visible = false; }
@@ -151,7 +151,7 @@ export async function makeRoof() {
         jet.soon = !place.film && beat > JET.on + JET.off - JET.warn;
         if (jet.on && !was) place.on.roar(at3.set(jet.x, jet.y + 1, jet.z).clone());
         jet.burnt -= dt;
-        if (target && jet.on > 0.5 && jet.burnt <= 0 && Math.hypot(target.x - jet.x, target.z - jet.z) < JET.wide && target.y < jet.y + 3) { jet.burnt = 0.9; place.on.burn(JET.damage, at3.set(jet.x, jet.y + 1, jet.z).clone()); }
+        if (target && jet.on > 0.5 && jet.burnt <= 0 && Math.hypot(target.x - jet.x, target.z - jet.z) < JET.wide && target.y < jet.y + 3) { jet.burnt = 0.9; place.on.burn(at3.set(jet.x, jet.y + 1, jet.z).clone()); }
       }
       // The explosions walk along her way
       if (fire.on && fire.at < FIRE.end && !place.film) {

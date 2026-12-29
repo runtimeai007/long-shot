@@ -54,6 +54,10 @@ const LAMPS = `
   }
   #endif
   `;
+// A lamp that does not reach a spot, or shines on its back, adds nothing. Skipping it there saves a lot of time.
+const REACHED = 'directLight.visible && dot( geometryNormal, directLight.direction ) > 0.0';
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(/\( directLight\.visible && receiveShadow \)/g, `( receiveShadow && ${REACHED} )`)
+  .replace(/RE_Direct\( directLight,[^;]*;/g, (call) => `if ( ${REACHED} ) { ${call} }`);
 THREE.Material.prototype.customProgramCacheKey = function key() { return air + this.onBeforeCompile.toString(); };
 export function useAir(look) {
   if (!keys.has(look)) keys.set(look, keys.size + 1);

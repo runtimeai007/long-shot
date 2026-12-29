@@ -100,6 +100,11 @@ export function hullLook(lamps, clouds, around = false, windows = true) {
           }
           shine += pool * (diffuseColor.rgb + 0.006) * 26.0;
         }`)
+      // Something this big does not need the real reflections of the night. The color of the air is close enough and far cheaper.
+      .replace('#include <lights_fragment_maps>', `
+        vec3 back = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix); float above = inverseTransformDirection(geometryNormal, viewMatrix).y;
+        irradiance += mix(vec3(0.034, 0.030, 0.034), vec3(0.036, 0.047, 0.078), 0.5 + 0.5 * above) * 2.2;
+        radiance += airColor(back) * (0.15 + 0.45 * smoothstep(-0.35, 0.15, back.y));`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += shine;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roughness + (spots - 0.5) * 0.35, 0.25, 1.0); if (flat1) roughnessFactor = mix(roughnessFactor, 0.12, smoothstep(0.52, 0.66, texture2D(clouds, at * 0.045 + 0.2).r));   // puddles');
   };
@@ -288,11 +293,14 @@ export function makeFactory(clouds) {
   };
   const wall = hullLook(lamps, clouds), curved = hullLook(lamps, clouds, true), plain = hullLook(lamps, clouds, false, false), piping = hullLook(lamps, clouds, true, false);
   plain.color.setRGB(1.7, 1.6, 1.5); piping.color.setRGB(1.5, 1.5, 1.5);
-  many(boxes, new THREE.BoxGeometry(1, 1, 1), wall, true);
+  const big = [many(boxes, new THREE.BoxGeometry(1, 1, 1), wall, true)];
   many(small, new THREE.BoxGeometry(1, 1, 1), plain, false);
-  many(rounds, new THREE.CylinderGeometry(1, 1, 1, 28), curved, true);
+  big.push(many(rounds, new THREE.CylinderGeometry(1, 1, 1, 28), curved, true));
   many(pipes, new THREE.CylinderGeometry(1, 1, 1, 8, 1, true), piping, false);
   many(coolers.map(([x, z, top, r]) => [x, 0, z, r, top, r]), new THREE.LatheGeometry(curve, 48), Object.assign(hullLook(lamps, clouds, true, false), { side: THREE.DoubleSide }), true);
+  // The walls are painted last, and first only their depth is drawn. So nothing is painted that something else covers.
+  const flat = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
+  for (const mesh of big) { const first = new THREE.InstancedMesh(mesh.geometry, flat, mesh.count); first.instanceMatrix = mesh.instanceMatrix; first.frustumCulled = false; first.renderOrder = -10; first.layers.set(1); mesh.renderOrder = 1; group.add(first); }   // layer 1: not in the mirror picture of the sea
   const dots = makeGlows(glows);
   group.add(dots);
   return { group, lights, dots, fire, parts: { boxes, rounds }, count: { boxes: boxes.length, small: small.length, rounds: rounds.length, pipes: pipes.length, glows: glows.length } };
