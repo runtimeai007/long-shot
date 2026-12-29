@@ -193,7 +193,7 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 
 ## Not confirmed yet
 
-- Wren's new voice. Nobody has heard it yet. A program that rates voices gives it 4.4 of 5, but it gave the old one the same, so only his ears count.
+- Wren's new voice in the game. He picked it himself from three samples (voice 2). A program that rates voices gives it about the same as the old one, so only his ears count.
 - The roof by pretend players, from the lift to the edge, six runs each: on Normal a decent one always gets through (before: six of ten) and a beginner five times. On Hard an expert five times.
 - Mission 5: everything about how it feels, if it is too dark on his screen, all new sounds (made by code), and the speed on his computer.
 - Mission 5 by pretend players: a beginner finishes Easy without failing, a decent one Normal with zero to three fails, an expert Hard with zero to two. A decent one fails Hard three times or more. 6 to 11 minutes. They know the way, so a real player needs longer.

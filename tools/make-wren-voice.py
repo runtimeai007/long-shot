@@ -7,7 +7,8 @@ that sounds more like a real person. Two computer voices work together, and no r
 Kokoro reads a short text, and Chatterbox then says the line with that voice, but with more feeling.
 KOKORO_FOLDER is explained in tools/make-voices.py. CHATTERBOX_FOLDER holds tokenizer.json and the folder onnx, from
 https://huggingface.co/onnx-community/chatterbox-ONNX (MIT). Needs ffmpeg, and: pip install kokoro-onnx tokenizers scipy
-Every take sounds different. "seed" picks the take that is in the game.
+"seed" picks the take, but it still sounds a little different every time. So a line that has a recording is left alone:
+the player picked that one by ear. Add "again" at the end to record it again anyway.
 """
 import json, re, subprocess, sys
 from pathlib import Path
@@ -19,10 +20,10 @@ from tokenizers import Tokenizer
 
 ROOT = Path(__file__).resolve().parent.parent
 RATE = 24000
-VOICE = "af_kore"
+VOICE = "af_sarah"
 READS = "Well, that was close! I told you I could do it, didn't I? Come on, let's get out of here, before they find us. I'm cold, I'm wet, and I really need a coffee."
 # feel: how much feeling, 0.5 is normal
-LINES = {"Got the plans, didn't I?": {"seed": 2, "feel": 0.5}}
+LINES = {"Got the plans, didn't I?": {"seed": 1, "feel": 0.7}}
 START, STOP = 6561, 6562
 
 
@@ -74,11 +75,15 @@ def clean(sound):
 
 def main():
     kokoro, folder = Path(sys.argv[1]), Path(sys.argv[2])
+    listing = ROOT / "data" / "voices.js"
+    todo = {text: how for text, how in LINES.items() if "again" in sys.argv[3:] or f"  {json.dumps(text)}:" not in listing.read_text()}
+    if not todo:
+        return print("Every line has a recording.")
     np.savez(kokoro / "wren.npz", **{VOICE: np.fromfile(kokoro / f"{VOICE}.bin", np.float32).reshape(510, 1, 256)})
     reader = Kokoro(str(kokoro / "kokoro.onnx"), str(kokoro / "wren.npz"))
     like, _ = reader.create(READS, voice=reader.get_voice_style(VOICE), speed=1.0, lang="en-us")
-    talker, listing = Talker(folder), ROOT / "data" / "voices.js"
-    for text, how in LINES.items():
+    talker = Talker(folder)
+    for text, how in todo.items():
         sound = clean(talker.say(text, like, **how))
         file = "wren-" + "-".join(re.findall(r"[a-z0-9]+", text.lower().replace("'", ""))[:6]) + ".mp3"
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-b:a", "96k", str(ROOT / "assets" / "voices" / file)], input=sound.tobytes(), check=True)
