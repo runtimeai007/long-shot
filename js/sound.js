@@ -458,7 +458,7 @@ export class Sound {
       source.connect(soft).connect(gain).connect(this.master); source.start();
       return { gain, soft, tones: [] };
     };
-    this.loops = { machines: rush('lowpass', 210, 1.4), platform: loop([[1, 0.6], [2.01, 0.4], [3.02, 0.25]], 'sawtooth', 300), engine: loop([[1, 0.6], [0.503, 0.7], [1.51, 0.25], [2.02, 0.16]], 'sawtooth', 500), bikes: loop([[1, 0.5], [2.01, 0.5], [3.03, 0.3]], 'sawtooth', 900), road: rush('lowpass', 420, 0.5), skid: rush('bandpass', 950, 2.2), jet: rush('bandpass', 1500, 0.7), roar: rush('lowpass', 190, 0.8), sand: rush('highpass', 3800, 0.4) };
+    this.loops = { machines: rush('lowpass', 210, 1.4), deep: rush('lowpass', 150, 2.2), hum: loop([[1, 0.7], [1.5, 0.25], [2.01, 0.12]], 'sine', 400), platform: loop([[1, 0.6], [2.01, 0.4], [3.02, 0.25]], 'sawtooth', 300), engine: loop([[1, 0.6], [0.503, 0.7], [1.51, 0.25], [2.02, 0.16]], 'sawtooth', 500), bikes: loop([[1, 0.5], [2.01, 0.5], [3.03, 0.3]], 'sawtooth', 900), road: rush('lowpass', 420, 0.5), skid: rush('bandpass', 950, 2.2), jet: rush('bandpass', 1500, 0.7), roar: rush('lowpass', 190, 0.8), sand: rush('highpass', 3800, 0.4) };
   }
   // loud: 0 to 1, pitch: of the lowest tone, cut: how bright it is
   setLoop(name, loud, pitch, cut, pan = 0) {
@@ -540,6 +540,22 @@ export class Sound {
     this.hiss(t + 0.25, 0.6 * k, 2.6, 'lowpass', 300, 90);
     for (let i = 0; i < 14; i++) { const at = t + 0.5 + i * 0.13 + Math.random() * 0.1, pitch = 260 + Math.random() * 420; this.tone(at, 0.07 * k * (1 - i / 18), 0.09, pitch, pitch * 1.7); }
   }
+
+  // Under water: only a deep rumble, far away
+  under(on) { this.setLoop('deep', on ? 0.12 : 0); this.setLoop('hum', on ? 0.08 : 0, 46); }
+  bubbles(count) { if (this.ready) { const t = this.ctx.currentTime; for (let i = 0; i < count; i++) { const pitch = 190 + Math.random() * 380; this.tone(t + i * 0.07 + Math.random() * 0.09, 0.05, 0.08, pitch, pitch * 1.8); } } }
+  stroke() { if (this.ready) { const t = this.ctx.currentTime; this.hiss(t, 0.4, 0.6, 'lowpass', 190, 620); this.hiss(t + 0.3, 0.2, 0.5, 'lowpass', 600, 160); } }
+  // Through the surface, and the first breath of air
+  breach() { if (this.ready) { const t = this.ctx.currentTime; this.hiss(t, 0.9, 0.7, 'highpass', 1500, 700); this.hiss(t, 1.0, 0.9, 'lowpass', 1500, 260); this.hiss(t + 0.35, 0.16, 1.1, 'highpass', 2600, 3400); for (let i = 0; i < 9; i++) { const pitch = 900 + Math.random() * 1300; this.tone(t + 0.5 + i * 0.13 + Math.random() * 0.1, 0.035, 0.05, pitch, pitch * 1.4); } } }
+  gasp(k = 1) { if (this.ready) { const t = this.ctx.currentTime; this.breathe(t, 1.1 * k, 0.55, 1100, 2100); this.breathe(t + 0.8, 0.6 * k, 0.8, 1500, 700); } }
+  // Air through her mouth: it swells and ends, instead of starting hard
+  breathe(at, loud, seconds, from, to) {
+    const source = this.ctx.createBufferSource(), shape = this.ctx.createBiquadFilter(), gain = this.ctx.createGain();
+    source.buffer = this.noise; shape.type = 'bandpass'; shape.Q.value = 1.3; shape.frequency.setValueAtTime(from, at); shape.frequency.linearRampToValueAtTime(to, at + seconds);
+    gain.gain.setValueAtTime(0, at); gain.gain.linearRampToValueAtTime(loud, at + seconds * 0.6); gain.gain.linearRampToValueAtTime(0, at + seconds);
+    source.connect(shape).connect(gain).connect(this.master); source.start(at, Math.random()); source.stop(at + seconds);
+  }
+  lap() { if (this.ready) { const t = this.ctx.currentTime; this.breathe(t, 0.55, 1.4, 420, 300); } }
 
   setWind(speed, slow = 0.5) {
     if (!this.ready) return;

@@ -493,6 +493,8 @@ async function travel(place, name = '', more = []) {
     camera.position.set(-60, 184, -82); camera.lookAt(0, 180, -60); camera.updateMatrixWorld();
     warmUp(); jump.stop();
     world.update(0, camera, wind, canvas.height); world.before(graphics.renderer, camera); graphics.show(); graphics.draw();
+    await jump.dive.make(graphics);                      // under water
+    graphics.show();
     arrive(place);
   }
   $('travel').hidden = true;
@@ -785,7 +787,7 @@ let signs = [];
 function followScore() {
   const fire = mission && input.playing ? mission.data.steps.findIndex((step) => step.fire) : -1, { phase } = jump;
   let part = '';
-  if (fire >= 0 && mission.index >= fire) part = !jump.on || phase === 'run' || phase === 'stop' && !jump.slid ? 'run' : phase === 'air' ? 'drop' : phase === 'gone' ? '' : 'edge';
+  if (fire >= 0 && mission.index >= fire) part = !jump.on || phase === 'run' || phase === 'stop' && !jump.slid ? 'run' : phase === 'air' ? 'drop' : ['stop', 'edge'].includes(phase) ? 'edge' : '';
   score.follow(part, jump.time, !!radio.now);
 }
 
@@ -863,7 +865,7 @@ function frame(now) {
   let fov = driving && !scenic ? drive.fov : weapon.fov;
   if (scenic) world.scenic(now / 1000, camera);
   else if (intro.on) fov = intro.place();
-  else if (jump.on) fov = jump.view();
+  else if (jump.on) { fov = jump.view(); graphics.show(jump.dive.scene || undefined); }
   else {
     if (driving) drive.place(leftover / STEP, shaken()); else player.placeCamera(leftover / STEP, shaken());
     fov = glide.apply(input.playing ? dt : 0, fov);

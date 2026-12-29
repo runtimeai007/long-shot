@@ -2,12 +2,14 @@
 // The camera leaves her eyes and follows her in one move, without a cut. The numbers are in data/roof.js.
 import * as THREE from 'three';
 import { AIR, AIR_TIME, EDGE_VIEW, LAMPS, OFF_AT, SAID_AT, SILENT_AT, SPEED, TAKE_OFF, TOWER, VIEWS } from '../data/roof.js';
+import { UNDER_AT } from '../data/sea.js';
+import { Dive } from './dive.js';
 import { makeRandom } from './noise.js';
 import { makeActing, through } from './wren-moves.js';
 
 const HIPS = 0.95, RUN = 6.4, STOP = 1.75;                // how high her hips are, meters per second, seconds
 const OUT = 1.15;                                         // seconds until the camera is behind her
-const BLACK = 0.75, AFTER = 2.6;                          // after the splash: seconds until it is dark, and until it is over
+const BLACK = 1.6, AFTER = 2.4;                           // at the end: seconds until it is dark, and until it is over
 const HOLD = 1;                                           // seconds to hold A to skip
 const V = (a) => new THREE.Vector3(...a), ease = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 
@@ -26,7 +28,7 @@ const along = (times, list, key, t, out) => out.set(...[0, 1, 2].map((k) => thro
 export class Jump {
   constructor({ world, camera, player, walkers, robots, bolts, radio, sound, effects, rumble, curtain }) {
     Object.assign(this, { world, camera, player, walkers, robots, bolts, radio, sound, effects, rumble, curtain });
-    this.phase = '';                                      // '', 'run', 'stop', 'edge', 'air' or 'gone'
+    this.phase = '';                                      // '', 'run', 'stop', 'edge', 'air', 'splash', 'sea' or 'gone'
     this.hip = new THREE.Vector3(); this.at = new THREE.Vector3(); this.look = new THREE.Vector3(); this.up = new THREE.Vector3(); this.spot = new THREE.Vector3();
     this.aim = new THREE.Matrix4(); this.turn = new THREE.Quaternion(); this.fromTurn = new THREE.Quaternion(); this.fromAt = new THREE.Vector3();
     this.guards = [];
@@ -40,6 +42,7 @@ export class Jump {
     this.place = place; this.wren = place.wren; this.acting = makeActing(this.wren); this.stage = place.leap;
     this.beam = this.stage.beam([3, TOWER.high + 2.6, 23.5], [-14, 20, 62], 0.35, 7, [0.8, 0.9, 1.0], 0); this.beam.visible = false;
     this.splash = makeSplash(); place.scene.add(this.splash);
+    if (this.dive?.place !== place) this.dive = new Dive({ place, camera: this.camera, sound: this.sound, rumble: this.rumble, splash: this.splash }); else this.dive.splash = this.splash;
   }
 
   // lines: what is said at the edge and in the air. skips: she has done this before, so it can be skipped
@@ -74,6 +77,7 @@ export class Jump {
     for (const { model } of this.guards) this.place.scene.remove(model);
     this.guards = [];
     this.beam.visible = this.splash.visible = false;
+    this.dive.stop();
     this.camera.up.set(0, 1, 0);
     this.ask('');
     this.place.film = false; this.place.hideWren(true);
@@ -112,10 +116,15 @@ export class Jump {
       if (time > 0.6) this.ask('jump');
       if (time > 0.6 && (actions.jump || actions.skip)) { this.ask(''); this.edge = time; this.next('air'); this.held = null; this.radio.clear(); }
     } else if (this.phase === 'air') this.fly(dt, actions);
+    else if (this.phase === 'splash') { if (time >= UNDER_AT) { this.next('sea'); this.dive.start(); } }
+    else if (this.phase === 'sea') { this.skip(dt, actions); if (this.phase === 'sea' && this.dive.update(dt)) this.end(BLACK); }
     else if (this.phase === 'gone' && time > AFTER) { const { onDone } = this; this.stop(); onDone?.(); return; }
 
+    // From here on js/dive.js moves her
+    if (this.phase === 'gone' && this.dive.on) this.dive.update(dt);
+    if (this.dive.on) return;
     // She moves, and so does the air around her
-    if (this.phase !== 'gone') {
+    if (!['splash', 'gone'].includes(this.phase)) {
       this.wren.live(Math.min(dt, 0.1), this.all, acting.wind, acting.pull, acting.drag);
       this.wren.drawCloth();
     }
@@ -139,38 +148,42 @@ export class Jump {
     if (this.passed(SILENT_AT + 1.0, dt)) sound.heartbeat();
     // The searchlight of the robots finds her
     this.beam.visible = t > 3; this.beam.material.uniforms.power.value = 0.2 * ease((t - 3) / 1.5); this.beam.aim(this.wren.whole.position);
-    // The first time it can only be paused. Later, holding A skips it.
-    if (this.skips) {
-      if (!actions.boost) this.held = 0; else if (this.held !== null) this.held += dt;
-      this.ask('skip');
-      if (this.held >= HOLD) { this.time = AIR_TIME; this.sink(true); return; }
-    }
+    if (this.skip(dt, actions)) return;
     if (time >= AIR_TIME) this.sink();
   }
+  // The first time it can only be paused. Later, holding A skips all that is left.
+  skip(dt, actions) {
+    if (!this.skips) return false;
+    if (!actions.boost) this.held = 0; else if (this.held !== null) this.held += dt;
+    this.ask('skip');
+    if (this.held < HOLD) return false;
+    if (this.phase === 'air') { this.time = AIR_TIME; this.sink(true); }
+    this.end(0.3); return true;
+  }
+  // The picture goes dark, and then the mission is done
+  end(seconds) { this.ask(''); this.radio.clear(); this.next('gone'); this.curtain(1, seconds, '#02080d'); }
   // Into the sea
   sink(skipped) {
     const { sound, rumble, place } = this;
-    this.ask('');
-    this.next('gone');
+    this.next('splash');
     this.radio.clear();
     sound.plunge(skipped); rumble.play(1, 1, 700);
-    this.curtain(1, skipped ? 0.3 : BLACK, '#02131f');
     const { x, z } = this.acting.place;
-    this.splash.position.set(x, 0, z); this.splash.info.time.value = 0; this.splash.visible = true;
+    this.splash.position.set(x, 0, z); this.splash.info.time.value = 0; this.splash.info.size.value = 1; this.splash.visible = true;
     place.leap.water.info.ring.value.set(x, z, 0.5, 14);
     this.wren.whole.visible = false; for (const s of this.wren.strips) s.mesh.visible = false;
   }
 
   // The robots, the lamps and the splash
   follow(dt) {
-    const { phase, guards, stage, hip } = this, t = phase === 'air' ? this.time : phase === 'gone' ? AIR_TIME : 0;
+    const { phase, guards, stage, hip } = this, t = phase === 'air' ? this.time : ['splash', 'gone'].includes(phase) ? AIR_TIME : 0;
     for (const guard of guards) {
       const { model, mixer, waits, stops, head } = guard, goal = phase === 'air' ? stops : phase === 'run' ? -1 : waits, z = model.position.z, step = Math.min(dt * 3.4, Math.max(0, goal - z));
       model.visible = phase !== 'run';
       model.position.z += step; mixer.update(step * 1.2);
       if (head && phase === 'air') head.rotation.x = 0.65 * ease((z - stops + 2.5) / 2.5);
     }
-    if (phase === 'gone') this.splash.info.time.value = this.time;
+    if (phase === 'splash' || phase === 'gone') this.splash.info.time.value = this.time;
     for (const [lamp, key] of [[stage.rim, 'warm'], [stage.cool, 'cold']]) {
       const [x, y, z, power] = [0, 1, 2, 3].map((k) => through(LAMP_TIMES, LAMPS.map((l) => l[key][k]), t));
       lamp.position.set(hip.x + x, hip.y + y, hip.z + z); lamp.distance = 12; lamp.intensity = power;
@@ -179,7 +192,7 @@ export class Jump {
   }
   // How fast the air rushes past, for the sound of the wind
   get rush() {
-    if (this.phase !== 'air') return this.phase === 'gone' ? 0 : 6;
+    if (this.phase !== 'air') return this.dive?.part === 'up' ? 1.5 : ['splash', 'sea', 'gone'].includes(this.phase) ? 0 : 6;
     // The wind stays under the music. When the music stops, the wind stops with it: silence, and then the water.
     return through([0, 0.7, 1.4, 2.6, 5, 9, 12, SILENT_AT - 0.1, SILENT_AT + 0.15, AIR_TIME], [6, 5, 1, 1.5, 7, 8, 10, 13, 0, 0], this.time);
   }
@@ -187,20 +200,22 @@ export class Jump {
   // Puts the camera there. Returns how wide it sees.
   view() {
     const { camera, hip, at, look, up, phase } = this;
+    if (this.dive.on) return this.dive.view();
+    const after = phase === 'splash' || phase === 'gone';       // she is under water, the camera is not yet
     let fov;
-    if (phase === 'air' || phase === 'gone') {
-      const t = phase === 'gone' ? AIR_TIME : this.time;
+    if (phase === 'air' || after) {
+      const t = after ? AIR_TIME : this.time;
       along(TIMES, VIEWS, 'at', t, at); along(TIMES, VIEWS, 'look', t, look); along(TIMES, VIEWS, 'up', t, up);
       fov = through(TIMES, VIEWS.map((v) => v.fov), t);
     } else {
       at.copy(V(EDGE_VIEW.at)); look.copy(V(EDGE_VIEW.look)); up.set(0, 1, 0); fov = EDGE_VIEW.fov;
     }
     // It breathes a little, less and less once she jumps
-    const live = phase === 'air' ? Math.max(0, 1 - this.time / 0.8) : phase === 'gone' ? 0 : 1, s = this.all;
+    const live = phase === 'air' ? Math.max(0, 1 - this.time / 0.8) : after ? 0 : 1, s = this.all;
     at.x += Math.sin(s * 0.42) * 0.16 * live; at.y += Math.sin(s * 0.31 + 1) * 0.1 * live;
     look.add(hip); at.add(hip);
-    if (phase === 'gone') at.y = Math.max(1.6, at.y - this.time * 5);
-    at.y = Math.max(1.4, at.y);
+    // It falls after her, faster and faster, and foam closes over it
+    if (after) { at.y = Math.max(0.35, at.y - this.time * (4 + this.time * 11)); if (phase === 'splash') this.dive.foam(1, -0.35 + 1.75 * ease((this.time - UNDER_AT + 0.2) / 0.19)); } else at.y = Math.max(1.4, at.y);
     camera.position.copy(at);
     camera.quaternion.setFromRotationMatrix(this.aim.lookAt(at, look, up.normalize()));
     // Out of her eyes: backward first, so she comes into the picture from in front of it
@@ -212,7 +227,7 @@ export class Jump {
         camera.quaternion.copy(this.fromTurn.clone().slerp(camera.quaternion, k)); fov = this.fromFov + (fov - this.fromFov) * k;
       }
       const shown = camera.position.distanceTo(hip) > 1.35; this.wren.whole.visible = shown; for (const strip of this.wren.strips) strip.mesh.visible = shown;
-    } else if (phase !== 'gone') { this.wren.whole.visible = true; for (const strip of this.wren.strips) strip.mesh.visible = true; }
+    } else if (!after) { this.wren.whole.visible = true; for (const strip of this.wren.strips) strip.mesh.visible = true; }
     camera.updateMatrixWorld();
     return fov;
   }
@@ -220,20 +235,21 @@ export class Jump {
 
 // Water that is thrown up where she goes in: hundreds of drops, all worked out by the graphics card from the time alone
 function makeSplash() {
-  const count = 900, shape = new THREE.BufferGeometry(), own = new Float32Array(count * 4), info = { time: { value: 0 }, tall: { value: 1080 } };
+  const count = 900, shape = new THREE.BufferGeometry(), own = new Float32Array(count * 4), info = { time: { value: 0 }, tall: { value: 1080 }, size: { value: 1 } };
   const random = makeRandom(7), arms = Array.from({ length: 11 }, () => random() * 6.28);   // the crown has thicker and thinner parts
   for (let i = 0; i < count; i++) own.set([arms[i % 11] + (random() - 0.5) * (i % 3 ? 0.35 : 6), random(), random(), i % 6 ? 0 : 1], i * 4);
   shape.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3)); shape.setAttribute('own', new THREE.BufferAttribute(own, 4));
   const drops = new THREE.Points(shape, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: info,
-    vertexShader: `attribute vec4 own; uniform float time, tall; varying float vSee;
+    vertexShader: `attribute vec4 own; uniform float time, tall, size; varying float vSee;
       void main() {
+        float time = time / sqrt(size);                   // a small splash is also a quick one
         // A crown that opens, and a thin column in the middle
         float out1 = own.w > 0.5 ? 0.5 : 1.2 + own.y * 3.2, high = own.w > 0.5 ? 7.0 + own.z * 7.0 : 3.0 + own.z * 6.5;
-        vec3 p = vec3(cos(own.x) * (0.2 + own.z * 1.1 + out1 * time), high * time - 4.9 * time * time, sin(own.x) * (0.2 + own.z * 1.1 + out1 * time));
+        vec3 p = vec3(cos(own.x) * (0.2 + own.z * 1.1 + out1 * time), high * time - 4.9 * time * time, sin(own.x) * (0.2 + own.z * 1.1 + out1 * time)) * size;
         vSee = step(-0.3, p.y) * smoothstep(1.9, 0.6, time) * (0.08 + 0.92 * own.z * own.z);
         vec4 at = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * at;
-        gl_PointSize = clamp((0.03 + 0.11 * own.y * own.y * own.y) * projectionMatrix[1][1] * tall / max(-at.z, 0.4), 1.0, 160.0);
+        gl_PointSize = clamp((0.03 + 0.11 * own.y * own.y * own.y) * (0.12 + 0.88 * size) * projectionMatrix[1][1] * tall / max(-at.z, 0.4), 1.0, 160.0);
       }`,
     fragmentShader: `varying float vSee; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vec3(0.62, 0.8, 0.95) * (0.12 + 0.88 * vSee), smoothstep(1.0, 0.45, r) * 0.42 * vSee); }`,
   }));
