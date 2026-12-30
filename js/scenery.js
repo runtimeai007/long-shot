@@ -54,11 +54,12 @@ export function makeRocks(scene, terrain, textures, solids, { color, pebble, bou
 }
 
 // Dust that drifts with the real wind, so it can be used to read it
-export function makeDust(scene, color) {
-  const COUNT = 420, box = new THREE.Vector3(70, 9, 70), random = makeRandom(77);
+// snow: flakes that fall around Wren, wherever she is
+export function makeDust(scene, color, snow = false) {
+  const COUNT = snow ? 1100 : 420, box = snow ? new THREE.Vector3(56, 22, 56) : new THREE.Vector3(70, 9, 70), random = makeRandom(77);
   const spots = new Float32Array(COUNT * 3), sizes = new Float32Array(COUNT);
   for (let i = 0; i < COUNT; i++) {
-    spots.set([random() * box.x, random() ** 1.7 * box.y, random() * box.z], i * 3);
+    spots.set([random() * box.x, random() ** (snow ? 1 : 1.7) * box.y, random() * box.z], i * 3);
     sizes[i] = 0.4 + random() ** 3 * 1.5;
   }
   const shape = new THREE.BufferGeometry();
@@ -72,10 +73,11 @@ export function makeDust(scene, color) {
       void main() {
         vec3 p = position + drift;
         p.xz = mod(p.xz - cameraPosition.xz, box.xz) - box.xz * 0.5 + cameraPosition.xz;
-        p.y += sin(time * 0.7 + position.x * 3.0) * 0.25;
+        ${snow ? `p.y = mod(p.y - time * (0.7 + size * 0.35) - cameraPosition.y, box.y) - box.y * 0.5 + cameraPosition.y;
+        p.xz += vec2(sin(time * 0.9 + position.x * 3.0), cos(time * 0.8 + position.z * 3.0)) * 0.3;` : 'p.y += sin(time * 0.7 + position.x * 3.0) * 0.25;'}
         vec4 view = viewMatrix * vec4(p, 1.0);
         float away = length(view.xyz);
-        vShow = smoothstep(1.2, 5.0, away) * smoothstep(34.0, 18.0, away) * smoothstep(9.0, 3.0, p.y);
+        vShow = smoothstep(1.2, 5.0, away) * ${snow ? 'smoothstep(27.0, 12.0, away)' : 'smoothstep(34.0, 18.0, away) * smoothstep(9.0, 3.0, p.y)'};
         gl_PointSize = clamp(size * 0.03 * high * projectionMatrix[1][1] / away, 1.0, 14.0);
         gl_Position = projectionMatrix * view;
       }`,
@@ -83,7 +85,7 @@ export function makeDust(scene, color) {
       varying float vShow;
       void main() {
         float d = length(gl_PointCoord - 0.5);
-        gl_FragColor = vec4(vec3(${color}), smoothstep(0.5, 0.1, d) * vShow * 0.4);
+        gl_FragColor = vec4(vec3(${color}), smoothstep(0.5, 0.1, d) * vShow * ${snow ? '0.75' : '0.4'});
       }`,
   }));
   dust.frustumCulled = false;

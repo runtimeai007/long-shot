@@ -349,6 +349,39 @@ export class Sound {
     this.hiss(t, loud * 0.6, 0.05, 'bandpass', 1900, 900, pan);
     for (const [pitch, share, long] of [[118, 1, 0.5], [203, 0.6, 0.7], [331, 0.4, 0.5], [547, 0.2, 0.35]]) this.tone(t, loud * share, long, pitch, pitch * 0.97, 'triangle', pan);
   }
+  // An antenna gives way: steel that bends and tears for a few seconds, and later the whole of it hits the snow
+  topple(distance, pan) {
+    if (!this.ready) return;
+    const t = this.later(distance);
+    this.hiss(t, 0.5, 0.3, 'bandpass', 2400, 700, pan);
+    for (let i = 0; i < 7; i++) { const pitch = 62 + Math.random() * 60; this.tone(t + 0.2 + i * 0.6, 0.12 + i * 0.012, 0.9, pitch, pitch * 1.45, 'sawtooth', pan); this.hiss(t + 0.3 + i * 0.55, 0.14, 0.5, 'bandpass', 380 + i * 60, 900, pan); }
+  }
+  bigCrash(distance, pan) {
+    if (!this.ready) return;
+    const t = this.later(distance);
+    this.tone(t, 1.1, 1.5, 62, 24, 'sine', pan); this.tone(t, 0.6, 0.6, 118, 42, 'triangle', pan);
+    this.hiss(t, 1, 2.8, 'lowpass', 900, 90, pan); this.hiss(t + 0.05, 0.4, 0.5, 'bandpass', 1800, 500, pan);
+    for (const [wait, pitch] of [[0.12, 210], [0.34, 164], [0.62, 247], [1.05, 131]]) this.tone(t + wait, 0.22, 0.6, pitch, pitch * 0.95, 'triangle', pan);
+    this.hiss(t + 0.9, 0.3, 3.4, 'lowpass', 420, 80, -pan);      // it comes back from the mountains
+  }
+  // Steps in the snow: eight recordings, one foot after the other
+  loadSteps() {
+    if (this.steps || !this.ctx) return;
+    this.steps = ['left', 'right'].map((side) => Array.from({ length: 4 }, (_, i) => {
+      const step = { buffer: null };
+      fetch(`assets/mission6/snow-step-${side}-${i + 1}.ogg`).then((r) => { if (!r.ok) throw new Error(side); return r.arrayBuffer(); }).then((data) => this.ctx.decodeAudioData(data)).then((buffer) => { step.buffer = buffer; }).catch(() => { /* one step less */ });
+      return step;
+    }));
+  }
+  snowStep(loud) {
+    this.loadSteps();
+    this.foot = 1 - (this.foot || 0);
+    const buffer = this.steps?.[this.foot][Math.floor(Math.random() * 4)].buffer;
+    if (!buffer || !this.ready) return;
+    const from = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+    from.buffer = buffer; from.playbackRate.value = 0.95 + Math.random() * 0.1; gain.gain.value = loud;
+    from.connect(gain).connect(this.out); from.start();
+  }
   // The old bridge groaning while it comes down
   creak() {
     if (!this.ready) return;

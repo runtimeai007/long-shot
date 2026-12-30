@@ -38,10 +38,14 @@
 // curtain     1 makes the picture dark, 0 shows it again. move: goes on in another place, at this spot. lift: its door opens
 // fire        explosions come after Wren along the roof (numbers in data/roof.js). A wave there can come at so many meters: way
 // jump        The Leap: what is said at the edge and in the air
+// builds      in a use step: how far the camp is now, 1 the tent, 2 also the heater
+// rest        aim through the scope while the rifle lies on the crates
+// falls       wait until this antenna lies in the snow (0 is the first), and at least so many seconds: wait
+// hold        break everything that comes. Counts walkers too.
 // loud        from here on it does not matter if Wren is seen
 //
 // Any step with a task can have waves of robots and lines on the radio. They come at a second (at), or when
-// the convoy gets to a place (x). guard shows the health of what Wren protects. sign and high: the marker at a place.
+// the convoy gets to a place (x), or when only so many weak spots are left (left). guard shows the health of what Wren protects. sign and high: the marker at a place.
 // checkpoint's set says how the place is at that moment (see reset in js/canyon.js and js/mountain.js). Its patrols are
 // the walkers that are still ahead.
 //
@@ -69,6 +73,7 @@ import { BRIDGE_VIEW, CLIFF, CRATE, LAST_STOP, START, WINCH } from './canyon.js'
 import { CAMP, CASE, LEDGE, PANEL, PLUG, POSTS } from './mountain.js';
 import { BOTTOM, CASE as CASE_ARC, DESK, HILL, POSTS as LEDGES, UP, UPSTAIRS, WHOLE } from './plant.js';
 import { CORNER, FROM_EDGE, FROM_LIFT, spotAt, TOWER } from './roof.js';
+import { CAMP as SNOW_CAMP, HEATER, START as SNOW_START, TENT } from './valley.js';
 import { CASE as SCATTER, PARK, PUMPS, RACE, STEP_OUT } from './mine.js';
 
 const line = { ...FIRING_LINE, turn: -Math.PI / 2 };
@@ -88,8 +93,16 @@ const FLEE = { easy: 22.5, normal: 24, hard: 27 }, MOST = { easy: 2, normal: 3, 
 const WEST_SIDE = { climbs: [-98, -112], walk: [[-90, -106]] }, EAST_SIDE = { climbs: [-55, -104], walk: [[-64, -102]] }, LEFT_SIDE = { climbs: [-104, -92], walk: [[-93, -96]] };
 const FAR_SIDE = { climbs: [-70, -122], walk: [[-73, -112]] }, BACK_SIDE = { climbs: [-88, -124], walk: [[-84, -113]] }, FRONT_SIDE = { climbs: [-57, -84], walk: [[-66, -89]] };
 
+// Mission 6: walkers that come over the snow to the camp, each group along its own way
+const OVER_SNOW = {
+  left: [[-104, -214], [-70, -140], [-36, -84], [-17, -34]], right: [[108, -206], [84, -126], [44, -76], [15, -34]],
+  middle: [[14, -236], [-32, -168], [22, -98], [3, -36]], behind: [[56, 84], [44, 64], [22, 45], [9, 22]], woods: [[-62, 66], [-34, 40], [-14, 20]],
+};
+const COMES = (way, beside = 0, more = {}) => { const [[x, z], ...route] = OVER_SNOW[way].map(([px, pz]) => [px + beside, pz + Math.abs(beside) * 0.6]); return { hunts: true, walk: [[x, z]], route, ...more }; };
+const SNOW_SCOUT = (x, z, more = {}) => ({ from: [x * 6, 40, z * 6], around: [x, 9, z], roam: [9, 3, 7], armed: true, base: 36, ...more });
+
 // The next mission on the list, which is not made yet.
-export const COMING = { number: 6, title: '???', note: 'Snow. Fog. And something in it that shoots back. Bring socks.' };
+export const COMING = { number: 7, title: '???', note: 'It knows how you shoot. It knows where you live. So... tidy up a bit?' };
 
 export const MISSIONS = [{
   id: 'first-light',
@@ -572,7 +585,7 @@ export const MISSIONS = [{
   quiet: true,                   // the Surveyor is muffled
   sight: 0.8,                    // at night the walkers do not see as far
   walkers: { normal: { atOnce: 3, climbers: 2, aimTime: 0.95, boltDamage: 12.5 }, hard: { atOnce: 4, climbers: 3, aimTime: 0.85 } },   // tougher here than in the other missions
-  ending: 'You have the plans, and they show where the Foreman hides. And you jumped off his roof to get them. Next stop: the sea.',
+  ending: 'You have the plans, and they show where the Foreman hides. And you jumped off his roof to get them. Next stop: the snow in the far north.',
   guns: ['surveyor', 'carbine'],
   gives: 'arc',
   wind: 0,
@@ -706,5 +719,62 @@ export const MISSIONS = [{
     { jump: { edge: { say: [['Foreman', 'This is the end of my roof, Marksman. Give me the plans.'], ['Pip', 'It\'s only water down there. Very, very, VERY far down.']] },
         air: { say: [['Pip', 'She jumped! Juno! She really JUMPED!']] },
         made: { say: [['Pip', 'You... made it.'], ['Wren', 'Got the plans, didn\'t I?']] } } },
+  ],
+}, {
+  id: 'cold-signal',
+  number: 6,
+  title: 'Cold Signal',
+  briefing: 'The plans show it: the Foreman talks to his robots through three antennas, in a valley full of snow. No antennas, no orders. Dress warm!',
+  objectives: ['Set up camp', 'Drop the antenna', 'Hold the camp'],
+  bonus: 'Longbow never misses the antenna',
+  star: 'wasted',
+  place: 'valley',
+  intro: { place: 'Cold Valley', note: 'Far up north', say: [
+    ['Juno', 'Three antennas. That is how the Foreman tells his robots what to do. All of them, everywhere.'],
+    ['Pip', 'So if they fall over, the robots go... huh?']],
+    shots: [{ from: [-150, 46, -250], to: [-60, 52, -300], at: [-82, 24, -500], then: [60, 20, -800] },
+      { from: [74, 9, 108], to: [62, 4, 95], at: [22, 3, 46], then: [30, 3, 52], share: 0.8 }] },
+  ending: 'One antenna lies in the snow, two are left. Next stop: the second one, and it is much farther away. (Coming soon!)',
+  guns: ['longbow', 'carbine', 'surveyor'],
+  wind: 0.75,
+  steps: [
+    { checkpoint: true, loud: true, at: SNOW_START, set: {} },
+    { objective: 0 },
+    { say: [['Juno', 'It is minus thirty up there. Find a spot with a good view, and make it cozy.']] },
+    { go: SNOW_CAMP, within: 7, sign: 'Ridge', task: 'Go up to the ridge', pad: 'Click [L] Sprint', keys: '[Shift] Sprint' },
+    { say: [['Pip', 'Whoa. The sky is green! Is it sick?']] },
+    { use: { x: TENT.x, z: TENT.z }, within: 3.6, seconds: 1.2, builds: 1, sign: 'Tent', busy: 'Putting up the tent', task: 'Put up the tent', pad: 'Hold [X] at the sign', keys: 'Hold [E] at the sign' },
+    { use: { x: HEATER.x, z: HEATER.z }, within: 2.8, seconds: 0.8, builds: 2, sign: 'Heater', busy: 'Lighting the heater', task: 'Light the heater', pad: 'Hold [X] at the sign', keys: 'Hold [E] at the sign' },
+    { say: [['Juno', 'Now you live there. The crates at the edge are for your rifle. Lay it down, and it holds still.']] },
+    { rest: true, task: 'Rest the rifle on the crates', pad: 'Stand behind the crates, hold [LT]', keys: 'Stand behind the crates, hold right mouse' },
+
+    { objective: 1 },
+    { checkpoint: true, loud: true, at: { x: 0, z: -12.2, turn: 0.17 }, set: { camp: 2 } },
+    { say: [['Juno', 'Five hundred meters. See the orange hearts? Break all three, and it falls. The one on the dish swings, so shoot ahead of it.']] },
+    { locks: ['antenna1'], task: 'Break the weak spots', pad: '[LT] + [\u25B2] Set zero to 500', keys: 'While aiming, [\u25B2] Set zero to 500', waves: [
+      { left: 2, say: [['Foreman', 'Marksman. You again. Remove her from my snow.']], scouts: [SNOW_SCOUT(-13, -26), SNOW_SCOUT(15, -24, { not: 'easy' })] },
+      { left: 1, scouts: [SNOW_SCOUT(16, -20), SNOW_SCOUT(-15, -18, { not: 'easy' }), SNOW_SCOUT(0, -30, { only: 'hard' })] }] },
+    { falls: 0, wait: 3 },
+    { say: [['Pip', 'TIMBERRR!'], ['Juno', 'One down! Uh, Wren? Half the valley just woke up. They are walking to your tent.']] },
+
+    { objective: 2 },
+    { checkpoint: true, loud: true, at: { x: 0, z: -9.5, turn: 0 }, set: { camp: 2, fallen: 1 } },
+    { hold: true, task: 'Hold the camp', pad: 'Shoot them while they are far away', keys: 'Shoot them while they are far away', waves: [
+      { at: 1, guards: [COMES('left'), COMES('left', -7), COMES('left', 6, { only: 'hard' })] },
+      { at: 4, say: [['Juno', 'Left side, down in the snow! They have a long way to walk. Use it.']] },
+      { at: 15, guards: [COMES('right'), COMES('right', 7)] },
+      { at: 26, scouts: [SNOW_SCOUT(-14, -20), SNOW_SCOUT(14, -22, { not: 'easy' })] },
+      { at: 34, say: [['Pip', 'Behind you! They found the path!']], guards: [COMES('behind'), COMES('woods', 0, { not: 'easy' }), COMES('behind', 5, { only: 'hard' })] }] },
+    { say: [['Juno', 'That was the first half. Load everything you have!']] },
+    { checkpoint: true, loud: true, at: { x: 0, z: -9.5, turn: 0 }, set: { camp: 2, fallen: 1 } },
+    { hold: true, task: 'Hold the camp', pad: 'Shoot them while they are far away', keys: 'Shoot them while they are far away', waves: [
+      { at: 1, guards: [COMES('middle'), COMES('middle', 7), COMES('middle', -7, { not: 'easy' }), COMES('left', 0, { only: 'hard' })] },
+      { at: 14, scouts: [SNOW_SCOUT(0, -24), SNOW_SCOUT(18, 10, { not: 'easy' })] },
+      { at: 20, say: [['Foreman', 'She is only one human. Send more.']], guards: [COMES('left'), COMES('right'), COMES('left', -8, { not: 'easy' }), COMES('right', 8, { only: 'hard' })] },
+      { at: 34, guards: [COMES('woods'), COMES('behind', 0, { not: 'easy' })], scouts: [SNOW_SCOUT(-16, 4, { not: 'easy' }), SNOW_SCOUT(16, 6, { only: 'hard' }), SNOW_SCOUT(0, 18, { only: 'hard' })] }] },
+    { calm: true },
+    { say: [['Juno', 'Quiet. All quiet! And your tent is still standing. That is a very good tent.'],
+            ['Pip', 'Two more antennas! I can see one from here. It is tiny.'],
+            ['Juno', 'It is not tiny, Pip. It is far away.']], wait: true },
   ],
 }];

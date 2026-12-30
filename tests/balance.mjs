@@ -1,5 +1,5 @@
 // Shows how hard a mission is: node tests/balance.mjs LEVEL MISSION SKILL
-// LEVEL is easy, normal or hard, MISSION 1 to 5, and SKILL beginner, decent or expert (without it: all three).
+// LEVEL is easy, normal or hard, MISSION 1 to 6, and SKILL beginner, decent or expert (without it: all three).
 // Pretend players of different skill play it, going back to the checkpoint each time they fail.
 const [, , , number = '1', only] = process.argv;
 process.argv[3] = '';

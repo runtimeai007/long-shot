@@ -3,8 +3,9 @@ import { Vector3 } from 'three';
 import { LEVELS } from '../data/enemies.js';
 import { RIDE, ROOM, UP, WHOLE } from '../data/plant.js';
 import { FIRE } from '../data/roof.js';
+import { REST } from '../data/valley.js';
 
-const NEW_SCORE = { time: 0, shots: 0, misses: 0, longest: 0, scouts: 0, eyes: 0, rollers: 0, hurt: 0, low: 100, walkers: 0, packs: 0, spotted: 0, bikes: 0, boxes: 0, alarms: 0 };
+const NEW_SCORE = { time: 0, shots: 0, misses: 0, longest: 0, scouts: 0, eyes: 0, rollers: 0, hurt: 0, low: 100, walkers: 0, packs: 0, spotted: 0, bikes: 0, boxes: 0, alarms: 0, wasted: 0 };
 const BOX = 2.4, OPENING = 0.7;                       // how close to an ammo box, and seconds to open it
 
 export class Mission {
@@ -108,7 +109,7 @@ export class Mission {
   // Waves come after a number of seconds, or when the convoy or the buggy gets to a place (x).
   sendWaves(step) {
     for (const wave of [...(step.waves || []), ...(step.lines || [])]) {
-      if (this.sent.has(wave) || (wave.along !== undefined ? this.game.world.plant.along < wave.along : wave.way !== undefined ? this.game.world.along(this.game.player.pos) < wave.way : wave.x === undefined ? this.time < wave.at : !this.passed(wave.x))) continue;
+      if (this.sent.has(wave) || (wave.left !== undefined ? this.locks(step).filter((lock) => !lock.dead).length > wave.left : wave.along !== undefined ? this.game.world.plant.along < wave.along : wave.way !== undefined ? this.game.world.along(this.game.player.pos) < wave.way : wave.x === undefined ? this.time < wave.at : !this.passed(wave.x))) continue;
       this.sent.add(wave);
       this.send(wave);
       if (wave.storm) this.game.world.storm.set(wave.storm);
@@ -153,7 +154,7 @@ export class Mission {
     this.on.place(set?.place || this.data.place);
     game.world.reset(set);
     this.sendPatrols(set?.patrols || []);
-    if (saved.guns) game.arms.carried = saved.guns.filter((id) => game.arms.list[id]);
+    if (saved.guns) { game.arms.carried = saved.guns.filter((id) => game.arms.list[id]); [game.arms.held] = game.arms.carried; }
     this.score = { ...NEW_SCORE, ...saved.score };
     this.objective = saved.objective;
     this.health = 100;
@@ -181,7 +182,11 @@ export class Mission {
     if (this.step?.limit && !this.drill) this.drill = 0.001;       // the first shot starts the clock
   }
   // A shot at a scout that broke while the bullet was still flying is not the player's fault.
-  shotMissed(aimedAt) { if (!aimedAt?.dead) this.score.misses++; }
+  shotMissed(aimedAt) {
+    if (aimedAt?.dead) return;
+    this.score.misses++;
+    if (this.step?.locks && this.game.arms.held === 'longbow') this.score.wasted++;
+  }
   plateHit(target, distance) {
     this.score.longest = Math.max(this.score.longest, distance);
     if (this.plates?.delete(target.distance)) this.game.sound.chime();
@@ -216,6 +221,9 @@ export class Mission {
   // Robots in the control room
   get visitors() { return this.game.walkers.list.filter((w) => !w.dead && w.state !== 'off' && w.pos.y > UP - 0.5 && Math.abs(w.pos.x) < ROOM.right && w.pos.z < ROOM.bottom && w.pos.z > ROOM.top).length; }
   get inRoom() { const { pos } = this.game.player; return pos.y > UP - 0.5 && pos.y < UP + 3 && pos.x > ROOM.left && pos.x < ROOM.right && pos.z > ROOM.top && pos.z < ROOM.bottom; }
+
+  // Every robot that is still after Wren
+  get left() { return this.game.robots.alive + this.game.walkers.alive; }
 
   // ---------- Every frame ----------
   update(dt, actions) {
@@ -275,6 +283,9 @@ export class Mission {
       return this.plates.size === 0;
     }
     if (step.fight) return game.robots.alive === 0 && !(step.waves || []).some((wave) => !this.sent.has(wave));
+    if (step.hold) return this.left === 0 && !step.waves.some((wave) => !this.sent.has(wave));
+    if (step.rest) return game.player.rested && this.game.arms.weapon.scoped;
+    if (step.falls !== undefined) return this.time > step.wait && game.world.towers[step.falls].state === 'lies';
     if (step.race !== undefined) return this.passed(step.race);
     if (step.park) return !game.world.buggy.driving;
     if (step.find !== undefined) {
@@ -313,6 +324,7 @@ export class Mission {
       this.hold = actions.use && this.near(step) ? this.hold + dt : Math.max(0, this.hold - dt * 2);
       if (this.hold < step.seconds) return false;
       if (step.opens) game.world.setCrate(1);
+      if (step.builds) { game.world.setCamp(step.builds); game.sound.clunk(5, 0); }
       if (step.starts) game.world.setBeacon(1);
       if (step.board) { game.world.board(); game.drive.getIn(); }
       if (step.gate) game.world.setGate(1);
@@ -345,6 +357,7 @@ export class Mission {
     }
     if (step.alarm && !this.alarmed) view.bars.push({ label: `Alarm in ${Math.ceil(step.alarm - this.time)} s`, share: 1 - this.time / step.alarm, warn: this.time > step.alarm * 0.7 });
     if (step.fight && game.robots.alive) view.bars.push({ label: `${game.robots.alive} left`, share: null });
+    if (step.hold) { const more = step.waves.some((wave) => !this.sent.has(wave)); view.bars.push({ label: this.left ? `${this.left} close by${more ? ', more coming' : ''}` : 'More coming', share: null }); }
     this.viewBuggy(view, step, device);
     if (step.find !== undefined) { const friend = game.world.friends[step.find]; view.markers.push({ kind: 'friend', label: friend.name, point: friend.center.clone().setY(friend.center.y + 2) }); }
     if (this.box && !this.hold) {
@@ -362,6 +375,7 @@ export class Mission {
       view.bars.push({ label: `${left.length} left`, share: null });
       for (const lock of left) view.markers.push({ kind: 'goal', label: '', point: lock.center.clone().setY(lock.center.y + (lock.done ? 0.9 : 1.3)) });
     }
+    if (step.rest) view.markers.push({ kind: 'goal', label: 'Crates', point: new Vector3(REST.x, game.world.groundAt(REST.x, REST.z) + 1.6, REST.z) });
     if (step.go || step.use) { const at = step.go || step.use; view.markers.push({ kind: 'goal', label: step.sign, point: new Vector3(at.x, (at.y ?? game.world.groundAt(at.x, at.z)) + (step.high || 2.4), at.z) }); }
     if (step.use && this.hold > 0) view.bars.push({ label: step.busy, share: this.hold / step.seconds });
     if (step.copies) {
@@ -407,7 +421,7 @@ export class Mission {
   }
 
   result() {
-    const { shots, misses, low, spotted, boxes } = this.score, star = { ammo: boxes === 0, convoy: low >= this.data.keep, spotted: spotted === 0, alarms: this.score.alarms === 0 }[this.data.star] ?? misses === 0;
+    const { shots, misses, low, spotted, boxes } = this.score, star = { ammo: boxes === 0, convoy: low >= this.data.keep, spotted: spotted === 0, alarms: this.score.alarms === 0, wasted: this.score.wasted === 0 }[this.data.star] ?? misses === 0;
     return { ...this.score, star, accuracy: shots ? Math.round(((shots - misses) / shots) * 100) : 0 };
   }
 }

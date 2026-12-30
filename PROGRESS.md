@@ -2,7 +2,9 @@
 
 ## Now
 
-Missions 1 to 4 are tested and merged. **Mission 5, Night Shift, is complete from start to end.** He tested everything up to the water on 2026-12-29: "so beautiful, it was perfect, everything was fixed" (speed, black ring, roof). He also likes the music of the ending, and it runs at a steady 60 FPS. Only Wren's voice was "a little robotic", so it was made again. Step 7 (polish, and testing Missions 1 to 4 again) is done too. **Next is Mission 6, Cold Signal.**
+Missions 1 to 4 are tested and merged. **Mission 5, Night Shift, is complete from start to end.** He tested everything up to the water on 2026-12-29: "so beautiful, it was perfect, everything was fixed" (speed, black ring, roof). He also likes the music of the ending, and it runs at a steady 60 FPS. Only Wren's voice was "a little robotic", so it was made again, and he picked it from three samples. All of that is merged.
+
+**Mission 6, Cold Signal, has started.** Step 1 (the snow valley, the camp and the first antenna) is built, and Mission 5 now uses its new models. Both wait for his test. After that comes step 2: the rail cannon and the other two antennas.
 
 `wren.html` (her moves) and `leap.html` (test pictures) are only for building. He does not need them.
 
@@ -142,7 +144,7 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - **Lights out:** three power boxes. After that, robots only see what is in their own light, and Wren has night vision (click the right stick, or N).
 - **The plans:** in the control room Pip copies for 70 seconds while belts bring robots. Two red switches stop the belts for a while. Some robots take the stairs. Copying stops while a robot is in the room or Wren is outside it.
 - **Way out:** a platform rides through presses and low bars (duck), and then up a shaft to the roof. Three doors stay locked until the robots there are broken.
-- **Shield unit:** bullets do nothing from the front. Get behind it, wait until its slit opens to shoot, or use the Arc launcher.
+- **Shield unit:** bullets do nothing from the front. Get behind it, wait until it lowers the shield to shoot, or use the Arc launcher.
 - **Arc launcher:** stuns every robot close to the hit, drops shields, blinds cameras. Three shots, and it loads itself. Also on the practice range and the workbench.
 - **Star:** no alarm before the plans. 47 steps, seven checkpoints, never endless robots.
 
@@ -191,9 +193,28 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - Fixed: the title of a place stayed on the screen during the jump if he jumped right after "Continue". An old mission no longer goes on while the next place is being made.
 - Going through all five missions twice in a row does not fill up the memory of the graphics card.
 
+**Mission 6, step 1: valley, camp and first antenna.** Built on 2026-12-30. Not tested by the player yet.
+
+- A snowy valley at night with northern lights, frozen lakes, pines, and three antennas that can all be seen from the camp: about 500, 850 and 1,200 meters away.
+- Wren walks up to the ridge, puts up the tent, lights the heater, and rests her rifle on the crates. There the rifle hardly sways.
+- The first antenna has three orange weak spots. One sits on the dish and swings with it. When all are broken, the whole antenna falls into the snow. Scouts come after the first and the second hit.
+- Then the robots come to the camp: 14 walkers on Normal, in two halves with a checkpoint between them. They can be seen from 230 down to about 150 meters, then the ridge hides them until they are close.
+- Three stars: finish, a Longbow that never misses the antenna, and Hard. Snow steps are real recordings.
+- The rest of the mission is not there yet, so it ends after the attack.
+
+**New models in Mission 5.** Done on 2026-12-30. Not tested by the player yet.
+
+- The door, belts, half-built robots, robot arms, desks, power boxes, cameras, lamps in the hall and the Shield unit are now the models from `assets/mission5`.
+- The Shield unit works a little differently: there is no slit any more. To shoot, it lowers its shield, and then its eye is free above it.
+- The power boxes are hit at the glowing coil on top.
+- The walkway and stairs models are not used. They are 3 meters high, and the walkways in the hall are 5.
+
 ## Not confirmed yet
 
-- Wren's new voice in the game. He picked it himself from three samples (voice 2). A program that rates voices gives it about the same as the old one, so only his ears count.
+- Mission 6, step 1: everything about how it feels, the sounds of the falling antenna (made by code), and the speed on his computer.
+- Mission 6 by pretend players: a decent one fails Normal zero to two times, always while holding the camp. A beginner finishes Easy and an expert Hard without failing. About 3 minutes without fails.
+- Mission 5 with the new models: as hard as before for pretend players. More triangles than before (about 150,000 instead of 95,000 in the hall), but fewer things to draw.
+
 - The roof by pretend players, from the lift to the edge, six runs each: on Normal a decent one always gets through (before: six of ten) and a beginner five times. On Hard an expert five times.
 - Mission 5: everything about how it feels, if it is too dark on his screen, all new sounds (made by code), and the speed on his computer.
 - Mission 5 by pretend players: a beginner finishes Easy without failing, a decent one Normal with zero to three fails, an expert Hard with zero to two. A decent one fails Hard three times or more. 6 to 11 minutes. They know the way, so a real player needs longer.
@@ -223,13 +244,21 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - The first time it can be paused but not skipped. Later, holding A skips it. Checkpoints are before the roof and at the edge.
 - **For PC only**, not for a Chromebook: 1080p and 60 FPS on Medium on the target PC. High may look better, Low must still work.
 
-**Models for Mission 5** can still come (in `assets/mission5`): Shield unit, robot arm, conveyor belt, power box, security camera, walkway with stairs, control desk, factory door, ceiling lamp, half-built robot. Until then they are made in code.
+**Mission 6, Cold Signal.** He tests after each step.
+
+- **Story:** the stolen plans show that the Foreman controls his robots through three antennas in a snowy valley. Wren has to knock out all of them.
+- **Step 1, done:** the valley, the camp and the first antenna.
+- **Step 2:** the second antenna at about 850 m, guarded by Shield units, with a new gun: the rail cannon (hold to charge, shoots through shields). The third one at 1,200 m, where the wind matters and the bullet flies for more than a second. Hitting it from the full distance gives a star.
+- **Step 3:** the last antenna falls, the mountain comes down, and Wren races down on a sled. He steers it himself.
+- **Step 4:** a white-out and one smart robot, the Hunter. It shoots at the place she last fired from and then moves. Then the ending and the voices. The Hunter has sent the Foreman all it learned about Wren, and that leads to Mission 7.
+- A checkpoint before every big part. Normal is hard, but fair.
+- The models and sounds for steps 2 to 4 are in `assets/mission6`: rail cannon, sled, Hunter and avalanche.
 
 Later: choosing Wren's look and a call sign, more workbench slots, more natural voices, and the stage 1 things the player wants to bring up.
 
 ## Notes for Claude Code
 
-- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices), `node tests/stage2.mjs PART` (scope, shooting, reload, extras), `node tests/stage3.mjs PART` (place, missing), `node tests/stage4.mjs PART` (mission, failing, robots, screens) `node tests/stage5.mjs PART` (saving, damaged, bench, sidearm, buttons) `node tests/stage6.mjs PART` (carbine, scatter, hands, ranks) `node tests/stage7.mjs PART` (place, robots, mission, coming-back) `node tests/stage8.mjs PART` (place, walkers, alarm, longbow, mission, coming-back) and `node tests/stage9.mjs PART` (starts, place, driving, bikes, yard, mission, coming-back). `node tests/stage10.mjs PART` (low, medium, high) checks The Leap's pictures, `node tests/stage11.mjs PART` (moves, routine) checks Wren's moves, `node tests/stage12.mjs PART` (place, dark, arc, shields, robots, ride, mission, coming-back) checks Mission 5, `node tests/stage13.mjs PART` (place, run, edge, fall, scarf, music, water, end, looks) checks its roof and the jump. `node tests/balance.mjs LEVEL MISSION SKILL` shows how hard a mission is. Run the checks after a change, up to four browser parts at a time.
+- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices), `node tests/stage2.mjs PART` (scope, shooting, reload, extras), `node tests/stage3.mjs PART` (place, missing), `node tests/stage4.mjs PART` (mission, failing, robots, screens) `node tests/stage5.mjs PART` (saving, damaged, bench, sidearm, buttons) `node tests/stage6.mjs PART` (carbine, scatter, hands, ranks) `node tests/stage7.mjs PART` (place, robots, mission, coming-back) `node tests/stage8.mjs PART` (place, walkers, alarm, longbow, mission, coming-back) and `node tests/stage9.mjs PART` (starts, place, driving, bikes, yard, mission, coming-back). `node tests/stage10.mjs PART` (low, medium, high) checks The Leap's pictures, `node tests/stage11.mjs PART` (moves, routine) checks Wren's moves, `node tests/stage12.mjs PART` (place, dark, arc, shields, robots, ride, mission, coming-back) checks Mission 5, `node tests/stage13.mjs PART` (place, run, edge, fall, scarf, music, water, end, looks) checks its roof and the jump, `node tests/stage14.mjs PART` (place, camp, antenna, mission, coming-back) checks Mission 6. `node tests/balance.mjs LEVEL MISSION SKILL` shows how hard a mission is. Run the checks after a change, up to four browser parts at a time.
 - Gun feel is in `data/weapons.js`. Its `moves` list times every hand step, and the animation, sound and rumble follow it.
 - Other numbers: targets are in `data/range.js`, graphics are in `data/graphics.js`. "100%" graphics is capped at 1080p to protect the target PC on larger screens.
 - `js/world.js` puts the place together from `sky.js`, `terrain.js`, `outpost.js` and `scenery.js`. Colors and light are in `data/looks.js`. Keep the shooting lane clear and list solid things in `solids` and rocks in `rocks`, so bullets can hit them.
@@ -263,6 +292,14 @@ Later: choosing Wren's look and a call sign, more workbench slots, more natural 
 - `robot-bike.glb`: `steer` turns the fork, the head and `wheel_front` about the leaning neck, with `rotation.y` (30 degrees at most). `wheel_front` already stands turned a little about x, so roll it by adding to `rotation.x`. `wheel_rear`, `head` and `eyes` have names too.
 - `pip.glb`: clips Idle, Wave and Walk. For a friend, copy the materials named `body_color`, `scarf_color` and `eye_color` and change their color (`emissive` for the eyes).
 - `tunnel.glb` is an entrance with a dark wall at the back. Hide `dark_wall` to build a tunnel behind it. A `rails` section is 3 m long, and the cart stands 0.17 m up, on top of the rails. `water-pump.glb` has a Run clip and a red material `status_light`, `giant-drill.glb` has a Drill clip.
+- The Mission 5 and 6 models are in `assets/mission5` (factory) and `assets/mission6` (snow), in meters, standing at height 0 with their front toward +z. One of each is about 23,000 triangles and 2 MB. `node tests/models.mjs mission5 SHOTS` and `mission6 SHOTS` check them and take pictures of them at the outpost. They come from the 3D Builds design "Mission 5 and 6 set" and are turned into game files by `tools/make-mission5-6-models.mjs`. It shares `tools/model-kit.mjs` with the Mission 4 tool.
+- `shield-unit.glb`: the Walk clip fits 0.74 m for each cycle of 1.3 seconds (0.57 m/s, `walkSpeed` in `userData`), or his feet slide. To go faster, speed up the clip by the same amount. Named parts: `shield`, `head`, `eye`, `power_pack` (the weak spot), `arm_left` (holds the shield), `arm_right`, and `thigh_`, `shin_`, `foot_` with `left` or `right`. Keep `arm_right` within 5 degrees in the walk, or it can touch the shield.
+- `hunter.glb` has no clip yet, only parts that turn: `head` and `eye`, `arm_`, `thigh_`, `shin_`, `foot_` with `left` or `right`. Turn legs and arms with `rotation.x` (plus swings back) and the head with `rotation.y`.
+- `robot-arm.glb`: `turret` turns about y, `arm_lower` about x (40 degrees at most, plus leans forward), `arm_upper` about x (-35 to 25, plus is down), `claw` about y. `finger_left` and `finger_right` slide along x, up to 0.06 m toward each other.
+- `conveyor.glb` and `walkway.glb` are 4 m long along x and fit end to end. The belt has a bar every 0.5 m: slide `belt` along x by up to 0.5 m and jump back, and nobody sees the jump. At the end of a line it sticks out by that much. Half-built robots (`half-robot.glb`) stand on it at 0.8 m. `stairs.glb` starts with its top at x = 0 and goes down toward +x, so put it 2 m from the middle of the last walkway. The floor of both is at 3 m.
+- `factory-door.glb`: slide `door_left` toward -x and `door_right` toward +x, 2.35 m each. `security-camera.glb` and `factory-lamp.glb` hang: their 0 is the wall behind the camera and the ceiling above the lamp. Turn the camera's `head` about y, 55 degrees at most.
+- Glowing parts have their own material, so it can be made darker when it is shot: `coil` and `status_light` (power box), `lens`, `lamp`, `eye` (Hunter), `glow_rings`, `headlight`. Copy the material first, because clones share it.
+- `sled.glb`: `steering`, `ski_left` and `ski_right` turn with `rotation.y` (30 degrees at most, plus is left). `driver_eye` is an empty place for the camera. `antenna-tower.glb`: turn `dish` about y. `rail-cannon.glb` is a make-believe prop: `cannon` can be taken off its `trestles`.
 - When all checks run at once, some stop because the computer is too busy. Look for "all checks passed" in every one, and run the others again with more time.
 - Wren's lines are recorded by `tools/make-wren-voice.py`, the others by `tools/make-voices.py`.
 - A new mission is a list of steps in `data/missions.js`. The kinds of steps are explained at the top of that file. After changing a radio line, run `tools/make-voices.py`.
@@ -280,3 +317,6 @@ Later: choosing Wren's look and a call sign, more workbench slots, more natural 
 - Mission 5: the places are in `data/plant.js` and built by `js/plant.js`. Lamps, cameras, power boxes, switches and the painted light map are in `js/lamps.js`. Night vision, the light gauge and the Arc launcher's lightning are in `js/night.js`. Its tougher robots are in `data/missions.js` (`walkers`).
 - In the factory use `world.floorAt(x, z, y)` instead of `groundAt`, because there are floors above each other. `walkers.route()` finds the way around machines.
 - The pretend player in `tests/player.mjs` finds its way through the factory by itself.
+- Mission 6 sounds: `avalanche-far.ogg` and `avalanche-near.ogg` can repeat without a gap, so the game can turn them up as the snow comes closer. `avalanche-crack.ogg` is the start. No free recording of a real snow avalanche was found, so it is ice that breaks off a glacier plus old recordings of an avalanche or rockslide. Made by `tools/make-snow-sounds.py`.
+- Snow ground: use `assets/mission6/snow.jpg` and `snow_normal.jpg` in place of `ground.jpg` and `ground_normal.jpg`, with a `dirt` of about `[3.2, 3.3, 3.5]` in `data/looks.js`. The picture is gray on purpose, because `js/terrain.js` makes it brighter. Tried at the outpost, it looks like snow. Made by `tools/make-snow-texture.py`.
+- Mission 6: numbers of the valley are in `data/valley.js`, built by `js/valley.js`. `fetchModel`, `oneShape` and `rows` in `js/pieces.js` load a model, join its colors into one shape and draw it many times. New step words (`builds`, `rest`, `falls`, `hold`, and `left` in a wave) are explained at the top of `data/missions.js`.

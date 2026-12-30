@@ -23,10 +23,11 @@ export const LAMPS = [
   ...[-98, -114, -130, -148, -164, -182].flatMap((z) => [[-6, z, 11, 'ride', 10], [6, z, 11, 'ride', 10]]), [-7, -207, 13, 'ride', 0], [7, -217, 13, 'ride', 0],
 ];
 // The three boxes that give the hall its power, and which lamps each one feeds. facing: where its front looks
+export const BOX_SIZE = 1.25;                                                 // the coil on top is then 2.7 meters high
 export const BOXES = [
-  { x: -47.2, y: 2.3, z: -40, facing: Math.PI / 2, feeds: 'west' },
-  { x: 47.2, y: 2.3, z: -27, facing: -Math.PI / 2, feeds: 'east' },
-  { x: 0, y: 2.5, z: -73.6, facing: 0, feeds: 'north' },
+  { x: -47.4, z: -40, facing: Math.PI / 2, feeds: 'west' },
+  { x: 47.4, z: -27, facing: -Math.PI / 2, feeds: 'east' },
+  { x: 0, z: -73.4, facing: 0, feeds: 'north' },
 ];
 // Cameras turn back and forth. They only see what is in the light, or very close.
 // look: the middle of the swing, swing: how far to each side, time: seconds for one round

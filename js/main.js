@@ -45,6 +45,7 @@ import { JET, ROOF_ROBOTS } from '../data/roof.js';
 import { Mission } from './mission.js';
 import { Night } from './night.js';
 import { MISSIONS, COMING } from '../data/missions.js';
+import { TOWER_SIZE } from '../data/valley.js';
 import { ENEMIES, LEVELS, WREN } from '../data/enemies.js';
 import { BOTTOM } from '../data/plant.js';
 import { VOICES } from '../data/voices.js';
@@ -349,6 +350,30 @@ function wireRoof() {
   });
   jump.prepare(world.places.leap);
 }
+// The valley: antennas that fall over, and steps in the snow
+function wireValley() {
+  sound.loadSteps();
+  Object.assign(world.on, {
+    camp: () => { world.sun.shadow.needsUpdate = true; },
+    hurt: (at) => { const far = farFrom(at); effects.blast(at, far, false); sound.blast(far, panOf(at), false); },
+    topples: (at) => sound.topple(farFrom(at), panOf(at)),
+    lands(points) {
+      const far = farFrom(points[2]);
+      points.forEach((at) => effects.avalanche(at, 4 * TOWER_SIZE));
+      sound.bigCrash(far, panOf(points[2]));
+      shaking = Math.max(shaking, 0.9); rumble.play(0.7, 0.4, 700);
+    },
+  });
+}
+let walked = 0, restTold = 0;
+function onSnow(dt) {
+  const speed = Math.hypot(player.speed.x, player.speed.z), rested = !!world.rests?.(player.pos) && speed < 1.2 && player.onGround;
+  if (rested && !player.rested && restTold < 3) { restTold++; hud.toast('Rifle on the crates: steady aim', true); }
+  player.rested = rested;
+  if (!world.look.snow || !player.onGround || (walked += speed * dt) < (speed > 5 ? 1.75 : speed > 3 ? 1.3 : 0.95)) return;
+  walked = 0;
+  sound.snowStep(player.crouching ? 0.16 : speed > 5 ? 0.5 : 0.34);
+}
 // Dust behind the wheels, and the sounds that follow the buggy, the bikes and the storm
 let puffWait = 0;
 function rideAlong(dt) {
@@ -465,11 +490,13 @@ function train(dt) {
 
 // ---------- Going to another place ----------
 function arrive(place) {
-  if (place === 'mountain' || place === 'factory') walkers.load();
+  if (['mountain', 'factory', 'valley'].includes(place)) walkers.load();
   if (place === 'mine') chasers.load();
   world.go(place);
   if (world.buggy) wireBuggy(world.buggy);
   if (world.leap) wireRoof();
+  effects.onSnow(!!world.look.snow);
+  if (world.towers) wireValley();
   night.arrive(settings.get('level'));
   graphics.apply();                                  // light, shadows and detail for this place
 }
@@ -509,6 +536,7 @@ function startMission(data, level = settings.get('level'), saved = null, flight 
   clearAll(data.place);
   arms.rifle.model.sock.visible = !!data.quiet;
   arms.carried = [...data.guns];
+  arms.held = data.guns[0];
   drones.data = { ...ENEMIES.scout, ...LEVELS[level].scout };
   rollers.data = { ...ENEMIES.roller, ...LEVELS[level].roller };
   rollers.bigData = { ...ENEMIES.bigRoller, ...LEVELS[level].bigRoller };
@@ -742,6 +770,7 @@ function tick(dt, actions) {
   drones.update(dt, preyOf);
   rollers.update(dt, preyOf);
   rideAlong(dt);
+  onSnow(dt);
   const lift = world.plant?.riding ? world.plant.speed : 0, rises = lift && world.plant.along >= BOTTOM;   // the platform carries her too
   walkers.update(dt, { ...player.pos, height: player.height, crouching: player.crouching, vx: player.speed.x, vy: rises ? lift : 0, vz: player.speed.z - (rises ? 0 : lift), light: night.light });
   stealth.update(dt, player);
@@ -906,7 +935,7 @@ function warmUp() {
   if (!onOutpost()) rollers.add({ from: [x, z] });
   if (world.buggy) { chasers.add({ role: 'shoot', from: [x + 6, z] }); chasers.dropMine(x + 5, z); world.buggy.flare = 0.5; world.buggy.move(0); effects.blast(puff.set(x, y + 20, z), 200, false); }
   if (world.plant) { walkers.add({ shield: true, walk: [[x + 8, z]] }); night.arcs.add(puff.set(x, y + 9, z), chest.set(x + 3, y + 9, z)); effects.zap(puff, 5); }
-  if (world.name === 'mountain' || world.plant || world.leap) for (const state of ['patrol', 'look', 'hunt']) walkers.add({ walk: [[x + 8, z]] }).change(state);
+  if (world.name === 'mountain' || world.plant || world.leap || world.towers) for (const state of ['patrol', 'look', 'hunt']) walkers.add({ walk: [[x + 8, z]] }).change(state);
   graphics.prepare(bench);
   robots.clear();
 }

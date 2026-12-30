@@ -95,9 +95,13 @@ if (part === 'shields') {
     w.change('patrol'); w.turn = 0; w.settle(); w.model.updateMatrixWorld(true);
     const { x, z } = w.pos, front = w.facing.z > 0 ? 1 : -1;
     out.front = cross([x, 1.7, z + front * 8], [x, 1.5, z]); out.back = cross([x, 1.8, z - front * 8], [x, 1.8, z]); out.hits = w.hits; w.takeHit('shield', w.center, 9); out.same = w.hits === out.hits && !w.dead;
+    // Behind the raised shield the eye is safe. To shoot, it lowers the shield.
+    const eye = () => { w.stunned = 0; w.settle(); const e = w.eyeAt, d = w.facing; return cross([e.x + d.x * 9, e.y + d.y * 9, e.z + d.z * 9], [e.x - d.x, e.y - d.y, e.z - d.z]); }, high = () => w.plate.getWorldPosition(new V()).y;
+    w.aim = 0; out.safe = eye(); const was = high(); w.aim = 0.4; out.free = eye(); for (let i = 0; i < 40; i++) { w.stunned = 5; w.update(1 / 60, { x: w.pos.x, y: 0, z: w.pos.z + 200, height: 1.8, vx: 0, vz: 0 }); } out.down = was - high(); w.aim = 0; w.turn = 0; w.settle();
     w.zap(3); w.settle(); out.open = cross([x, 1.7, z + front * 8], [x, 1.5, z]); return out;
   });
   check('bullets from the front hit the shield', r.front === 'shield' && r.same, r);
+  check('its eye is free only while the shield is down', r.safe === 'shield' && r.free === 'eye' && r.down > 0.2, r);
   check('from behind it is open', r.back && r.back !== 'shield', r);
   check('without a shield it can be hit from the front', r.open && r.open !== 'shield', r);
 }

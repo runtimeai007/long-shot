@@ -130,3 +130,34 @@ export const NIGHTSHIFT = {
   dust: [0.3, 0.34, 0.42],
   lamps: true,                           // its light comes from the map in js/lamps.js
 };
+
+// Cold Valley: a clear winter night. The snow is bright, and green and purple northern lights hang over it.
+export const AURORA = {
+  sun: [0.62, 0.55, 0.56],               // toward the moon, behind Wren's right shoulder
+  sunColor: [0.62, 0.8, 1.0], sunPower: 1.9,
+  skyFill: [0.26, 0.5, 0.62], groundFill: [0.2, 0.22, 0.36], fillPower: 0.8,
+
+  zenith: [0.003, 0.008, 0.03],
+  middle: [0.009, 0.034, 0.075],
+  horizonSun: [0.05, 0.1, 0.17],
+  horizonAway: [0.032, 0.085, 0.13],
+  glow: [0.03, 0.05, 0.08],
+  cloud: [0.03, 0.05, 0.09],
+  halo: [0.2, 0.3, 0.45], disc: [3.4, 3.8, 4.4],
+
+  air: 0.00028,
+  haze: 0.0006,
+  hazeHeight: 40,
+
+  planet: { direction: [0.62, 0.3, -0.72], size: 10, tilt: [0.3, 0.55], light: 0.5 },
+  moon: [-0.8, 0.5, 0.1],
+  stars: 1.2,
+  aurora: [[0.08, 0.9, 0.42], [0.5, 0.16, 0.85]],   // its color at the bottom and at the top
+  ground: ['assets/mission6/snow.jpg', 'assets/mission6/snow_normal.jpg'],
+  dirt: [3.2, 3.3, 3.5],                 // the picture is gray on purpose
+  rock: [[0.3, 0.34, 0.42], [0.62, 0.68, 0.8]],
+  path: [0.78, 0.83, 0.93],               // trodden snow
+  boulder: [1.5, 1.65, 1.9],
+  dust: [0.75, 0.85, 1.0],
+  snow: true,                            // snowflakes fall
+};

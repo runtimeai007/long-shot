@@ -1,4 +1,5 @@
 // Needle Mountain, the place of Mission 3. A path winds up from the camp to the radio tower. Distances are meters.
+import { nearestOn } from './path.js';
 
 // The path, from bottom to top: [x, z, height, how far Wren can walk to each side]. Wide spots are the guarded places.
 export const PATH = [
@@ -9,17 +10,7 @@ export const PATH = [
 // Tops of rocks across the valley, where the lookouts stand: [x, z, height]
 export const POSTS = [[146, -224, 47], [46, -318, 56], [206, -372, 66]];
 
-// The closest spot on the path: how far away it is (off), its height, how wide the path is there, and which piece it is on
-export function nearest(x, z) {
-  let best = null;
-  for (let i = 0; i < PATH.length - 1; i++) {
-    const [ax, az, ay, ar] = PATH[i], [bx, bz, by, br] = PATH[i + 1], dx = bx - ax, dz = bz - az;
-    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-    const px = ax + dx * t, pz = az + dz * t, wide = ar + (br - ar) * t, off = Math.hypot(x - px, z - pz);
-    if (!best || off - wide < best.off - best.wide) best = { x: px, z: pz, off, wide, y: ay + (by - ay) * t, piece: i + t };
-  }
-  return best;
-}
+export const nearest = (x, z) => nearestOn(PATH, x, z);
 export const onPath = (x, z, spare = 0) => { const n = nearest(x, z); return n.off < n.wide - spare; };
 
 // Places in the mission

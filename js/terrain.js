@@ -8,6 +8,7 @@ import { CHASM, LEDGE, ROAD_CODE, ledgeHeight, roadZ } from '../data/canyon.js';
 import { PATH, POSTS, nearest } from '../data/mountain.js';
 import * as MINE from '../data/mine.js';
 import { HILL, YARD } from '../data/plant.js';
+import * as VALLEY from '../data/valley.js';
 
 const REACH = 2700;                  // meters from the middle to the edge
 const CELLS = 640;                   // the height map is CELLS x CELLS
@@ -143,17 +144,19 @@ function mountainShape(x, z) {
   return h;
 }
 
+// More lines around spots that are far away but have to look good
+function more(list, spots) {
+  for (const spot of spots) for (const n of [-34, -22, -14, -10, -6, -2, 2, 6, 10, 14, 22, 34]) if (!list.some((v) => Math.abs(v - spot - n) < 1.6)) list.push(spot + n);
+  list.sort((a, b) => a - b);
+  while ((list.length - 1) % TILES) list.push(list.at(-1) + 100);
+  return list;
+}
+
 export function mountainMap() {
   const xs = lines(-204, 128, 3, 1900), zs = lines(-126, 140, 3, 1900);
-  // More lines around the lookouts, who stand far outside
-  const more = (list, spots) => {
-    for (const spot of spots) for (const n of [-34, -22, -14, -10, -6, -2, 2, 6, 10, 14, 22, 34]) if (!list.some((v) => Math.abs(v - spot - n) < 1.6)) list.push(spot + n);
-    list.sort((a, b) => a - b);
-    while ((list.length - 1) % TILES) list.push(list.at(-1) + 100);
-    return list;
-  };
   // trail: 1 where Wren can walk
   const trail = (x, z) => { const n = nearest(x, z); return 1 - smooth(-2.4, 1.6, n.off - n.wide); };
+  // The lookouts stand far outside
   return { ...lineMap(more(xs, POSTS.map((p) => p[0])), more(zs, POSTS.map((p) => p[1])), mountainShape), trail };
 }
 
@@ -200,6 +203,34 @@ function plantShape(x, z) {
   return h + wild;
 }
 export const plantMap = () => lineMap(lines(-70, 70, 3.5, 1900), lines(YARD.top - 8, 142, 3, 1900), plantShape);
+
+// A snowy valley between mountains. In the south a ridge with the camp on it, in the north the three antennas and frozen lakes.
+function valleyShape(x, z) {
+  const near = VALLEY.nearest(x, z), off = Math.max(0, near.off - near.wide - 1.2), middle = -20 + 45 * noise(z / 420, 3.1);
+  // The ridge: steep toward the valley, gentle behind
+  const front = smooth(-118 + 9 * noise(x / 34, 1.4), -12, z), top = 34 + 5 * noise(x / 52, 7.3) + 26 * smooth(70, 260, Math.abs(x));
+  const ridge = top * front * (1 - 0.55 * smooth(12, 120, z));
+  // The floor: long, soft drifts
+  let h = ridge + (2.2 + 4.5 * layers(x / 170, z / 170, 3) + 0.8 * noise(x / 26, z / 26)) * (1 - front * 0.6);
+  // Mountains on both sides, behind Wren, and at the far end
+  const side = Math.max(Math.abs(x - middle) - 270 - 50 * noise(z / 160, 9.2), 0), end = Math.max(-1300 - z, 0), behind = Math.max(z - 170, 0), wall = Math.hypot(side, end * 0.8, behind);
+  h += smooth(0, 520, wall) * (120 + 60 * layers(x / 260, z / 260, 3)) + Math.max(0, 1 - Math.abs(layers(x / 520 + 1.7, z / 520 + 4.4, 5)) * 2.2) ** 2 * 330 * smooth(60, 900, wall);
+  h += 6 * layers(x / 60, z / 60, 3) * smooth(20, 160, wall);
+  // The lakes: a hollow, so the ice at height 0 gets a shore of its own
+  for (const [lx, lz, wide, deep] of VALLEY.LAKES) {
+    const d = Math.hypot((x - lx) / wide, (z - lz) / deep) + 0.09 * noise(x / 30, z / 30);
+    if (d < 1.5) h += (-1.6 - h) * (1 - smooth(0.82, 1.45, d));
+  }
+  for (const { x: tx, z: tz, y } of VALLEY.TOWERS) { const far = Math.hypot(x - tx, z - tz); if (far < 210) h += (y - h) * (1 - smooth(8, 210, far)); }
+  // The path and the camp
+  const flat = 1 - smooth(0, near.wide > 12 ? 7 : 13, off);
+  return h + (near.y + 0.12 * noise(x / 3, z / 3) - h) * flat;
+}
+export function valleyMap() {
+  const xs = more(lines(-34, 74, 3, 2100, 1.075), VALLEY.TOWERS.map((t) => t.x)), zs = more(lines(-34, 104, 3, 2300, 1.06), VALLEY.TOWERS.map((t) => t.z));
+  const trail = (x, z) => { const n = VALLEY.nearest(x, z); return 1 - smooth(-3.4, 0.6, n.off - n.wide * (n.wide > 12 ? 0.75 : 0.6)); };
+  return { ...lineMap(xs, zs, valleyShape), trail, tiles: 4 };          // most of it is in view anyway
+}
 
 // The height at every crossing of the lines, and quick ways to look it up
 function lineMap(xs, zs, shapeAt) {
@@ -327,9 +358,9 @@ export function makeTerrain(look, textures, { groundAt, xs, zs, tiles, trail }) 
         dirt = mix(dirt, vec3(0.16, 0.125, 0.11) * (0.55 + small * 1.6 + large), road * 0.82);
         dirt *= 1.0 - 0.42 * track * road * (0.7 + medium.r);` : ''}
         ${trail ? `
-        // Packed dust where many metal feet have walked, with a rough edge
+        // Packed dust (or snow) where many feet have walked, with a rough edge
         float packed = smoothstep(0.35, 0.75, vTrail + (medium.r - 0.25) * 1.2);
-        dirt = mix(dirt * mix(vec3(1.0), vec3(0.72, 0.7, 0.8), 1.0 - packed), vec3(0.36, 0.3, 0.33) * (0.45 + small * 1.1 + large * 0.7), packed * 0.72);` : ''}
+        dirt = ${look.path ? `mix(dirt, dirt * ${vec(look.path)}, packed)` : 'mix(dirt * mix(vec3(1.0), vec3(0.72, 0.7, 0.8), 1.0 - packed), vec3(0.36, 0.3, 0.33) * (0.45 + small * 1.1 + large * 0.7), packed * 0.72)'};` : ''}
         diffuseColor.rgb *= dirt * 1.7;`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vSunlight;');
   };
