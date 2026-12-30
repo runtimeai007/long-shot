@@ -11,7 +11,7 @@ const PIXELS = [384, 896];                            // size of the light map
 const WARM = [1, 0.62, 0.3], ORANGE = [1, 0.42, 0.13];
 
 // One thing to shoot. What happens then is up to "act".
-class Part {
+export class Part {
   constructor(at, radius, group, label, done, act) {
     Object.assign(this, { kind: 'lock', center: new THREE.Vector3(...at), radius, group, label, done, act, dead: false, wanted: false });
     this.sensor = this.center;

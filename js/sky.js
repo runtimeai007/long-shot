@@ -35,12 +35,31 @@ export function makeSky(look) {
     return mesh;
   };
 
+  // Northern lights: curtains that follow the winding edges in the cloud picture. Fourteen looks, each a little higher up, make them tall.
+  const color = (c) => `vec3(${c.map((n) => n.toFixed(3)).join(', ')})`;
+  const aurora = look.aurora ? `
+      vec3 aurora(vec3 d) {
+        if (d.y < 0.02) return vec3(0.0);
+        vec3 sum = vec3(0.0);
+        // Close to the horizon the looks lie far apart, so there the curtains are thicker, and a little grain hides the steps
+        float thick = mix(0.075, 0.034, smoothstep(0.05, 0.42, d.y)), grain = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))));
+        for (int i = 0; i < 14; i++) {
+          float up = (float(i) + grain) / 14.0;
+          vec2 p = d.xz * (0.8 + up * 0.5) / (d.y + 0.2) + vec2(4.3, 1.7);
+          float bend = texture2D(clouds, p * vec2(0.045, 0.1) + time * vec2(0.0011, 0.0004)).r + 0.16 * texture2D(clouds, p * 0.31 + time * 0.002).r;
+          float line = 1.0 - smoothstep(0.0, thick, abs(bend - 0.58)); line += 0.6 * (1.0 - smoothstep(0.0, thick, abs(bend - 0.74)));
+          float rays = 0.15 + 1.7 * pow(texture2D(clouds, p * vec2(0.9, 0.22) + time * vec2(0.006, -0.002)).r, 1.6);
+          sum += mix(${color(look.aurora[0])}, ${color(look.aurora[1])}, smoothstep(0.1, 0.85, up)) * line * rays * (1.0 - up * 0.7);
+        }
+        return sum * 0.26 * smoothstep(0.02, 0.2, d.y);
+      }` : '';
+
   layer(new THREE.SphereGeometry(FAR, 32, 24), {
     side: THREE.BackSide, uniforms: shared,
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w * 0.9999999; }',
     fragmentShader: `
       uniform vec3 sun; uniform sampler2D clouds; uniform float time; varying vec3 vDir;
-      ${code}
+      ${code}${aurora}
       void main() {
         vec3 d = normalize(vDir);
         vec3 c = airColor(d);
@@ -50,7 +69,7 @@ export function makeSky(look) {
         float puff = texture2D(clouds, at + time * vec2(0.0006, 0.0002)).r * 0.65 + texture2D(clouds, at * 2.7 - time * 0.0004).r * 0.35;
         float there = smoothstep(0.5, 0.82, puff) * smoothstep(0.015, 0.14, d.y) * (1.0 - smoothstep(0.35, 0.8, d.y));
         vec3 lit = vec3(${look.cloud}) * (0.32 + 1.1 * pow(s, 5.0));
-        c = mix(c, lit, there * 0.6);
+        c = mix(c, lit, there * 0.6);${look.aurora ? '\n        c += aurora(d);' : ''}
         c += vec3(${look.halo || '1.0, 0.72, 0.42'}) * (pow(s, 90.0) * 0.55 + pow(s, 900.0) * 1.3);
         c += vec3(${look.disc || '14.0, 12.04, 9.24'}) * smoothstep(0.99955, 0.99975, s);
         gl_FragColor = vec4(c, 1.0);

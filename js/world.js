@@ -1,22 +1,25 @@
 // The places in the game. Each has its own land, sky, buildings and light.
 // The world always shows one of them, and everything else asks the world where the ground and walls are.
 import * as THREE from 'three';
-import { DUSK, DUST, GOLDEN, NIGHTSHIFT, SUNRISE } from '../data/looks.js';
+import { AURORA, DUSK, DUST, GOLDEN, NIGHTSHIFT, SUNRISE } from '../data/looks.js';
 import { FIRING_LINE } from '../data/range.js';
 import { useAir } from './atmosphere.js';
 import { makeSky } from './sky.js';
-import { flatness, makeTerrain, outpostMap, canyonMap, mineMap, mountainMap, plantMap } from './terrain.js';
+import { flatness, makeTerrain, outpostMap, canyonMap, mineMap, mountainMap, plantMap, valleyMap } from './terrain.js';
 import { makeOutpost } from './outpost.js';
 import { makeCanyon } from './canyon.js';
 import { makeMountain } from './mountain.js';
 import { makeMine } from './mine.js';
 import { makePlant } from './plant.js';
 import { makeRoof } from './roof.js';
+import { makeValley } from './valley.js';
 import { loadWren } from './wren.js';
 import { makeRocks, makeDust } from './scenery.js';
 import { CAMP, PATH, nearest, onPath } from '../data/mountain.js';
 import * as MINE from '../data/mine.js';
 import { HILL } from '../data/plant.js';
+import { keepOn } from '../data/path.js';
+import * as VALLEY from '../data/valley.js';
 import { backEdge, frontEdge, roadZ, START, WALK, ledgeHeight, CHASM } from '../data/canyon.js';
 
 function loadTexture(file, isColor) {
@@ -26,12 +29,17 @@ function loadTexture(file, isColor) {
   if (isColor) map.colorSpace = THREE.SRGBColorSpace;
   return map;
 }
-let textures = null;
+// Most places share the same dirt. The valley has snow.
+const DIRT = ['assets/textures/ground.jpg', 'assets/textures/ground_normal.jpg'], grounds = new Map();
+function groundOf({ ground: files = DIRT }) {
+  if (!grounds.has(files)) grounds.set(files, { ground: loadTexture(files[0], true), groundNormal: loadTexture(files[1], false) });
+  return grounds.get(files);
+}
 
 // The parts every place has: sky, ground, sun, stones and dust.
 // light: what the sun's shadows cover. build(scene, terrain) adds the buildings and returns what is special here.
 function makePlace({ look, map, light, stones, build }) {
-  textures ||= { ground: loadTexture('assets/textures/ground.jpg', true), groundNormal: loadTexture('assets/textures/ground_normal.jpg', false) };
+  const textures = groundOf(look);
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0xffffff, 0.001);    // turns fog on; its color comes from atmosphere.js
   const sky = makeSky(look);
@@ -50,7 +58,7 @@ function makePlace({ look, map, light, stones, build }) {
 
   const built = build(scene, terrain, look, sky);
   const { rocks, pebbles, material: rockLook } = makeRocks(scene, terrain, textures, built.solids, { color: look.boulder, ...stones });
-  const dust = makeDust(scene, look.dust);
+  const dust = makeDust(scene, look.dust, look.snow);
   return {
     move() {},                                       // things that move while playing
     ...built,
@@ -182,10 +190,7 @@ const PLACES = {
     build(scene, terrain) {
       return { ...makeMountain(scene, terrain.groundAt),
         onPath, spawn: { ...CAMP, y: terrain.groundAt(CAMP.x, CAMP.z) }, spawnTurn: -1.34,
-        keep(pos) {
-          const n = nearest(pos.x, pos.z), most = n.wide - 0.3;
-          if (n.off > most) { pos.x = n.x + ((pos.x - n.x) * most) / n.off; pos.z = n.z + ((pos.z - n.z) * most) / n.off; }
-        },
+        keep: (pos) => keepOn(PATH, pos),
         scenic(seconds, camera) {
           const drift = Math.sin(seconds * 0.05);
           camera.position.set(-52 + drift * 3, 72.5, -31 + drift * 2);
@@ -243,6 +248,32 @@ const PLACES = {
           const drift = Math.sin(seconds * 0.05);
           camera.position.set(34 + drift * 3, 15, 104 + drift * 2);
           camera.lookAt(-10, 22, -30);
+        } };
+    } },
+
+  valley: { look: AURORA, map: valleyMap, light: { at: [10, 34, 20], far: 200, box: { left: -72, right: 72, top: 72, bottom: -72, far: 420 } },
+    stones: {
+      few: 0.5, small: 0.3, round: 2,
+      near: () => false,
+      pebble(random) { const i = Math.floor(random() * 4), t = random(), [ax, az] = VALLEY.PATH[i], [bx, bz] = VALLEY.PATH[i + 1]; return { x: ax + (bx - ax) * t + (random() - 0.5) * 34, z: az + (bz - az) * t + (random() - 0.5) * 34, size: 0.05 + random() ** 3 * 0.25 }; },
+      // Boulders at the feet of the mountains, far from everything that matters
+      boulder(random) {
+        for (;;) {
+          const x = (random() - 0.5) * 1300, z = 150 - random() * 1500;
+          if (Math.abs(x) < 300 || VALLEY.TOWERS.some((t) => Math.hypot(x - t.x, z - t.z) < 90)) continue;
+          return { x, z, size: 2 + random() ** 3 * 9 };
+        }
+      },
+    },
+    build(scene, terrain) {
+      const { START, CAMP } = VALLEY;
+      return { ...makeValley(scene, terrain),
+        spawn: { x: START.x, y: terrain.groundAt(START.x, START.z), z: START.z }, spawnTurn: START.turn,
+        keep: (pos) => keepOn(VALLEY.PATH, pos),
+        scenic(seconds, camera) {
+          const drift = Math.sin(seconds * 0.05);
+          camera.position.set(8 + drift * 2, terrain.groundAt(CAMP.x, CAMP.z) + 3.4, 15 + drift);
+          camera.lookAt(-14, 41, -60);
         } };
     } },
 };

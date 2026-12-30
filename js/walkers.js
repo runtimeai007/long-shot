@@ -151,7 +151,9 @@ class Walker {
     this.facing.set(0, 0, 1).transformDirection(this.head.matrixWorld);
     // Its round shadow lies flat on the slope
     const tilt = (dx, dz) => world.floorAt ? 0 : Math.atan((world.groundAt(pos.x + dx, pos.z + dz) - world.groundAt(pos.x - dx, pos.z - dz)) / 1.6), sin = Math.sin(this.turn) * 0.8, cos = Math.cos(this.turn) * 0.8;
-    this.shadow.visible = this.climb === 0;
+    const [wx, , wz] = this.owner.wrenAt, near = Math.hypot(wx - pos.x, wz - pos.z) < 90;      // farther away nobody sees its shadow or its light
+    this.shadow.visible = this.climb === 0 && near;
+    this.beam.visible = this.state !== 'off' && near;
     if (this.want || !this.laid) { this.shadow.rotation.set(-tilt(sin, cos), 0, tilt(cos, -sin)); this.laid = true; }
   }
   // The color of its eye and light: pale is calm, yellow is curious, red has found Wren.

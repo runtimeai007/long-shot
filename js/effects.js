@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 
 const COUNT = 190;
+const DIRT = [0.55, 0.45, 0.4], SNOW = [0.62, 0.74, 0.9];
 
 function softDot() {
   const canvas = document.createElement('canvas');
@@ -20,6 +21,7 @@ export class Effects {
   constructor(scene) {
     const map = softDot();
     this.next = 0;
+    this.earth = DIRT;                               // color of what flies up from the ground
     this.dots = Array.from({ length: COUNT }, () => {
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }));
       sprite.visible = false;
@@ -42,9 +44,16 @@ export class Effects {
   dust(at, distance) {
     const s = 0.35 + distance * 0.0028;
     for (let i = 0; i < 5; i++) {
-      this.add(at, [0.55, 0.45, 0.4], { size: s * (0.5 + Math.random() * 0.5), grow: s * 1.6, life: 1 + Math.random() * 0.7, clear: 0.6,
+      this.add(at, this.earth, { size: s * (0.5 + Math.random() * 0.5), grow: s * 1.6, life: 1 + Math.random() * 0.7, clear: 0.6,
         fall: s, vel: new THREE.Vector3((Math.random() - 0.7) * s, (0.8 + Math.random() * 2.4) * s, (Math.random() - 0.5) * s * 1.4) });
     }
+  }
+
+  onSnow(yes) { this.earth = yes ? SNOW : DIRT; }
+  // Something very big falls into the snow
+  avalanche(at, size) {
+    for (let i = 0; i < 5; i++) this.add(at, SNOW, { size: size * (0.7 + Math.random() * 0.5), grow: size * 0.7, life: 2.6 + Math.random() * 2, clear: 0.7, fall: 1.2,
+      vel: new THREE.Vector3((Math.random() - 0.5) * size * 0.9, (0.3 + Math.random() * 0.6) * size * 0.5, (Math.random() - 0.5) * size * 0.9) });
   }
 
   sparks(at, distance) {

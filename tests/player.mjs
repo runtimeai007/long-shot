@@ -133,7 +133,7 @@ export const addPlayer = async () => { await page.evaluate(async () => {
         // It stops to fight when scouts are around, except in Mission 1, where it always ran on
         const eye = game.camera.position, plant = game.world.plant, sneaky = game.world.name === 'mountain' || !!plant && !m.loud, { walkers } = game;
         // Sneaking: it stops when it sees a walker, stays low and waits for its back
-        const seenWalkers = sneaky || plant ? walkers.list.filter((w) => (w.state !== 'off' || w.belt) && w.center.distanceTo(eye) < (w.far ? 500 : plant?.riding ? 80 : 46) && (!w.far || now?.walkers) && (plant ? walkers.clear(eye, w.eyeAt) || walkers.clear(eye, w.center) : inSight(w.center))) : [];
+        const snow = !!game.world.towers, seenWalkers = snow ? walkers.list.filter((w) => w.center.distanceTo(eye) < 270 && (inSight(w.center) || inSight(w.eyeAt))) : sneaky || plant ? walkers.list.filter((w) => (w.state !== 'off' || w.belt) && w.center.distanceTo(eye) < (w.far ? 500 : plant?.riding ? 80 : 46) && (!w.far || now?.walkers) && (plant ? walkers.clear(eye, w.eyeAt) || walkers.clear(eye, w.center) : inSight(w.center))) : [];
         const back = (w) => w.facing.x * (eye.x - w.pos.x) + w.facing.z * (eye.z - w.pos.z) < -0.35 * Math.hypot(eye.x - w.pos.x, eye.z - w.pos.z);
         const danger = seenWalkers.find((w) => w.state === 'hunt'), open = seenWalkers.find((w) => w.far || back(w));
         waited = seenWalkers.length ? waited + 1 / 60 : 0;
@@ -142,7 +142,7 @@ export const addPlayer = async () => { await page.evaluate(async () => {
         const have = (id) => game.arms.carried.includes(id) && game.arms.list[id].weapon.ammo + game.arms.list[id].weapon.spare > 0;
         const box = m.data.spare && !have('spark') && (!have('scatter') || !have('surveyor')) && game.world.ammo.filter((b) => !b.wait).sort((p, q) => Math.hypot(p.x - eye.x, p.z - eye.z) - Math.hypot(q.x - eye.x, q.z - eye.z))[0];
         const hunt = () => { const l = m.locks(now).filter((q) => !q.dead).sort((p, q) => p.center.distanceTo(eye) - q.center.distanceTo(eye))[0]; return l && { x: l.center.x, z: l.center.z, y: 0 }; };
-        const goal = box ? box : seenWalkers.length || pressed || game.mission.data.place !== 'outpost' && close ? null : plant && now?.locks && plant.inside(player.pos.z) && !m.locks(now).some((l) => !l.dead && l.center.distanceTo(eye) < 40 && inSight(l.center)) ? hunt() : now?.go || now?.use || now?.find !== undefined && game.world.friends[now.find].center;
+        const goal = box ? box : seenWalkers.length || pressed || game.mission.data.place !== 'outpost' && close ? null : plant && now?.locks && plant.inside(player.pos.z) && !m.locks(now).some((l) => !l.dead && l.center.distanceTo(eye) < 40 && inSight(l.center)) ? hunt() : now?.go || now?.use || (now?.rest ? { x: 0, z: -12.2 } : null) || now?.find !== undefined && game.world.friends[now.find].center;
         // The lamps, boxes and switches that count now. It walks to one that it cannot see.
         const wanted = !plant ? null : now?.locks ? m.locks(now).filter((l) => !l.dead) : plant.held ? [plant.lamps.doors[plant.doors.indexOf(plant.held)]].filter((l) => !l.dead && !l.locked) : now?.copies && Math.random() < 0.3 + skill ? plant.lamps.switches.filter((s) => !s.dead && walkers.list.some((w) => w.belt && w.rides === s.belt)) : [];
         const plate = now?.plates && targets.list.find((p) => m.plates.has(p.distance));
@@ -150,11 +150,11 @@ export const addPlayer = async () => { await page.evaluate(async () => {
         const near = (p, q) => p.center.distanceTo(eye) - q.center.distanceTo(eye);
         // but a scout that hurts Wren comes before anything else
         const order = (robot) => (robot.isDrone && robot.prey !== 'convoy' && vitals.shield < 80 ? -1 : robot.isRoller ? 0 : robot.isWalker ? (robot.state === 'hunt' ? 0 : 3) : robot.isDrone ? 1 : 2);
-        const foe = robots.list.filter((d) => (d.isWalker ? d === danger || (!danger && (d === open || waited > 14 && seenWalkers.includes(d))) || m.loud && seenWalkers.includes(d) : d.isDrone ? d.wait > 0.5 : wanted ? wanted.includes(d) : true) && d.center.distanceTo(eye) < (d.far || d.label === 'Valve' ? 500 : 330) && (game.world.name === 'outpost' || inSight(d.center))).sort((p, q) => order(p) - order(q) || near(p, q))[0];
-        const mark = plate ? plate.center : foe && (foe.isWalker ? foe.plate && foe.center.distanceTo(eye) < 55 && !back(foe) && have('arc') ? foe.center : (!foe.far && (back(foe) || foe.stunned > 0 && !walkers.clear(eye, foe.eyeAt)) ? foe.sensor : foe.state === 'hunt' && !foe.far ? foe.eyeAt : foe.center) : foe.sensor || foe.center);
+        const foe = robots.list.filter((d) => (d.isWalker ? d === danger || (!danger && (d === open || waited > 14 && seenWalkers.includes(d))) || m.loud && seenWalkers.includes(d) : d.isDrone ? d.wait > 0.5 : wanted ? wanted.includes(d) : true) && d.center.distanceTo(eye) < (d.far || d.label === 'Valve' || d.label === 'Weak spot' ? 560 : 330) && (game.world.name === 'outpost' || inSight(d.center))).sort((p, q) => order(p) - order(q) || near(p, q))[0];
+        const mark = plate ? plate.center : foe && (foe.isWalker ? foe.plate && foe.center.distanceTo(eye) < 55 && !back(foe) && have('arc') ? foe.center : (!foe.far && (back(foe) || foe.stunned > 0 && !walkers.clear(eye, foe.eyeAt)) ? foe.sensor : foe.state === 'hunt' && !foe.far && (!snow || foe.center.distanceTo(eye) < 60) ? foe.eyeAt : foe.center) : foe.sensor || foe.center);
         const gap = mark ? mark.distanceTo(eye) : 0, carbine = game.arms.carried.includes('carbine');
         // The carbine for everything close, the rifle for the rest
-        const want = foe?.plate && gap < 55 && have('arc') && !back(foe) ? 'arc' : m.data.spare ? (foe?.kind === 'lock' ? 'surveyor' : gap < 17 && have('scatter') ? 'scatter' : have('spark') && gap < 75 || !have('surveyor') ? 'spark' : 'surveyor') : foe?.far ? 'longbow' : foe?.isWalker && !m.loud && foe.state !== 'hunt' ? 'surveyor' : carbine && gap && gap < (foe?.big ? 130 : 62) ? 'carbine' : 'surveyor';
+        const want = foe?.plate && gap < 55 && have('arc') && !back(foe) ? 'arc' : m.data.spare ? (foe?.kind === 'lock' ? 'surveyor' : gap < 17 && have('scatter') ? 'scatter' : have('spark') && gap < 75 || !have('surveyor') ? 'spark' : 'surveyor') : foe?.far || snow && gap > 45 ? 'longbow' : foe?.isWalker && !m.loud && foe.state !== 'hunt' ? 'surveyor' : carbine && gap && gap < (foe?.big ? 130 : 62) ? 'carbine' : 'surveyor';
         if (mark && (!goal || foe?.kind === 'lock') && game.arms.held !== want && !game.arms.swap) game.arms.take(want);
         const weapon = game.arms.weapon, arc = game.arms.held === 'arc';
         if (vitals.shield < 45 && !foe?.isRoller && !foe?.isChaser) ducking = true; else if (vitals.shield > 95 || foe?.isChaser) ducking = false;
@@ -162,13 +162,14 @@ export const addPlayer = async () => { await page.evaluate(async () => {
         const bar = plant?.riding && [32, 41, 83, 92].some((b) => b - plant.along > -1 && b - plant.along < 5);
         const low = bar || hide || sneaky && !m.loud && !danger && walkers.list.some((w) => !w.far && w.center.distanceTo(eye) < 48);
         if (low !== player.crouching) a.crouch = true;
-        if (goal && !m.near({ go: goal, within: box ? 1.6 : now.go ? Math.min(plant ? now.within * 0.8 : 5, now.within) : now.locks ? 1 : now.find !== undefined ? 2 : 2.2 })) {
+        if (goal && !m.near({ go: goal, within: box ? 1.6 : now.rest ? 0.6 : now.go ? Math.min(plant ? now.within * 0.8 : 5, now.within) : now.locks ? 1 : now.find !== undefined ? 2 : 2.2 })) {
           const to = plant ? around(goal) : sneaky ? along(goal) : goal;
           player.turn = Math.atan2(player.pos.x - to.x, player.pos.z - to.z);
           a.moveY = -1; a.sprint = !(plant && player.pos.y > 0.1);
           if (Math.hypot(player.speed.x, player.speed.z) < 0.5) stuck = 0.5;
           if ((stuck -= 1 / 60) > 0) a.moveX = plant && t % 4 < 2 ? -0.8 : 0.8;   // slides around things in the way
-        } else if (box) a.use = true;
+        } else if (now?.rest) a.scope = true;
+        else if (box) a.use = true;
         else if (now?.use && (goal || !sneaky && !pressed)) a.use = true;
         else if (mark && !hide) {
           a.scope = true;

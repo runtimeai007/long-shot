@@ -1,6 +1,7 @@
 // The gun in Wren's hands: scope, breathing, recoil, firing and reloading.
 import { MathUtils, Vector3 } from 'three';
 import { zeroAngle } from './ballistics.js';
+import { REST_SWAY } from '../data/valley.js';
 
 const MIL = 0.001;
 const HIP_FOV = 70;
@@ -151,7 +152,7 @@ export class Weapon {
 
   sway(dt, player) {
     const walking = Math.min(1, Math.hypot(player.speed.x, player.speed.z) / 2);
-    const goal = (player.crouching ? 0.5 : 1) * (1 + walking * 2.5) * (this.winded ? 1.8 : 1);
+    const goal = (player.rested ? REST_SWAY : player.crouching ? 0.5 : 1) * (1 + walking * 2.5) * (this.winded ? 1.8 : 1);
     this.unrest += (goal - this.unrest) * (1 - Math.exp(-dt * 5));
     const size = this.data.swayMils * MIL * this.unrest * (1 - this.steady * 0.9) * this.raise;
     const t = this.clock;
