@@ -4,7 +4,7 @@
 
 Missions 1 to 4 are tested and merged. **Mission 5, Night Shift, is complete from start to end.** He tested everything up to the water on 2026-12-29: "so beautiful, it was perfect, everything was fixed" (speed, black ring, roof). He also likes the music of the ending, and it runs at a steady 60 FPS. Only Wren's voice was "a little robotic", so it was made again, and he picked it from three samples. All of that is merged.
 
-**Mission 6, Cold Signal, has started.** Step 1 (the snow valley, the camp and the first antenna) is built, and Mission 5 now uses its new models. Both wait for his test. After that comes step 2: the rail cannon and the other two antennas.
+**Mission 6, Cold Signal, has started.** Step 1 (the snow valley, the camp and the first antenna) is built and merged, and Mission 5 now uses its new models. Both wait for his test. After that comes step 2: the rail cannon and the other two antennas.
 
 `wren.html` (her moves) and `leap.html` (test pictures) are only for building. He does not need them.
 
@@ -230,6 +230,7 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 
 ## Known problems
 
+- On 2026-12-30 the update of the game page got stuck at GitHub for more than 50 minutes after a merge. It could not be restarted. If a merge does not show up in the game, look at "pages build and deployment" under Actions on GitHub.
 - None found in the game so far.
 - `CREDITS.md` has no license for Large Building (Kenney) or Sci Fi Crate (Dipper98), and does not list the two `.hdr` skies or the `stone_01` texture. Fix before those files are used in the game.
 - The game now uses the beacon, the crane, Nick Slough's crate and the `rocks_ground_02` texture. The links in `CREDITS.md` were worked out from the file names and have not been opened, and the source of the texture is not confirmed.
