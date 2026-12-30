@@ -585,7 +585,7 @@ export const MISSIONS = [{
   quiet: true,                   // the Surveyor is muffled
   sight: 0.8,                    // at night the walkers do not see as far
   walkers: { normal: { atOnce: 3, climbers: 2, aimTime: 0.95, boltDamage: 12.5 }, hard: { atOnce: 4, climbers: 3, aimTime: 0.85 } },   // tougher here than in the other missions
-  ending: 'You have the plans, and they show where the Foreman hides. And you jumped off his roof to get them. Next stop: the sea.',
+  ending: 'You have the plans, and they show where the Foreman hides. And you jumped off his roof to get them. Next stop: the snow in the far north.',
   guns: ['surveyor', 'carbine'],
   gives: 'arc',
   wind: 0,
@@ -731,11 +731,10 @@ export const MISSIONS = [{
   place: 'valley',
   intro: { place: 'Cold Valley', note: 'Far up north', say: [
     ['Juno', 'Three antennas. That is how the Foreman tells his robots what to do. All of them, everywhere.'],
-    ['Pip', 'So if they fall over, the robots go... huh?'],
-    ['Juno', 'Exactly, Pip. They go huh.']],
+    ['Pip', 'So if they fall over, the robots go... huh?']],
     shots: [{ from: [-150, 46, -250], to: [-60, 52, -300], at: [-82, 24, -500], then: [60, 20, -800] },
       { from: [74, 9, 108], to: [62, 4, 95], at: [22, 3, 46], then: [30, 3, 52], share: 0.8 }] },
-  ending: 'One antenna lies in the snow, and two are left. They are farther away. Much farther. (To be continued!)',
+  ending: 'One antenna lies in the snow, two are left. Next stop: the second one, and it is much farther away. (Coming soon!)',
   guns: ['longbow', 'carbine', 'surveyor'],
   wind: 0.75,
   steps: [

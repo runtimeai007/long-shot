@@ -153,7 +153,6 @@ export const VOICES = {
   "Got the plans, didn't I?": {"file": "wren-got-the-plans-didnt-i.mp3", "seconds": 1.62},
   "Three antennas. That is how the Foreman tells his robots what to do. All of them, everywhere.": {"file": "juno-three-antennas-that-is-how-the.mp3", "seconds": 5.76},
   "So if they fall over, the robots go... huh?": {"file": "pip-so-if-they-fall-over-the.mp3", "seconds": 2.62},
-  "Exactly, Pip. They go huh.": {"file": "juno-exactly-pip-they-go-huh.mp3", "seconds": 2.06},
   "It is minus thirty up there. Find a spot with a good view, and make it cozy.": {"file": "juno-it-is-minus-thirty-up-there.mp3", "seconds": 4.6},
   "Whoa. The sky is green! Is it sick?": {"file": "pip-whoa-the-sky-is-green-is.mp3", "seconds": 2.35},
   "Now you live there. The crates at the edge are for your rifle. Lay it down, and it holds still.": {"file": "juno-now-you-live-there-the-crates.mp3", "seconds": 5.68},

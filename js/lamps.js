@@ -1,10 +1,10 @@
 // Everything in the factory that shines, sees or switches, and that a bullet can break:
 // lamps, cameras, power boxes and red switches. All of them are "locks", so a mission can ask for them by group.
 import * as THREE from 'three';
-import { BOXES, CAMERA, CAMERAS, HATCH_REST, LAMPS, LIT, RIDE, SWITCHES } from '../data/plant.js';
+import { BOXES, BOX_SIZE, CAMERA, CAMERAS, HATCH_REST, LAMPS, LIT, RIDE, SWITCHES } from '../data/plant.js';
 import { lampInfo } from './atmosphere.js';
 import { Builder } from './builder.js';
-import { glow } from './pieces.js';
+import { fetchModel, glow, oneShape, paint, rows } from './pieces.js';
 
 const PI = Math.PI, RAD = PI / 180;
 const PIXELS = [384, 896];                            // size of the light map
@@ -51,13 +51,17 @@ export class Lamps {
     for (const { x, z, high, indoors, fixed } of this.lamps) {
       if (!high) continue;
       const b = indoors ? inside : outside;
-      b.add(dark, new THREE.ConeGeometry(0.75, 0.5, 12, 1, true), x, high + 0.38, z);
-      if (indoors) b.pipe(dark, [x, high + 0.5, z], [x, fixed ? 12.4 : 18, z], 0.05, 5);
+      if (!indoors) b.add(dark, new THREE.ConeGeometry(0.75, 0.5, 12, 1, true), x, high + 0.38, z);
+      if (indoors) b.pipe(dark, [x, high + 1.5, z], [x, fixed ? 12.4 : 18, z], 0.05, 5);
       else if (z > 3) { b.pipe(dark, [x + 1.1, -0.3, z], [x + 1.1, high + 0.9, z], 0.09, 7); b.pipe(dark, [x + 1.1, high + 0.85, z], [x, high + 0.6, z], 0.06, 6); }
       else b.pipe(dark, [x, high + 0.6, z], [x, high + 0.8, 0], 0.06, 6);
     }
     outside.finish(groups.outside); inside.finish(groups.hall);
     dark.side = THREE.DoubleSide;
+    fetchModel('assets/mission5/factory-lamp.glb', (m) => {
+      const shade = oneShape(m);
+      for (const name of ['hall', 'ride']) rows(groups[name], shade, this.lamps.filter((l) => l.high && l.indoors && l.fixed === (name === 'ride')).map(({ x, z, high }) => [x, high + 1.5, z, [1.6, 1.6, 1.6]]));
+    });
     // Bulbs, and a soft cone of light below each lamp
     const bulb = new THREE.SphereGeometry(0.3, 12, 8);
     this.cone = new THREE.ShaderMaterial({
@@ -125,7 +129,7 @@ export class Lamps {
   }
 
   // ---------- Cameras ----------
-  makeCameras(groups, { dark, white }) {
+  makeCameras(groups, { dark }) {
     this.lens = { calm: glow(0.4, 4, 1), look: glow(6, 3, 0.3), seen: glow(8, 0.4, 0.1), off: glow(0.02, 0.02, 0.02) };
     const beam = (r, g, b, strong) => new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { tint: { value: new THREE.Color(r, g, b) } },
@@ -133,13 +137,12 @@ export class Lamps {
       fragmentShader: `uniform vec3 tint; varying float vFar; varying vec3 vOut, vEye; void main() { float soft = abs(dot(normalize(vOut), normalize(vEye))); gl_FragColor = vec4(tint * ${strong.toFixed(2)} * pow(max(0.0, 1.0 - vFar), 1.4) * soft * smoothstep(0.5, 3.0, length(vEye)), 1.0); }` });
     this.beams = { calm: beam(0.3, 1, 0.45, 0.1), look: beam(1, 0.7, 0.12, 0.2), seen: beam(1, 0.12, 0.05, 0.3) };
     const cone = new THREE.ConeGeometry(Math.tan(CAMERA.wide * RAD), 1, 28, 1, true).translate(0, -0.5, 0).rotateX(-PI / 2);
+    fetchModel('assets/mission5/security-camera.glb', (m) => { const shape = oneShape(m.getObjectByName('head')).translate(0, 0.09, 0).scale(2.3, 2.3, 2.3); for (const { head } of this.cameras) head.add(new THREE.Mesh(shape, paint)); });
     this.cameras = CAMERAS.map((def) => {
       const part = Object.assign(new Part([def.x, def.y, def.z], 0.5, def.group, 'Camera', 'out', (c) => { c.show(); this.on.zap(); }), { def, aware: 0, blind: 0, rest: 0, phase: 0 });
-      const head = new THREE.Group(), b = new Builder(), fixed = new Builder(), home = def.z < -2 ? groups.hall : groups.outside;
-      b.box(white, 0, -0.17, 0, 0.36, 0.34, 0.8); b.box(dark, 0, 0.17, 0.08, 0.46, 0.05, 1); b.add(dark, new THREE.CylinderGeometry(0.15, 0.15, 0.2, 14).rotateX(PI / 2), 0, 0, 0.48);
-      b.finish(head);
+      const head = new THREE.Group(), fixed = new Builder(), home = def.z < -2 ? groups.hall : groups.outside;
       const eye = new THREE.Mesh(new THREE.CircleGeometry(0.12, 16), this.lens.calm), ray = new THREE.Mesh(cone, this.beams.calm);
-      eye.position.z = 0.585; ray.scale.setScalar(def.z < -2 ? 16 : 20); ray.renderOrder = 21;
+      eye.position.z = 0.56; ray.scale.setScalar(def.z < -2 ? 16 : 20); ray.renderOrder = 21;
       head.add(eye, ray);
       head.position.copy(part.center);
       if (def.z > 4 || def.z < -40) fixed.pipe(dark, [def.x, def.z > 0 ? -0.2 : 0, def.z], [def.x, def.y - 0.2, def.z], 0.1, 7);
@@ -181,18 +184,24 @@ export class Lamps {
   dazzle(point, reach) { for (const c of this.cameras) if (!c.dead && c.center.distanceTo(point) < reach) { c.blind = CAMERA.blind; c.show(); } }
 
   // ---------- Power boxes and switches ----------
-  makeBoxes(groups, { dark, orangePaint, white }) {
-    this.boxes = BOXES.map(({ x, y, z, facing, feeds }) => {
-      const s = Math.sin(facing), c = Math.cos(facing), part = new Part([x + s * 0.3, y, z + c * 0.3], 0.72, 'power', 'Power', 'out', () => { this.power[feeds] = false; this.changed(); this.on.zap(part.center); });
+  makeBoxes(groups, { dark, white }) {
+    // The coil on top is what has to be hit
+    fetchModel('assets/mission5/power-box.glb', (m) => {
+      const shape = oneShape(m);
+      for (const { home, face } of this.boxes) {
+        home.add(new THREE.Mesh(shape, paint));
+        m.traverse((part) => { if (part.isMesh && part.material !== paint) home.add(new THREE.Mesh(part.geometry.clone().applyMatrix4(part.matrixWorld), face.material)); });
+      }
+    });
+    this.boxes = BOXES.map(({ x, z, facing, feeds }) => {
+      const part = new Part([x, 2.13 * BOX_SIZE, z], 0.78, 'power', 'Power', 'out', () => { this.power[feeds] = false; this.changed(); this.on.zap(part.center); });
       const home = new THREE.Group(), b = new Builder();
-      b.box(orangePaint, 0, -0.9, 0, 1.5, 1.8, 0.5); b.box(dark, 0, -0.75, 0.24, 1.2, 1.5, 0.06); for (const k of [-0.5, 0, 0.5]) b.pipe(dark, [k, 0.85, 0], [k, 4, -0.1], 0.07, 6);
+      for (const k of [-0.4, 0, 0.4]) b.pipe(dark, [k, 2.45, 0], [k, 3.6, -0.25], 0.05, 6);
       b.finish(home);
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(1, 1.2), glow(6, 1.2, 0.2));
-      face.position.z = 0.29;
-      home.add(face);
-      home.position.set(x, y, z); home.rotation.y = facing;
+      const face = { material: glow(6, 1.2, 0.2) };                    // the color of the coil
+      home.position.set(x, 0, z); home.rotation.y = facing; home.scale.setScalar(BOX_SIZE);
       groups.hall.add(home);
-      return Object.assign(part, { face, feeds });
+      return Object.assign(part, { home, face, feeds });
     });
     const button = (x, y, z, home, group, act) => {
       const part = new Part([x, y, z], 0.62, group, 'Switch', 'hit', act), look = glow(4, 0.08, 0.04), plate = new Builder();

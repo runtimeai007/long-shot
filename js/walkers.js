@@ -6,13 +6,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ENEMIES } from '../data/enemies.js';
 import { UPSTAIRS } from '../data/plant.js';
-import { Builder } from './builder.js';
 import { crossBox } from './bullets.js';
 import { draw } from './pieces.js';
 import { Wrecks } from './wrecks.js';
 
-const FILE = 'assets/mission3/walker.glb';
-const PACE = 1 / 1.2;                                 // meters per second at which the feet do not slide
+const FILE = 'assets/mission3/walker.glb', SHIELD_FILE = 'assets/mission5/shield-unit.glb';
+const PACE = 1 / 1.2, SHIELD_PACE = 0.57;             // meters per second at which the feet do not slide
 const WARY = 0.35;                                    // from here on it stops and looks
 const BEAM = 13;                                      // meters that its light reaches
 const HALF = 0.45;                                    // half as wide as its body, for walking around things
@@ -23,8 +22,15 @@ const PARTS = [
   ['body', { min: { x: -0.42, y: 1.2, z: -0.46 }, max: { x: 0.42, y: 2.14, z: 0.86 } }],
   ['body', { min: { x: -0.44, y: 0, z: -0.34 }, max: { x: 0.44, y: 1.2, z: 0.34 } }],
 ];
-// The shield of a Shield unit: a steel plate in front of it. It opens a slit for the eye while the robot shoots.
-const SHIELD = { min: { x: -0.66, y: 0.12, z: 1.04 }, max: { x: 0.66, y: 2.3, z: 1.2 } }, SLIT = { x: 0.24, from: 1.56, to: 2.08 };
+// The Shield unit stands upright, and holds a steel shield in front of it. To shoot, it has to lower the shield, and then its eye is free.
+const SHIELD_PARTS = [
+  ['pack', { min: { x: -0.3, y: 1.4, z: -0.66 }, max: { x: 0.3, y: 1.98, z: -0.3 } }],
+  ['eye', { min: { x: -0.17, y: 2.02, z: 0.14 }, max: { x: 0.17, y: 2.34, z: 0.38 } }],
+  ['body', { min: { x: -0.58, y: 1.05, z: -0.4 }, max: { x: 0.58, y: 2.04, z: 0.38 } }],
+  ['body', { min: { x: -0.2, y: 2, z: -0.14 }, max: { x: 0.2, y: 2.42, z: 0.24 } }],
+  ['body', { min: { x: -0.46, y: 0, z: -0.3 }, max: { x: 0.46, y: 1.05, z: 0.34 } }],
+];
+const SHIELD = { min: { x: -0.76, y: 0.1, z: 0.57 }, max: { x: 0.76, y: 2.36, z: 0.8 } }, RAISED = 0.26, LOWERED = -0.1, LOW_TOP = 2;
 const UP = new THREE.Vector3(0, 1, 0);
 const turnTo = (from, to) => THREE.MathUtils.euclideanModulo(to - from + Math.PI, Math.PI * 2) - Math.PI;
 
@@ -76,7 +82,7 @@ class Walker {
     this.velocity = { x: 0, z: 0 };
 
     this.model = new THREE.Group();
-    this.body = owner.template.clone();
+    this.body = (def.shield ? owner.shieldTemplate : owner.template).clone();
     this.model.add(this.body);
     this.part = (name) => this.body.getObjectByName(name) || this.body;
     this.head = this.part('head');
@@ -84,11 +90,11 @@ class Walker {
     this.shadow = new THREE.Mesh(owner.shade, owner.looks.shadow);
     this.shadow.position.y = 0.06;
     this.beam = new THREE.Mesh(owner.beam, owner.looks.beam.patrol);
-    this.beam.position.set(0, 0.18, 0.3);
+    this.beam.position.set(0, def.shield ? 0.14 : 0.18, 0.3);
     this.head.add(this.beam);
     this.model.add(this.shadow);
     this.mixer = new THREE.AnimationMixer(this.body);
-    [this.walking, this.standing] = ['Walk', 'Guard'].map((name) => { const clip = owner.clips.find((c) => c.name === name); return clip && this.mixer.clipAction(clip).play(); });
+    [this.walking, this.standing] = ['Walk', 'Guard'].map((name) => { const clip = (def.shield ? owner.shieldClips : owner.clips).find((c) => c.name === name); return clip && this.mixer.clipAction(clip).play(); });
     this.standing?.setEffectiveWeight(1).setEffectiveTimeScale(1);
     if (this.standing) this.standing.time = Math.random() * 4;
     this.pace = 0;
@@ -104,7 +110,7 @@ class Walker {
     this.eyeAt = new THREE.Vector3();
     this.facing = new THREE.Vector3(0, 0, 1);
     if (def.climbs) { this.climb = 1; this.state = 'hunt'; this.aware = 1; this.unseen = 0; this.last.set(...owner.wrenAt); this.turn = Math.atan2(def.walk[0][0] - x, def.walk[0][1] - z); }
-    if (def.shield) this.addShield();
+    if (def.shield) { this.plate = this.part('shield'); this.held = this.plate.position.y; }
     if (def.rides !== undefined) { const belt = owner.world.plant.belts[def.rides]; this.belt = belt; this.pos.set(belt.from - belt.dir * (def.behind || 0), 1.1, belt.z); this.turn = belt.dir * Math.PI / 2; this.state = 'off'; }
     else if (def.hunts) { this.state = 'hunt'; this.aware = 1; this.unseen = 0; this.gap = 0.8 + Math.random(); this.last.set(...owner.wrenAt); }
     this.way = def.route ? [...def.route] : [];      // where it goes first when it comes for Wren
@@ -114,24 +120,17 @@ class Walker {
   }
 
   get calm() { return this.state === 'patrol'; }
-  // Is the slit in the shield open? That is the moment to hit the eye from the front.
+  // Is the shield down? That is the moment to hit the eye from the front.
   get open() { return this.aim > 0 || this.left > 0 || this.stunned > 0; }
 
-  addShield() {
-    const { plate, slit } = this.owner.shieldParts;
-    this.plate = new THREE.Group();
-    this.plate.add(...plate.map(([shape, look]) => new THREE.Mesh(shape, look)));
-    this.slit = new THREE.Mesh(...slit);
-    this.plate.add(this.slit);
-    this.model.add(this.plate);
-  }
   // The arc tears the shield off. It never comes back.
   dropShield() {
     if (!this.plate) return;
     this.plate.updateMatrixWorld(true);
-    const pieces = this.plate.children.map((part) => { const mesh = new THREE.Mesh(part.geometry, part.material); part.matrixWorld.decompose(mesh.position, mesh.quaternion, mesh.scale); return mesh; });
+    const pieces = [];
+    this.plate.traverse((part) => { if (!part.isMesh) return; const mesh = new THREE.Mesh(part.geometry, part.material); part.matrixWorld.decompose(mesh.position, mesh.quaternion, mesh.scale); pieces.push(mesh); });
     this.owner.wrecks.add(this.center.clone().addScaledVector(this.facing, 0.5), new THREE.Vector3(), pieces, 0.4);
-    this.model.remove(this.plate);
+    this.plate.removeFromParent();
     this.plate = null;
   }
 
@@ -146,7 +145,7 @@ class Walker {
     model.rotation.y = this.turn;
     model.updateMatrixWorld(true);
     center.set(pos.x, pos.y + 1.68, pos.z);
-    sensor.set(0, 1.8, -0.62).applyAxisAngle(UP, this.turn).add(pos);
+    sensor.set(0, this.shield ? 1.69 : 1.8, this.shield ? -0.48 : -0.62).applyAxisAngle(UP, this.turn).add(pos);
     this.eyeAt.setFromMatrixPosition(this.eye.matrixWorld);
     this.facing.set(0, 0, 1).transformDirection(this.head.matrixWorld);
     // Its round shadow lies flat on the slope
@@ -341,7 +340,7 @@ class Walker {
     const goal = this.state === 'off' ? 0 : this.want;
     this.pace += (goal - this.pace) * (1 - Math.exp(-dt * 7));
     const share = THREE.MathUtils.clamp(this.pace / 0.6, 0, 1), before = this.walking?.time || 0;
-    this.walking?.setEffectiveWeight(share).setEffectiveTimeScale(Math.max(0.5, this.pace / PACE));
+    this.walking?.setEffectiveWeight(share).setEffectiveTimeScale(Math.max(0.5, this.pace / (this.shield ? SHIELD_PACE : PACE)));
     this.standing?.setEffectiveWeight(1 - share).setEffectiveTimeScale(this.state === 'patrol' ? 1 : 0);
     this.mixer.update(dt);
     if (this.walking && share > 0.5 && Math.floor(before / 0.6) !== Math.floor(this.walking.time / 0.6)) this.owner.on.step(this);
@@ -357,7 +356,7 @@ class Walker {
       const hot = this.aim > 0 ? 0.6 + 2.4 * (this.aim / this.data.aimTime) : 1;
       this.eye.scale.setScalar(1 + (this.far ? 2 : 0.25) * hot);
     } else this.eye.scale.setScalar(1);
-    if (this.plate) { this.lift = THREE.MathUtils.lerp(this.lift || 0, this.open ? 1 : 0, 1 - Math.exp(-dt * 9)); this.slit.position.y = this.lift * 0.5; this.plate.rotation.x = this.stunned > 0 ? 0.12 : 0; }
+    if (this.plate) { this.lift = THREE.MathUtils.lerp(this.lift || 0, this.open ? 1 : 0, 1 - Math.exp(-dt * 9)); this.plate.position.y = this.held + THREE.MathUtils.lerp(RAISED, LOWERED, this.lift); }
     this.settle();
   }
 
@@ -371,9 +370,9 @@ class Walker {
     let best = null;
     if (this.plate) {
       const part = crossBox(one, two, SHIELD);
-      if (part !== null) { const x = one.x + (two.x - one.x) * part, y = one.y + (two.y - one.y) * part; if (!(this.open && Math.abs(x) < SLIT.x && y > SLIT.from && y < SLIT.to)) best = { part, area: 'shield' }; }
+      if (part !== null) { const y = one.y + (two.y - one.y) * part; if (!(this.open && y > LOW_TOP)) best = { part, area: 'shield' }; }
     }
-    for (const [area, box] of PARTS) { const part = crossBox(one, two, box); if (part !== null && (!best || part < best.part)) best = { part, area }; }
+    for (const [area, box] of this.shield ? SHIELD_PARTS : PARTS) { const part = crossBox(one, two, box); if (part !== null && (!best || part < best.part)) best = { part, area }; }
     return best;
   }
   // Returns true when this hit breaks it.
@@ -470,22 +469,19 @@ export class Walkers {
     plain(0.2, 0.2, 0.05, 0.18, 0.2, this.looks.eye.patrol, 'eye', plain(0.4, 0.34, 0.4, 1.65, 0.65, paint, 'head'));
     this.clips = [];
     this.loaded = false;
-    this.shieldParts = this.makeShield();
-  }
-  // The plate of a Shield unit, made of three bent pieces around a slit for the eye
-  makeShield() {
-    const steel = new THREE.MeshStandardMaterial({ color: 0x5d6872, roughness: 0.5, metalness: 0.35 }), orange = new THREE.MeshStandardMaterial({ color: 0xc8622a, roughness: 0.6 }), dark = new THREE.MeshStandardMaterial({ color: 0x23282e, roughness: 0.8 }), b = new Builder(), z = 1.12;
-    b.box(steel, 0, 0.12, z, 0.9, 1.44, 0.1); b.box(steel, 0, 2.08, z, 0.9, 0.2, 0.1);
-    for (const s of [-1, 1]) { b.box(steel, s * 0.35, 1.56, z, 0.22, 0.52, 0.1); b.add(steel, new THREE.BoxGeometry(0.28, 2.0, 0.09), s * 0.55, 1.2, z - 0.06, { ry: s * 0.45 }); b.box(orange, s * 0.36, 0.3, z + 0.055, 0.08, 1.1, 0.02); b.box(dark, s * 0.3, 1.1, z - 0.25, 0.08, 0.1, 0.45); }
-    b.box(orange, 0, 0.12, z + 0.02, 0.92, 0.12, 0.12); b.box(dark, 0, 1.06, z + 0.05, 0.5, 0.08, 0.04); b.box(dark, 0, 0.7, z + 0.05, 0.5, 0.08, 0.04);
-    const holder = new THREE.Group();
-    return { plate: b.finish(holder).map((mesh) => [mesh.geometry, mesh.material]), slit: [new THREE.BoxGeometry(0.5, 0.52, 0.06).translate(0, 1.82, z - 0.05), orange] };
+    this.shieldTemplate = this.template.clone();
+    plain(1.5, 1.9, 0.12, 1.15, 0.7, paint, 'shield', this.shieldTemplate);
+    this.shieldClips = [];
   }
   // Loaded with the mountain, so the other missions do not wait for it
   load() {
     if (this.asked) return;
     this.asked = true;
     new GLTFLoader().load(FILE, ({ scene, animations }) => { this.template = prepare(scene, this.looks); this.clips = animations; this.loaded = true; }, undefined, () => { /* the simple shape stays */ });
+    new GLTFLoader().load(SHIELD_FILE, ({ scene, animations }) => {
+      this.shieldTemplate = prepare(scene, this.looks); this.shieldClips = animations;
+      this.shieldTemplate.getObjectByName('power_pack').traverse((part) => { if (part.isMesh) part.material = this.looks.power; });
+    }, undefined, () => { /* here too */ });
   }
 
   get alive() { return this.list.filter((w) => w.state !== 'off').length; }

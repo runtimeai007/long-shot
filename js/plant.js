@@ -5,8 +5,8 @@ import { Builder } from './builder.js';
 import { hullLook, lampPattern, makeGlows } from './factory.js';
 import { Lamps } from './lamps.js';
 import { makeRandom } from './noise.js';
-import { buildingLooks, copies, CRATE_FILE, crateLook, draw, glow, longCase } from './pieces.js';
-import { ARMS, BELT, BELTS, BOTTOM, CASE, CONTAINERS, CRATES, DESK, DOOR, HALL, HILL, MACHINES, POSTS, RIDE, ROOM, UP, WHOLE, YARD } from '../data/plant.js';
+import { buildingLooks, copies, CRATE_FILE, crateLook, draw, fetchModel, glow, longCase, oneShape, paint, rows } from './pieces.js';
+import { ARMS, BOXES, BELT, BELTS, BOTTOM, CASE, CONTAINERS, CRATES, DESK, DOOR, HALL, HILL, MACHINES, POSTS, RIDE, ROOM, UP, WHOLE, YARD } from '../data/plant.js';
 
 const PI = Math.PI, { clamp } = THREE.MathUtils;
 const FRONT = 34;                                     // how high the front wall is
@@ -24,7 +24,7 @@ const isHatch = (door) => door.at > BOTTOM;
 export function makePlant(scene, terrain, look, sky) {
   const looks = buildingLooks(), { white, dark, orangePaint, warm, orange, blue, blink } = looks, random = makeRandom(55);
   const groups = Object.fromEntries(['outside', 'far', 'hall', 'ride', 'roof'].map((name) => { const g = new THREE.Group(); scene.add(g); return [name, g]; }));
-  const solids = [], floors = [];
+  const solids = [], floors = [], model = (name, done) => fetchModel(`assets/mission5/${name}.glb`, done);
   const solid = (x0, x1, y0, y1, z0, z1, more = {}) => { const box = Object.assign({ min: { x: Math.min(x0, x1), y: y0, z: Math.min(z0, z1) }, max: { x: Math.max(x0, x1), y: y1, z: Math.max(z0, z1) } }, more); solids.push(box); if (more.floor) floors.push(box); return box; };
   // A wall or block that is seen and is solid, by its edges
   const block = (b, m, x0, x1, y0, y1, z0, z1, more) => { b.box(m, (x0 + x1) / 2, y0, (z0 + z1) / 2, Math.abs(x1 - x0), y1 - y0, Math.abs(z1 - z0)); return solid(x0, x1, y0, y1, z0, z1, more); };
@@ -72,7 +72,6 @@ export function makePlant(scene, terrain, look, sky) {
   const mass = (x0, x1, y0, y1, z0, z1) => hulls.push([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0]);
   const front = (x0, x1, y0, y1) => { mass(x0, x1, y0, y1, -3.98, 0); solid(x0, x1, y0, y1, -4, 0); };
   front(-wide, DOOR.x - half, 0, FRONT); front(DOOR.x + half, wide, 0, FRONT); front(DOOR.x - half, DOOR.x + half, DOOR.high, FRONT);
-  o.box(orangePaint, DOOR.x - half - 0.25, 0, 0.1, 0.5, DOOR.high + 0.5, 0.5); o.box(orangePaint, DOOR.x + half + 0.25, 0, 0.1, 0.5, DOOR.high + 0.5, 0.5); o.box(orangePaint, DOOR.x, DOOR.high, 0.1, DOOR.wide, 0.5, 0.5);
   block(o, dark, DOOR.x + half + 1.1, DOOR.x + half + 1.9, 0, 1.4, 0, 0.5); o.box(blue, DOOR.x + half + 1.5, 0.85, 0.5, 0.5, 0.35, 0.04);   // the panel beside the door
   for (let x = -84; x < 90; x += 14) { mass(x - 0.9, x + 0.9, 0, FRONT + 2, 0, x > -44 && x < -28 ? 0.01 : 1.6); if (x < -44 || x > -28) solid(x - 0.9, x + 0.9, 0, FRONT, 0, 1.6); }
   for (const y of [11, 21]) mass(-wide, wide, y, y + 0.7, 0, 1.3);
@@ -93,11 +92,16 @@ export function makePlant(scene, terrain, look, sky) {
   groups.far.add(dots);
   o.finish(groups.outside);
 
-  // The side door slides up when Pip opens it
-  const doorMesh = new THREE.Group(), d = new Builder();
-  d.box(steel, 0, 0, 0, DOOR.wide, DOOR.high, 0.3); d.box(stripes, 0, 0, 0, DOOR.wide, 0.4, 0.34); for (const y of [1.1, 2.1, 3]) d.box(dark, 0, y, 0, DOOR.wide, 0.12, 0.4);
-  d.finish(doorMesh); doorMesh.position.set(DOOR.x, 0, -0.6); groups.outside.add(doorMesh);
-  const doorSolid = solid(DOOR.x - half, DOOR.x + half, 0, DOOR.high, -0.8, -0.4);
+  // The side door slides open when Pip opens it. Its two halves disappear in the wall.
+  const doorHalves = [new THREE.Group(), new THREE.Group()], doorHome = new THREE.Group();
+  doorHome.scale.set(DOOR.wide / 5, DOOR.high / 4, 1); doorHome.position.set(DOOR.x, 0, -0.16); doorHome.add(...doorHalves); groups.outside.add(doorHome);
+  model('factory-door', (m) => {
+    ['door_left', 'door_right'].forEach((name, i) => { const mesh = new THREE.Mesh(oneShape(m.getObjectByName(name)), paint); mesh.position.y = 0.02; mesh.receiveShadow = true; doorHalves[i].add(mesh); });
+    const frame = new THREE.Mesh(oneShape(m, ['door_left', 'door_right']), paint); frame.receiveShadow = true;
+    doorHome.add(frame);
+    m.traverse((part) => { if (part.isMesh && part.material !== paint) { const lamp = new THREE.Mesh(part.geometry.clone().applyMatrix4(part.matrixWorld), orange); doorHome.add(lamp); } });
+  });
+  const doorSolid = solid(DOOR.x - half, DOOR.x + half, 0, DOOR.high, -0.36, 0.04);
 
   // ---------- The hall ----------
   const h = new Builder(), W = HALL.right, N = HALL.top, S = HALL.bottom;
@@ -122,43 +126,50 @@ export function makePlant(scene, terrain, look, sky) {
     for (let k = 0; k < 4; k++) h.box([blink, orange, blue, warm][(i + k) % 4], x + w * 0.2 + k * 0.17, tall * 0.62, z + dp / 2 + 0.08, 0.08, 0.08, 0.04);
   });
   crates(CRATES.filter(([, z]) => z < 0), groups.hall);
+  for (const { x, z, facing } of BOXES) { const [w, d] = facing ? [0.55, 0.95] : [0.95, 0.55]; solid(x - w, x + w, 0, 2.2, z - d, z + d); }
 
   // Belts, with half-built robots on them. The picture on the belt moves.
   const beltMap = draw(64, (ctx, s) => { ctx.fillStyle = '#24272b'; ctx.fillRect(0, 0, s, s); ctx.fillStyle = '#3b4047'; ctx.fillRect(0, 0, s, 7); ctx.fillStyle = '#121416'; ctx.fillRect(0, 7, s, 4); });
+  const frames = [];
   const belts = BELTS.map(([from, to, z], i) => {
     const long = Math.abs(to - from), mid = (from + to) / 2, dir = Math.sign(to - from), map = beltMap.clone();
     map.repeat.set(1, long / 0.8); map.center.set(0.5, 0.5);
-    block(h, dark, mid - long / 2, mid + long / 2, 0.55, BELT.high - 0.04, z - BELT.wide / 2, z + BELT.wide / 2, { floor: true });
+    solid(mid - long / 2, mid + long / 2, 0.55, BELT.high - 0.04, z - BELT.wide / 2, z + BELT.wide / 2, { floor: true });
     solid(mid - long / 2, mid + long / 2, 0, 0.55, z - BELT.wide / 2, z + BELT.wide / 2);
-    for (const s of [-1, 1]) h.box(orangePaint, mid, BELT.high - 0.22, z + s * (BELT.wide / 2 + 0.05), long, 0.2, 0.1);
-    for (let x = mid - long / 2 + 1; x < mid + long / 2; x += 3) for (const s of [-1, 1]) h.box(steel, x, 0, z + s, 0.22, 0.6, 0.22);
+    { const count = Math.round(long / 5.2); for (let k = 0; k < count; k++) frames.push([mid + (k + 0.5 - count / 2) * (long / count), 0, z, [long / count / 4, (BELT.high - 0.015) / 0.8, BELT.wide / 2]]); }
     const top = new THREE.Mesh(new THREE.PlaneGeometry(BELT.wide - 0.1, long).rotateX(-PI / 2).rotateY(PI / 2), new THREE.MeshStandardMaterial({ map, roughness: 0.9 }));
     top.position.set(mid, BELT.high, z); top.receiveShadow = true; groups.hall.add(top);
     if (i > 3) { h.box(dark, from, 0, z, 0.8, 3.9, 4); h.box(stripes, from + dir * 0.42, 3.4, z, 0.1, 0.5, 4); }   // the hole in the wall that robots come out of
     return { from, to, z, dir, long, map, shift: 0, own: i };
   });
-  // The hole itself must stay open
-  const torso = new Builder();
-  torso.box(orangePaint, 0, 0.12, 0, 0.8, 0.66, 0.9); torso.box(dark, 0, 0.02, 0, 0.6, 0.14, 0.7); torso.box(steel, 0, 0.3, 0.55, 0.34, 0.3, 0.32); torso.pipe(steel, [-0.32, 0.1, -0.1], [-0.95, 0.14, 0.35], 0.09, 7); torso.pipe(steel, [0.32, 0.1, -0.1], [1, 0.14, 0.1], 0.09, 7); torso.box(dark, 0, 0.78, -0.2, 0.36, 0.1, 0.3);
-  const kit = new THREE.Group(); torso.finish(kit);
+  model('conveyor', (m) => rows(groups.hall, oneShape(m, ['belt']), frames));
   const spots = belts.slice(0, 4).flatMap((belt) => Array.from({ length: Math.floor(belt.long / 4.3) }, (_, i) => ({ belt, at: i * 4.3 })));
-  const bodies = kit.children.map((part) => { const mesh = new THREE.InstancedMesh(part.geometry, part.material, spots.length); mesh.frustumCulled = false; groups.hall.add(mesh); return mesh; });
-  const placeAt = new THREE.Matrix4(), quarter = new THREE.Matrix4();
+  let bodies = null;
+  model('half-robot', (m) => { bodies = rows(groups.hall, oneShape(m), spots.map(() => [0, 0, 0, [1, 1, 1]])); bodies.frustumCulled = false; });
+  const quarter = new THREE.Matrix4();
   const moveBelts = (dt) => {
     for (const belt of belts) { const go = place.stopped || !lamps.runs(belt.own) || place.dark ? 0 : (lamps.emergency ? BELT.fast : BELT.speed) * dt; belt.shift += go; belt.moves = go; belt.map.offset.y = belt.shift / 0.8 % 1; }
-    spots.forEach(({ belt, at }, i) => { const x = belt.from + belt.dir * ((at + belt.shift) % belt.long); quarter.makeRotationY(i * 1.3).setPosition(x, BELT.high, belt.z); for (const mesh of bodies) mesh.setMatrixAt(i, quarter); });
-    for (const mesh of bodies) mesh.instanceMatrix.needsUpdate = true;
+    if (!bodies) return;
+    spots.forEach(({ belt, at }, i) => { const x = belt.from + belt.dir * ((at + belt.shift) % belt.long); quarter.makeRotationY(i * 1.3).setPosition(x, BELT.high, belt.z); bodies.setMatrixAt(i, quarter); });
+    bodies.instanceMatrix.needsUpdate = true;
   };
   // Robot arms that weld the parts together
-  const spark = glow(7, 5, 2.6), arms = ARMS.map(([x, z], i) => {
-    const base = new THREE.Group(), low = new THREE.Group(), high = new THREE.Group(), a = new Builder(), b1 = new Builder(), c = new Builder();
-    a.add(dark, new THREE.CylinderGeometry(0.55, 0.7, 0.8, 14), 0, 0.4, 0); a.add(yellow, new THREE.CylinderGeometry(0.42, 0.5, 0.6, 14), 0, 1.05, 0); a.finish(base);
-    b1.box(yellow, 0, 0, 0, 0.42, 1.9, 0.42); b1.add(dark, new THREE.CylinderGeometry(0.34, 0.34, 0.6, 12).rotateZ(PI / 2), 0, 0, 0); b1.add(dark, new THREE.CylinderGeometry(0.28, 0.28, 0.56, 12).rotateZ(PI / 2), 0, 1.95, 0); b1.finish(low);
-    c.box(yellow, 0, -0.14, 0.95, 0.3, 0.3, 1.9); c.box(dark, 0, -0.5, 1.9, 0.16, 0.6, 0.16); c.finish(high);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), spark); tip.position.set(0, -0.55, 1.9);
-    high.add(tip); high.position.y = 1.95; low.position.y = 1.3; low.add(high); base.add(low); base.position.set(x, 0, z); groups.hall.add(base);
+  const ARM = 1.15, spark = glow(7, 5, 2.6), arms = ARMS.map(([x, z], i) => {
+    const base = new THREE.Group(), low = new THREE.Group(), high = new THREE.Group(), tip = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), spark);
+    base.position.set(x, 0, z); base.scale.setScalar(ARM);
+    low.position.y = 0.9; high.position.set(0, 2.2, -0.2); tip.position.set(0, -1.32, 1.54);
+    high.add(tip); low.add(high); base.add(low); groups.hall.add(base);
     solid(x - 0.65, x + 0.65, 0, 2.9, z - 0.65, z + 0.65);
     return { base, low, high, tip, own: i * 1.7 };
+  });
+  model('robot-arm', (m) => {
+    const shape = (name, leave) => oneShape(m.getObjectByName(name), leave);
+    const foot = shape('base', ['turret']), turret = shape('turret', ['arm_lower']), lower = shape('arm_lower', ['arm_upper']), upper = shape('arm_upper', ['claw']), claw = shape('claw');
+    rows(groups.hall, foot, ARMS.map(([x, z]) => [x, 0, z, [ARM, ARM, ARM]]));
+    for (const arm of arms) {
+      const add = (geometry, home, x = 0, y = 0, z = 0) => { const mesh = new THREE.Mesh(geometry, paint); mesh.position.set(x, y, z); home.add(mesh); return mesh; };
+      add(turret, arm.base, 0, 0.38); add(lower, arm.low); add(upper, arm.high); arm.claw = add(claw, arm.high, 0, -0.85, 1.54);
+    }
   });
 
   // ---------- Stairs and high walkways ----------
@@ -189,11 +200,16 @@ export function makePlant(scene, terrain, look, sky) {
   // Desks and screens
   const screen = new THREE.MeshBasicMaterial({ map: draw(256, (ctx, s, r) => { ctx.fillStyle = '#04121a'; ctx.fillRect(0, 0, s, s); ctx.strokeStyle = '#4fd0ff'; ctx.lineWidth = 2; for (let i = 0; i < 6; i++) { ctx.strokeRect(20 + r() * 120, 20 + r() * 130, 30 + r() * 80, 20 + r() * 70); } ctx.fillStyle = '#ff9a3d'; for (let i = 0; i < 14; i++) ctx.fillRect(14, 14 + i * 16, 20 + r() * 90, 4); }), color: new THREE.Color(1.7, 1.7, 1.7) });
   screen.glows = true;
+  // Desks in a row, next to each other
+  const desks = [], newDesk = (x, z, w) => { const n = Math.round(w / 1.8); for (let i = 0; i < n; i++) desks.push([x + (i + 0.5 - n / 2) * (w / n), UP, z, [w / n / 1.88, 1, 1]]); solid(x - w / 2, x + w / 2, UP, UP + 1, z - 0.45, z + 0.45); };
   const desk = (x, z, w, turn = 0) => { h.box(dark, x, UP, z, turn ? 0.9 : w, 0.95, turn ? w : 0.9); solid(x - (turn ? 0.45 : w / 2), x + (turn ? 0.45 : w / 2), UP, UP + 1, z - (turn ? w / 2 : 0.45), z + (turn ? w / 2 : 0.45)); };
-  desk(DESK.x, DESK.z, 4.4); desk(-9.6, -75.2, 3.4); desk(9.2, -75.2, 3.4); desk(-6.5, -85.2, 5); desk(6.5, -85.2, 5);
+  desk(-9.6, -75.2, 3.4); desk(9.2, -75.2, 3.4); newDesk(DESK.x, DESK.z, 4.4); newDesk(-6.5, -85.3, 5); newDesk(6.5, -85.3, 5);
   const show = (x, y, z, w, tall, turn) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, tall), screen); m.position.set(x, y, z); m.rotation.y = turn; groups.hall.add(m); h.box(dark, x - Math.sin(turn) * 0.06, y - tall / 2 - 0.05, z - Math.cos(turn) * 0.06, w * Math.abs(Math.cos(turn)) + 0.1, tall + 0.1, w * Math.abs(Math.sin(turn)) + 0.08); };
-  for (const x of [-1.4, 0, 1.4]) show(DESK.x + x, UP + 1.35, DESK.z + 0.1, 1.2, 0.75, 0);
-  for (const x of [-8, -5, 5, 8]) show(x, UP + 1.9, -85.75, 2.6, 1.5, 0);
+  model('control-desk', (m) => {
+    rows(groups.hall, oneShape(m), desks);
+    m.traverse((part) => { if (part.name === 'screen' && part.isMesh) { part.material.map ||= part.material.emissiveMap; rows(groups.hall, part.geometry.clone().applyMatrix4(part.matrixWorld), desks, Object.assign(new THREE.MeshBasicMaterial({ map: part.material.map, color: new THREE.Color(1.6, 1.8, 2) }), { glows: true })); } });
+  });
+  for (const x of [-8, -5, 5, 8]) show(x, UP + 2.4, -85.75, 2.6, 1.5, 0);
   const plug = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.22), glow(5, 1.3, 0.22)); plug.position.set(DESK.x + 1.8, UP + 1.02, DESK.z + 0.2); groups.hall.add(plug);
   // The steel door to the platform
   const back = new THREE.Group(), k = new Builder(); k.box(orangePaint, 0, 0, 0, 3.4, head - UP, 0.2); k.box(stripes, 0, 1, 0, 3.4, 0.5, 0.24); k.finish(back); back.position.set(0, UP, T - 0.15); groups.hall.add(back);
@@ -310,9 +326,10 @@ export function makePlant(scene, terrain, look, sky) {
       const { wren } = place;
       // Standing on a belt carries her along
       if (wren && wren.pos.z < 0 && Math.abs(wren.pos.y - BELT.high + 0.04) < 0.06) for (const belt of belts) if (Math.abs(wren.pos.z - belt.z) < BELT.wide / 2 && Math.abs(wren.pos.x - (belt.from + belt.to) / 2) < belt.long / 2) { const x = wren.pos.x + belt.dir * belt.moves; if (!wren.hits(x, wren.pos.y + 0.01, wren.pos.z)) wren.pos.x = wren.old.x = x; }
-      for (const { base, low: a, high: b, tip, own } of arms) {
+      for (const arm of arms) {
+        const { base, low: a, high: b, tip, own } = arm;
         const s = place.dark || place.stopped ? 0 : 1, at = (a.at = (a.at || own) + dt * s), beat = at % 3.4;
-        base.rotation.y = Math.sin(at * 0.9) * 0.55 + (base.position.z < -40 ? 0 : 0); a.rotation.x = 0.25 + 0.22 * Math.sin(at * 1.8); b.rotation.x = 0.35 + 0.2 * Math.sin(at * 1.8 + 1);
+        base.rotation.y = Math.sin(at * 0.9) * 0.55; a.rotation.x = 0.3 + 0.14 * Math.sin(at * 1.8); b.rotation.x = -0.5 + 0.1 * Math.sin(at * 1.8 + 1); if (arm.claw) arm.claw.rotation.y = Math.sin(at * 2.6) * 1.2;
         tip.visible = !!s && beat < 0.8 && Math.random() < 0.6;
         if (tip.visible && Math.random() < dt * 9) place.on.spark(tip.getWorldPosition(new THREE.Vector3()));
       }
@@ -327,7 +344,7 @@ export function makePlant(scene, terrain, look, sky) {
     },
     update(dt, camera) {
       gate += (gateGoal - gate) * Math.min(1, dt * 2.2); exit += (exitGoal - exit) * Math.min(1, dt * 2.6); open += (openGoal - open) * Math.min(1, dt * 3);
-      doorMesh.position.y = gate * (DOOR.high - 0.15); back.position.y = UP + exit * (ROOM.high + 0.2); lid.rotation.x = open * 1.9;
+      doorHalves.forEach((g, i) => { g.position.x = (i ? 1 : -1) * (1.25 + gate * 2.35); }); back.position.y = UP + exit * (ROOM.high + 0.2); lid.rotation.x = open * 1.9;
       for (const g of [dots, roofDots]) { g.info.time.value += dt; g.info.tall.value = innerHeight * Math.min(2, devicePixelRatio); }
       // Only what can be seen from here is drawn
       const { x, y, z } = camera.position, up = y > top - 12, out = z > -3 || y > 20 && z > -90;

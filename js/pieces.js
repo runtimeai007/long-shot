@@ -88,10 +88,10 @@ export function longCase(scene, b, { dark, orangePaint, blue }, x, y, z) {
 
 // Joins the colors of a model into one shape with painted corners, for each moving part. That is much quicker to draw.
 // Glowing parts stay apart. Returns the model.
-export function melt(model, look) {
+export function melt(model, look, keep = /glow|light/) {
   const owners = new Map();
   model.traverse((part) => {
-    if (!part.isMesh || /glow|light/.test(part.material.name)) return;
+    if (!part.isMesh || keep.test(part.material.name)) return;
     const owner = part.parent.isGroup && part.name.startsWith(part.parent.name + '_') ? part.parent : part;
     if (!owners.has(owner)) owners.set(owner, []);
     owners.get(owner).push(part);
@@ -131,3 +131,25 @@ export function copies(scene, file, spots, look = () => {}, melted = null) {
 }
 export const CRATE_FILE = 'assets/Scifi Crate by Nick Slough - l6YIg14bt6.glb', CRANE_FILE = 'assets/Crane by J-Toastie - gCcpjaxFdv.glb';
 export const crateLook = (m) => { m.roughness = 0.6; m.metalness = 0.2; };
+
+// One melted model, once it has arrived. A model that is missing leaves its place empty.
+export const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.12 });
+export function fetchModel(file, done) {
+  new GLTFLoader().load(file, ({ scene: model }) => { melt(model, paint, /glow|light|coil|lens|lamp|screen/); model.updateMatrixWorld(true); done(model); }, undefined, () => { /* the game works without it */ });
+}
+// A part of a model with everything on it as one shape, without its lights. leave: names of parts to skip
+export function oneShape(part, leave = []) {
+  const shapes = [], back = part.matrixWorld.clone().invert();
+  const collect = (o) => { if (leave.includes(o.name)) return; if (o.isMesh && o.material === paint) shapes.push(o.geometry.clone().applyMatrix4(back.clone().multiply(o.matrixWorld))); o.children.forEach(collect); };
+  collect(part);
+  return mergeGeometries(shapes);
+}
+// Many of one shape. spots: [x, y, z, [size x, y, z], turn]
+export function rows(home, shape, spots, look = paint) {
+  const many = new THREE.InstancedMesh(shape, look, spots.length);
+  spots.forEach(([x, y, z, size, turn = 0], i) => many.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), new THREE.Vector3(...size))));
+  many.receiveShadow = true;                          // indoors nothing throws a shadow of the sun
+  many.computeBoundingSphere();
+  home.add(many);
+  return many;
+}
