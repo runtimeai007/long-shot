@@ -54,7 +54,7 @@ export const ENEMIES = {
     forget: 10,                  // seconds without seeing her until it gives up
     // The lookouts far away. They shoot back once they are awake: one strong, fast bolt at a time.
     sniper: { aimTime: 2.1, bolts: 1, boltSize: 2.5, rest: 2.2, boltSpeed: 190, boltDamage: 45, objectDamage: 1, aimErrorMils: 2.2, lead: [0, 0.8], atOnce: 2 },
-    // The Shield unit: slow, and no bullet gets through its shield from the front. A slit opens while it shoots.
+    // The Shield unit: slow, and no bullet gets through its shield from the front. It lowers the shield while it shoots.
     shield: { hits: 13, aimTime: 1.25, run: 2.3, turn: 1.05, near: 10, boltDamage: 13, bolts: 4 },
   },
   // Robot bikes. On the road they chase the buggy, on foot they charge at Wren like a bull.
