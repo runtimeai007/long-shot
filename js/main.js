@@ -372,7 +372,7 @@ function onSnow(dt) {
   player.rested = rested;
   if (!world.look.snow || !player.onGround || (walked += speed * dt) < (speed > 5 ? 1.75 : speed > 3 ? 1.3 : 0.95)) return;
   walked = 0;
-  sound.snowStep(player.crouching ? 0.16 : speed > 5 ? 0.5 : 0.34);
+  sound.snowStep(player.crouching ? 0.05 : speed > 5 ? 0.16 : 0.11);
 }
 // Dust behind the wheels, and the sounds that follow the buggy, the bikes and the storm
 let puffWait = 0;
