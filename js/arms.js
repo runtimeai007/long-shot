@@ -7,6 +7,7 @@ import { CarbineModel } from './carbine-model.js';
 import { LongbowModel } from './longbow-model.js';
 import { ScatterModel } from './scatter-model.js';
 import { ArcModel } from './arc-model.js';
+import { RailModel } from './rail-model.js';
 import { withMods } from './progress.js';
 
 const AWAY = 0.2, READY = 0.42;                    // seconds until the old gun is gone, and the new one is up
@@ -15,7 +16,7 @@ export class Arms {
   constructor(camera, progress) {
     this.progress = progress;
     this.onSwap = () => {};
-    const MODELS = { surveyor: RifleModel, spark: SidearmModel, carbine: CarbineModel, longbow: LongbowModel, scatter: ScatterModel, arc: ArcModel };
+    const MODELS = { surveyor: RifleModel, spark: SidearmModel, carbine: CarbineModel, longbow: LongbowModel, scatter: ScatterModel, arc: ArcModel, rail: RailModel };
     this.list = Object.fromEntries(Object.entries(MODELS).map(([id, Model]) => [id, { weapon: new Weapon(WEAPONS[id], camera), model: new Model(camera) }]));
     this.carried = Object.keys(this.list);         // on the practice range Wren has them all
     this.held = 'surveyor';
@@ -76,6 +77,7 @@ export class Arms {
       }
       if (swap.time >= READY) this.swap = swap = null;
     }
+    if (swap) this.weapon.charge = 0;                // a shot that was not finished is gone
     this.weapon.update(dt, swap ? { ...actions, fire: false, trigger: false, scope: false, reload: false } : actions, player);
   }
 

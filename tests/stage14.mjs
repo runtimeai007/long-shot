@@ -1,5 +1,5 @@
 // Checks for stage 14: Cold Valley, the camp, the first antenna and Mission 6.
-// node tests/stage14.mjs PART SHOTS, with PART: place, camp, antenna, mission, coming-back
+// node tests/stage14.mjs PART SHOTS, with PART: place, camp, antenna, cannon, far, mission, coming-back
 import { part, page, check, frames, tap, shot, openGame, finish } from './harness.mjs';
 import { addPlayer } from './player.mjs';
 
@@ -75,7 +75,7 @@ if (part === 'camp') {
     return out;
   });
   check('first the tent, then the heater, then the rifle', r.first === 'Put up the tent' && r.second === 'Light the heater' && r.third === 'Rest the rifle on the crates', r);
-  check('things appear one by one', r.empty === 2 && r.tent === 1 && r.all === 0, r);
+  check('things appear one by one', r.empty === 3 && r.tent === 2 && r.all === 1, r)   // the last one is the rail cannon, which comes later;
   check('on the crates the rifle hardly sways', r.on && !r.off && r.rests < r.stands * 0.35, r);
   check('then the antenna is next', r.objective === 1, r);
 }
@@ -120,6 +120,91 @@ if (part === 'antenna') {
   check('then the robots come', d.objective === 2, d);
 }
 
+if (part === 'cannon') {
+  await start(); await lab();
+  const r = await page.evaluate(() => {
+    const { world, player, mission, arms, robots, walkers, bullets } = game, out = {}, { steps } = mission.data, hush = () => game.radio.clear();
+    const look = (x, z, c, up = 0) => { player.place(x, world.groundAt(x, z), z, 0); player.turn = Math.atan2(player.pos.x - c.x, player.pos.z - c.z); player.tilt = Math.atan2(c.y + up - player.pos.y - 1.68, Math.hypot(c.x - player.pos.x, c.z - player.pos.z)); };
+    window.look = look;
+    mission.index = steps.findIndex((s) => s.takes) - 5; mission.next(); out.before = [world.cannon.state, arms.carried.includes('rail')];
+    let t = 0; while (world.cannon.state !== 'falls' && t < 20) { go(0.1); t += 0.1; if (t > 1) hush(); } out.task = mission.step.task;
+    out.fall = 0; while (world.cannon.state === 'falls' && out.fall < 20) { go(0.1); out.fall += 0.1; if (out.fall > 2.9 && out.fall < 3) { look(-3, 9, world.cannon.center, 1); window.half = true; break; } }
+    return out;
+  });
+  await page.evaluate(() => { game.input.playing = true; }); await show('s14-parachute'); await page.evaluate(() => { game.input.playing = false; });
+  const q = await page.evaluate(() => {
+    const { world, player, mission, arms, robots, walkers, bullets } = game, out = {}, hush = () => game.radio.clear();
+    let t = 0; while (world.cannon.state === 'falls' && t < 20) { go(0.1); t += 0.1; } out.fall = t; out.solid = player.hits(6.5, world.groundAt(6.5, 1.5) + 0.3, 1.5, 1.4);
+    look(4.6, 3, world.cannon.center); hush(); go(1.3, { use: true }); hush(); go(1.2); out.took = [world.cannon.state, arms.held, arms.carried.join()];
+    hush(); go(0.3); out.task = mission.step.task;
+    mission.update = () => {}; game.vitals.hit = () => {};
+    const { weapon } = arms.list.rail, hit = [], { onRobotHit } = bullets, { onMiss } = bullets; let missed = 0; bullets.onRobotHit = (q) => { hit.push([q.area, !!q.broke, q.count || 0]); onRobotHit(q); }; bullets.onMiss = (q) => { missed++; out.faded = q.faded; onMiss(q); };
+    // Letting go too early does nothing. Full, it fires when the trigger is let go, and not before.
+    player.turn = 2.6; player.tilt = 0.5; const shots = mission.score.shots;
+    go(0.6, { trigger: true }); go(0.5); out.early = [mission.score.shots - shots, weapon.charge];
+    go(2, { trigger: true }); out.full = [mission.score.shots - shots, weapon.charge]; go(0.05); out.fired = [mission.score.shots - shots, weapon.charge]; go(1.5);
+    // Changing the gun while it fills does not fire it
+    go(1.4, { trigger: true }); go(1 / 60, { trigger: true, swap: 1 }); go(1); out.swapped = [mission.score.shots - shots, arms.held]; arms.take('rail'); go(1);
+    // Three Shield units in a row, shields up: one shot breaks them all. The Longbow does nothing.
+    const volley = (gun) => {
+      walkers.empty(); const list = [8, 4, 0].map((z) => { walkers.add({ shield: true, walk: [[-1, z]], look: 0, wait: 1e9 }); return walkers.list.at(-1); });
+      for (const w of list) Object.defineProperty(w, 'open', { get: () => false });
+      player.place(9, world.groundAt(9, 8), 8, 0); go(0.1); hit.length = 0;
+      const from = list[0].center.clone(), dir = list[2].center.clone().sub(from).normalize(); bullets.fire(from.addScaledVector(dir, -5), dir, arms.list[gun].weapon.data, null); go(0.3);
+      const made = hit.slice(); hit.left = list.filter((w) => !w.dead).length; walkers.empty(); return made;
+    };
+    out.row = volley('rail'); out.left = hit.left; out.longbow = volley('longbow');
+    out.both = [bullets.beams.length, missed];
+    // On the steel antenna the Longbow only goes ping
+    const spot = world.towers[1].weak[0]; hit.length = 0; world.reset({ camp: 2, fallen: 1, cannon: 'taken' }); go(0.1); out.asleep = world.locks.map((l) => +!!l.asleep).join('');
+    const V = spot.center.constructor, from = spot.center.clone().add(new V(0, 0, 30)), past = spot.center.clone().add(new V(0, 0, -1)); out.areas = [robots.hit(from, past)?.area, robots.hit(from, past, new Set())?.area];
+    out.ping = spot.takeHit('steel'); out.dead = spot.dead;
+    return out;
+  });
+  check('nothing hangs in the sky before its turn', r.before[0] === 'none' && !r.before[1] && r.task === 'Look up!', r);
+  check('it floats down in 5 to 10 seconds, and stands in the way after that', r.fall + q.fall > 5 && r.fall + q.fall < 10 && q.solid, [r.fall, q.fall, q.solid]);
+  check('Wren takes it, and the steel antenna is next', q.took[0] === 'taken' && q.took[1] === 'rail' && q.took[2].endsWith('rail') && q.task === 'Break the steel antenna', q);
+  check('letting go too early does nothing', q.early[0] === 0 && q.early[1] === 0, q.early);
+  check('full, it waits until the trigger is let go', q.full[0] === 0 && q.full[1] === 1 && q.fired[0] === 1 && q.fired[1] === 0, q);
+  check('changing the gun does not fire it', q.swapped[0] === 1 && q.swapped[1] !== 'rail', q.swapped);
+  check('one shot breaks three Shield units in a row', q.row.length === 3 && q.row.every(([, broke], i) => broke) && q.row[2][2] === 3 && q.left === 0, [q.row, q.left]);
+  check('the Longbow stops at the first shield', q.longbow.length === 1 && q.longbow[0][0] === 'shield' && !q.longbow[0][1], q.longbow);
+  check('only the next antenna can be hit', q.asleep === '111000111' , q.asleep);
+  check('its steel stops bullets, but not the cannon', q.areas.join() === 'steel,body' && !q.ping && !q.dead, q);
+}
+
+if (part === 'far') {
+  await start(); await lab();
+  const r = await page.evaluate(() => {
+    const { world, player, mission, arms, robots, walkers, wind } = game, out = {}, { steps } = mission.data; game.vitals.hit = () => {};
+    for (const [n, gun, speed] of [[1, 'rail', 1500], [2, 'longbow', 1000]]) {
+      arms.carried = ['longbow', 'carbine', 'surveyor', 'rail'];
+      mission.index = steps.findIndex((s) => s.locks?.[0] === `antenna${n + 1}`) - 1; while (!steps[mission.index].checkpoint) mission.index--; mission.index--; mission.saved = null; mission.next(); arms.carried = ['longbow', 'carbine', 'surveyor', 'rail']; arms.held = gun; for (let i = 0; i < 8 && !mission.step.locks; i++) { game.radio.clear(); go(0.1); }
+      const { weapon } = arms, tower = world.towers[n], tries = []; let drift = 0; out['task' + n] = mission.step.task;
+      for (const w of tower.weak) {
+        for (let k = 0; k < 6 && !w.dead; k++) {
+          player.place(0, world.groundAt(0, -12.2), -12.2, 0); weapon.ammo = weapon.data.magazine; weapon.job = null; weapon.zero = n === 1 ? 850 : 1200;
+          go(1.5, { scope: true, trigger: gun === 'rail' });
+          const was = w.center.clone(); go(0.1, { scope: true, trigger: gun === 'rail' });
+          const eye = game.camera.position, far = eye.distanceTo(w.center), { drag } = weapon.data, flight = (Math.exp(drag * far) - 1) / (drag * speed), late = flight - far / speed;
+          const aim = w.center.clone().addScaledVector(w.center.clone().sub(was).multiplyScalar(10), flight); aim.x -= wind.x * late; aim.z -= wind.z * late; drift = Math.max(drift, Math.abs(wind.x * late));
+          player.turn = Math.atan2(eye.x - aim.x, eye.z - aim.z) + weapon.offset.side; player.tilt = Math.atan2(aim.y - eye.y, Math.hypot(aim.x - eye.x, aim.z - eye.z)) - weapon.offset.up;
+          player.placeCamera(0, weapon.offset); weapon.charge = 0; weapon.fire(); go(1.9, { scope: true }); robots.drones.clear(); walkers.empty(); game.radio.clear(); tries.push(w.dead);
+        }
+      }
+      out[n] = { tries, state: tower.state, drift, longest: Math.round(mission.score.longest), wasted: mission.score.wasted };
+      if (n === 1) { const at = world.towers[2].weak[0].center; out.reach = Math.round(game.camera.position.distanceTo(at)); }
+      let t = 0; while (tower.state !== 'lies' && t < 15) { go(0.1); t += 0.1; } out[n].fell = tower.state;
+      if (n === 2) { go(4); game.radio.clear(); go(2); out.end = game.ui.screen; }
+    }
+    return out;
+  });
+  console.log('      ', JSON.stringify(r));
+  check('the steel antenna can be hit with the cannon', r[1].tries.filter(Boolean).length === 3 && r[1].fell === 'lies', r[1]);
+  check('the last one can be hit with the Longbow', r[2].tries.filter(Boolean).length === 3 && r[2].fell === 'lies', r[2]);
+  check('from about 1,200 meters', r[2].longest > 1170, r[2].longest);
+}
+
 if (part === 'mission') {
   await start();
   const r = await page.evaluate(async () => {
@@ -147,9 +232,9 @@ if (part === 'mission') {
   await frames(3); await shot('s14-end');
   check('it can be played up to the attack', r.at === 'Hold the camp', r.first);
   check('trying again starts the attack over', r.again[0] <= 2 && r.again[1] === 'lies' && r.again[2] === 'Hold the camp' || r.again[1] === 'lies' && r.again[2] === '', r.again);
-  check('every walker finds its way to the camp', r.come.length === 2 && r.come.every((half) => half.length >= 6 && half.every((far) => far < 45)), r.come);
+  check('every walker finds its way to the camp', r.come.length === 4 && r.come.every((half) => half.length >= 5 && half.every((far) => far < 45)), r.come);
   check('the mission can be finished', r.stamp === 'Complete' && r.saved.done, r.end);
-  check('the bonus star needs a Longbow that never misses', r.star[0] && !r.star[1], r.star);
+  check('the bonus star needs no misses on the last antenna', r.star[0] && !r.star[1], r.star);
   console.log('      ', JSON.stringify(r.end.score));
 }
 

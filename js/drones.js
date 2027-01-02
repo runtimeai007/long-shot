@@ -297,9 +297,10 @@ export class Drones {
     this.wrecks.update(dt);
   }
 
-  hit(a, b) {
+  hit(a, b, through) {
     let best = null;
     for (const drone of this.list) {
+      if (through?.has(drone)) continue;
       const hit = drone.crossing(a, b);
       if (hit && (!best || hit.part < best.part)) best = { ...hit, target: drone };
     }

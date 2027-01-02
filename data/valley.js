@@ -11,21 +11,23 @@ export const CAMP = { x: 0, z: 2 };
 // Things of the camp. They appear one after the other while Wren sets it up.
 export const TENT = { x: -7.5, z: 4.5, turn: 0.9 };
 export const HEATER = { x: -3.6, z: 2.4 };
+// Where the rail cannon lands. It comes down on a parachute from this high, this many meters each second.
+export const CANNON = { x: 6.5, z: 1.5, turn: -0.5, size: 0.62, from: 62, falls: 8.5 };
 // The crates at the edge. Behind them the rifle can rest: hardly any sway.
 export const REST = { x: 0, z: -13.4, wide: 3.7 };
 export const REST_REACH = 2.3;                        // how close Wren has to be
 export const REST_SWAY = 0.22;                        // share of the sway that is left
 
-// The three antennas: [x, z, height of the ground, which way it falls]. From the crates they are about 500, 850 and 1,200 meters away.
+// The three antennas: [x, z, height of the ground, which way it falls, how big its weak spots are]. steel: plates lie over them. From the crates they are about 500, 850 and 1,200 meters away.
 export const TOWER_SIZE = 2.5;                        // the model is 14 meters high, which is too small to see from here
 export const TOWERS = [
-  { x: -82, z: -500, y: 9, falls: 1.25 },
-  { x: 214, z: -826, y: 26, falls: -1.4 },
-  { x: -58, z: -1210, y: 52, falls: 1.2 },
+  { x: -82, z: -500, y: 9, falls: 1.25, size: 0.85 },
+  { x: 214, z: -826, y: 26, falls: -1.4, size: 1, steel: true },
+  { x: -58, z: -1210, y: 52, falls: 1.2, size: 1.25 },
 ];
+// size is how far from its middle a bullet still counts, in meters.
 // The weak spots of an antenna, in meters of the model. The last one sits on the dish and swings with it.
 export const WEAK = [{ at: [0, 2.2, 1.55] }, { at: [-1.35, 6.4, 0.75] }, { at: [0, 0.1, 2.35], dish: true }];
-export const WEAK_SIZE = 0.85;                        // how far from its middle a bullet still counts
 
 // Frozen lakes: [x, z, half as wide, half as deep]. The ice lies at height 0.
 export const LAKES = [[74, -318, 92, 54], [-170, -330, 60, 78], [40, -668, 120, 70], [-210, -860, 90, 110], [110, -1030, 80, 60]];

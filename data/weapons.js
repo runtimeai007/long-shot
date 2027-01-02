@@ -175,4 +175,29 @@ export const WEAPONS = {
     glow: [2.2, 4.8, 11],
     scouts: { count: 3, away: [14, 36] },
   },
+  rail: {
+    name: 'Rail cannon',
+    note: 'It throws steel with magnets. Steel, shields, robots: it goes through all of them.',
+    round: 'pulse',
+    magazine: 1,
+    endless: true,               // it never runs out. Its price is the time it needs
+    hold: 1.25,                  // seconds with the trigger held until it is full. Letting go fires it
+    through: true,               // goes through robots, their shields and steel plates
+    power: 20,
+    looksThrough: true,
+    moves: {},
+    fireGap: 0.9,
+    muzzleSpeed: 1500,
+    drag: 0.0003,
+    life: 0.72,                  // burns out after about 930 meters, so the Longbow stays the best for the very far shots
+    zooms: [4, 8, 14, 22],
+    zero: { start: 200, min: 100, max: 900, step: 50 },
+    scopeTime: 0.34,
+    swayMils: 1.7,
+    breathTime: 5,
+    recoil: { scopedMils: 30, hipMils: 70, sideMils: 6 },
+    hipSpreadMils: 12,
+    rumble: { strong: 1, weak: 1, ms: 420 },
+    glow: [0.5, 3.4, 5.2],
+  },
 };

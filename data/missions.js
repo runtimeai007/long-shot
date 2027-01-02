@@ -73,7 +73,7 @@ import { BRIDGE_VIEW, CLIFF, CRATE, LAST_STOP, START, WINCH } from './canyon.js'
 import { CAMP, CASE, LEDGE, PANEL, PLUG, POSTS } from './mountain.js';
 import { BOTTOM, CASE as CASE_ARC, DESK, HILL, POSTS as LEDGES, UP, UPSTAIRS, WHOLE } from './plant.js';
 import { CORNER, FROM_EDGE, FROM_LIFT, spotAt, TOWER } from './roof.js';
-import { CAMP as SNOW_CAMP, HEATER, START as SNOW_START, TENT } from './valley.js';
+import { CAMP as SNOW_CAMP, CANNON, HEATER, START as SNOW_START, TENT } from './valley.js';
 import { CASE as SCATTER, PARK, PUMPS, RACE, STEP_OUT } from './mine.js';
 
 const line = { ...FIRING_LINE, turn: -Math.PI / 2 };
@@ -99,6 +99,9 @@ const OVER_SNOW = {
   middle: [[14, -236], [-32, -168], [22, -98], [3, -36]], behind: [[56, 84], [44, 64], [22, 45], [9, 22]], woods: [[-62, 66], [-34, 40], [-14, 20]],
 };
 const COMES = (way, beside = 0, more = {}) => { const [[x, z], ...route] = OVER_SNOW[way].map(([px, pz]) => [px + beside, pz + Math.abs(beside) * 0.6]); return { hunts: true, walk: [[x, z]], route, ...more }; };
+// Shield units are slow, so they march fast until they are close
+const SHIELDS = (way, beside = 0, more = {}) => COMES(way, beside, { shield: true, march: 1.75, ...more });
+const LAST_WIND = { easy: 0.7, normal: 1.15, hard: 1.5 };      // at the last antenna
 const SNOW_SCOUT = (x, z, more = {}) => ({ from: [x * 6, 40, z * 6], around: [x, 9, z], roam: [9, 3, 7], armed: true, base: 36, ...more });
 
 // The next mission on the list, which is not made yet.
@@ -725,8 +728,8 @@ export const MISSIONS = [{
   number: 6,
   title: 'Cold Signal',
   briefing: 'The plans show it: the Foreman talks to his robots through three antennas, in a valley full of snow. No antennas, no orders. Dress warm!',
-  objectives: ['Set up camp', 'Drop the antenna', 'Hold the camp'],
-  bonus: 'Longbow never misses the antenna',
+  objectives: ['Set up camp', 'Drop the antenna', 'Hold the camp', 'Drop the steel one', 'Drop the last one'],
+  bonus: 'No misses on the last antenna',
   star: 'wasted',
   place: 'valley',
   intro: { place: 'Cold Valley', note: 'Far up north', say: [
@@ -734,7 +737,9 @@ export const MISSIONS = [{
     ['Pip', 'So if they fall over, the robots go... huh?']],
     shots: [{ from: [-150, 46, -250], to: [-60, 52, -300], at: [-82, 24, -500], then: [60, 20, -800] },
       { from: [74, 9, 108], to: [62, 4, 95], at: [22, 3, 46], then: [30, 3, 52], share: 0.8 }] },
-  ending: 'One antenna lies in the snow, two are left. Next stop: the second one, and it is much farther away. (Coming soon!)',
+  gives: 'rail',
+  grown: { from: 23, at: 22 },   // an update added the other two antennas after that spot. Checkpoints before it are still good
+  ending: 'All three antennas lie in the snow. The robots hear nothing any more. But the mountain heard it all. Next stop: down, and fast! (Coming soon!)',
   guns: ['longbow', 'carbine', 'surveyor'],
   wind: 0.75,
   steps: [
@@ -773,8 +778,46 @@ export const MISSIONS = [{
       { at: 20, say: [['Foreman', 'She is only one human. Send more.']], guards: [COMES('left'), COMES('right'), COMES('left', -8, { not: 'easy' }), COMES('right', 8, { only: 'hard' })] },
       { at: 34, guards: [COMES('woods'), COMES('behind', 0, { not: 'easy' })], scouts: [SNOW_SCOUT(-16, 4, { not: 'easy' }), SNOW_SCOUT(16, 6, { only: 'hard' }), SNOW_SCOUT(0, 18, { only: 'hard' })] }] },
     { calm: true },
-    { say: [['Juno', 'Quiet. All quiet! And your tent is still standing. That is a very good tent.'],
-            ['Pip', 'Two more antennas! I can see one from here. It is tiny.'],
-            ['Juno', 'It is not tiny, Pip. It is far away.']], wait: true },
+    { say: [['Juno', 'Quiet. All quiet! And your tent is still standing. That is a very good tent.']], wait: true },
+
+    { objective: 3 },
+    { checkpoint: true, loud: true, at: { x: 2, z: -4, turn: -2.4 }, set: { camp: 2, fallen: 1 } },
+    { say: [['Juno', 'The next one has steel over its hearts. Bullets just go ping. So Pip and I built you something.']], wait: true },
+    { say: [['Pip', 'Look up! Look up!']] },
+    { drops: true, task: 'Look up!', pad: 'A present, by parachute', keys: 'A present, by parachute' },
+    { use: { x: CANNON.x, z: CANNON.z }, within: 2.9, seconds: 0.9, takes: true, sign: 'Rail cannon', busy: 'Picking it up', task: 'Take the rail cannon', pad: 'Hold [X] at the sign', keys: 'Hold [E] at the sign' },
+    { give: 'rail' },
+    { say: [['Juno', 'Hold the trigger until the ring is full. Then let go. It goes through steel, and through their shields.']] },
+    { checkpoint: true, loud: true, at: { x: 0, z: -12.2, turn: -0.26 }, set: { camp: 2, fallen: 1, cannon: 'taken' } },
+    { locks: ['antenna2'], task: 'Break the steel antenna', pad: 'Set zero to 850. Hold [RT], then let go', keys: 'Set zero to 850. Hold left mouse, then let go', waves: [
+      { left: 2, scouts: [SNOW_SCOUT(14, -24), SNOW_SCOUT(-12, -26, { not: 'easy' })] },
+      { left: 1, say: [['Foreman', 'That gun was mine. She built it from MY parts.']], guards: [SHIELDS('middle')], scouts: [SNOW_SCOUT(-16, -20, { not: 'easy' }), SNOW_SCOUT(2, -30, { only: 'hard' })] }] },
+    { falls: 1, wait: 3 },
+    { say: [['Pip', 'It fell on a tree! Sorry, tree.'], ['Juno', 'Shield units, lots of them! Your bullets stop at the shields. The cannon does not.']] },
+    { checkpoint: true, loud: true, at: { x: 0, z: -9.5, turn: 0 }, set: { camp: 2, fallen: 2, cannon: 'taken' } },
+    { hold: true, task: 'Hold the camp', pad: 'Rail cannon: right through the shields', keys: 'Rail cannon: right through the shields', waves: [
+      { at: 1, guards: [SHIELDS('middle'), SHIELDS('middle', 8), SHIELDS('left', 0, { not: 'easy' })] },
+      { at: 12, scouts: [SNOW_SCOUT(-14, -20), SNOW_SCOUT(13, -22, { not: 'easy' })] },
+      { at: 18, guards: [SHIELDS('right'), COMES('right', 7), COMES('right', -7, { only: 'hard' })] },
+      { at: 30, guards: [SHIELDS('left', 7, { not: 'easy' })], scouts: [SNOW_SCOUT(0, -24, { only: 'hard' })] }] },
+    { say: [['Juno', 'More of them, from the woods behind you!']] },
+    { checkpoint: true, loud: true, at: { x: 0, z: -4, turn: 2.9 }, set: { camp: 2, fallen: 2, cannon: 'taken' } },
+    { hold: true, task: 'Hold the camp', pad: 'Rail cannon: right through the shields', keys: 'Rail cannon: right through the shields', waves: [
+      { at: 1, guards: [SHIELDS('behind'), COMES('woods'), COMES('behind', 5, { not: 'easy' })] },
+      { at: 14, guards: [SHIELDS('left'), SHIELDS('right', 0, { not: 'easy' })] },
+      { at: 24, guards: [SHIELDS('middle'), SHIELDS('middle', -6, { only: 'hard' })], scouts: [SNOW_SCOUT(0, -24, { not: 'easy' }), SNOW_SCOUT(17, 8, { only: 'hard' })] }] },
+
+    { objective: 4 },
+    { checkpoint: true, loud: true, at: { x: 0, z: -12.2, turn: 0.05 }, set: { camp: 2, fallen: 2, cannon: 'taken' }, wind: LAST_WIND, across: true },
+    { say: [['Juno', 'The last one: twelve hundred meters. The cannon does not reach it, so take the Longbow.'],
+            ['Juno', 'And there is wind now, from the side. Look at the arrow, and aim a little against it.']] },
+    { locks: ['antenna3'], counts: true, task: 'Break the last antenna', pad: 'Longbow, zero 1200. Aim against the wind', keys: 'Longbow, zero 1200. Aim against the wind', waves: [
+      { left: 2, scouts: [SNOW_SCOUT(-13, -24), SNOW_SCOUT(14, -24, { only: 'hard' })] },
+      { left: 1, say: [['Foreman', 'Stop. Marksman, STOP. You do not know what you are doing.']], scouts: [SNOW_SCOUT(13, -22), SNOW_SCOUT(-15, -16, { not: 'easy' })], guards: [SHIELDS('middle', 0, { not: 'easy' })] }] },
+    { falls: 2, wait: 3 },
+    { calm: true },
+    { say: [['Pip', 'We did it! No more signal! They all just... stopped.'],
+            ['Juno', 'Three out of three. Wren, that was twelve hundred meters. I will tell everybody.'],
+            ['Pip', 'Uh, Juno? Why is the mountain growling?']], wait: true },
   ],
 }];

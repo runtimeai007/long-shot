@@ -146,6 +146,7 @@ const onOutpost = () => world.name === 'outpost';
 // How each gun sounds when it fires
 const GUN_SOUNDS = {
   surveyor: () => (quiet() ? sound.muffled() : sound.shot()), longbow: () => sound.thunder(), spark: () => sound.pistol(), carbine: (weapon) => sound.pulse(weapon.heat), scatter: () => sound.boom(), arc: () => sound.arc(),
+  rail: () => sound.rail(),
 };
 const quiet = () => !!mission?.data.quiet;              // Juno muffled the Surveyor
 const puff = new Vector3();
@@ -166,6 +167,7 @@ for (const [id, { weapon, model }] of Object.entries(arms.list)) {
     sound.handle(step, id);
     model.step(step);
     if (step === 'charged') sound.charged();
+    if (step === 'full') { sound.railFull(); rumble.play(0.25, 0.6, 90); }
     if (['magIn', 'boltDown', 'shellIn', 'chargeFront', 'pumpFront'].includes(step)) rumble.play(0.12, 0.3, 45);
     if (step === 'pumpBack') rumble.play(0.25, 0.2, 60);
     if (step === 'ventOpen') sound.steam();
@@ -207,7 +209,8 @@ bullets.onRobotHit = (report) => {
     effects.sparks(target.center, distance); rumble.play(0.2, 0.4, 90);
     if (target.kind === 'lock' && target.radius < 0.6) sound.glass(distance, pan); else sound.clunk(distance, pan);
     stealth.noise(target.center, 'lamp', 0.5);
-  } else if (target.kind === 'lock') { effects.burst(target.center, distance); sound.clunk(distance, pan); sound.clank(distance, pan); rumble.play(0.5, 0.5, 180); }
+  } else if (report.area === 'steel') { sound.clank(distance, pan); sound.clunk(distance, pan); rumble.play(0.2, 0.4, 90); }
+  else if (target.kind === 'lock') { effects.burst(target.center, distance); sound.clunk(distance, pan); sound.clank(distance, pan); rumble.play(0.5, 0.5, 180); }
   else if (broke && (target.isRoller || target.isMine)) { /* the blast below takes care of it */ }
   else if (broke) { effects.burst(target.center, distance); sound.burst(distance, pan); rumble.play(0.45, 0.6, 160); }
   else if (first) { sound.clank(distance, pan); rumble.play(0.1, 0.4, 70); }
@@ -226,7 +229,8 @@ bullets.onMiss = (report) => {
     sound.dirt(report.distance, panOf(report.point));
     stealth.impact(report.point);
   }
-  if (!drive.active && !arms.weapon.data.scouts) hud.miss(report);   // the fast guns miss too often to explain each one
+  if (report.faded) hud.toast('Too far. The cannon reaches 900 m', false);
+  else if (!drive.active && !arms.weapon.data.scouts) hud.miss(report);   // the fast guns miss too often to explain each one
 };
 
 drones.on.chirp = (drone) => sound.chirp(farFrom(drone.center), panOf(drone.center));
@@ -355,6 +359,7 @@ function wireValley() {
   sound.loadSteps();
   Object.assign(world.on, {
     camp: () => { world.sun.shadow.needsUpdate = true; },
+    thud: (at) => { effects.avalanche(at, 1.6); sound.clunk(farFrom(at), panOf(at)); sound.dirt(farFrom(at), panOf(at)); shaking = Math.max(shaking, 0.25); rumble.play(0.5, 0.3, 200); },
     hurt: (at) => { const far = farFrom(at); effects.blast(at, far, false); sound.blast(far, panOf(at), false); },
     topples: (at) => sound.topple(farFrom(at), panOf(at)),
     lands(points) {
@@ -364,6 +369,14 @@ function wireValley() {
       shaking = Math.max(shaking, 0.9); rumble.play(0.7, 0.4, 700);
     },
   });
+}
+// The rail cannon hums and shakes more and more while it fills
+let buzzed = 0;
+function humming(dt, { charge = 0 }) {
+  sound.railHum(charge);
+  if (!charge || (buzzed -= dt) > 0) return;
+  buzzed = 0.09;
+  rumble.play(0.05 + charge * 0.15, 0.08 + charge * 0.3, 100);
 }
 let walked = 0, restTold = 0;
 function onSnow(dt) {
@@ -781,6 +794,7 @@ function tick(dt, actions) {
   bullets.fadeTrails(dt);
   shaking = Math.max(0, shaking - dt);
   const weapon = held();
+  humming(dt, weapon);
   measure(dt);
   if (!driving) steam(dt);
   hud.update(dt, { weapon, wind, player, range });

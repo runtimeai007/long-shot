@@ -23,6 +23,7 @@ export class Weapon {
     this.unrest = 1;              // eases between standing, crouching and moving
     this.clock = 0;
     this.heat = 0;                // 1 is too hot to fire
+    this.charge = 0;              // the rail cannon: 1 is full, and ready to fire
     this.rested = 0;              // seconds since the last shot
     this.beat = 0;
     this.job = null;              // working the bolt or reloading: { kind, move, time, total, steps, full }
@@ -42,7 +43,7 @@ export class Weapon {
   // Ready to go, with nothing left over from before.
   reset(zero = this.data.zero.start, zoomStep = 0) {
     this.refill();
-    Object.assign(this, { zero, zoomStep: Math.min(zoomStep, this.data.zooms.length - 1), job: null, raise: 0, breath: 1, winded: false, heat: 0, gain: 0 });
+    Object.assign(this, { zero, zoomStep: Math.min(zoomStep, this.data.zooms.length - 1), job: null, raise: 0, breath: 1, winded: false, heat: 0, gain: 0, charge: 0 });
     Object.assign(this.kick, { up: 0, side: 0, upSpeed: 0, sideSpeed: 0 });
   }
 
@@ -85,10 +86,22 @@ export class Weapon {
     if (data.charge && this.ammo < data.magazine && (this.gain = (this.gain || 0) + dt) >= data.charge) { this.gain = 0; this.ammo++; this.on.step('charged'); }
     if (actions.reload && !data.charge && !this.job && this.ammo < data.magazine) this.startReload();
     if (actions.fire && this.ammo > 0 && this.job?.kind === 'reload') this.enough = true;   // stop filling up, and shoot
-    if ((data.auto ? actions.trigger || actions.fire : actions.fire) && !this.job) {
+    if (data.hold) this.fill(dt, actions.trigger || actions.fire);
+    else if ((data.auto ? actions.trigger || actions.fire : actions.fire) && !this.job) {
       if (this.ammo > 0) this.fire(); else this.startReload();
     }
     this.settleKick(dt);
+  }
+
+  // The rail cannon: fills while the trigger is held, and fires when it is let go. Let go too early, and nothing happens.
+  fill(dt, held) {
+    if (this.job) { this.charge = 0; return; }
+    if (held) {
+      const was = this.charge;
+      this.charge = Math.min(1, was + dt / this.data.hold);
+      if (this.charge === 1 && was < 1) this.on.step('full');
+    } else if (this.charge === 1) { this.charge = 0; this.fire(); }
+    else this.charge = Math.max(0, this.charge - dt * 3);
   }
 
   start(kind, move) {
@@ -188,6 +201,7 @@ export class Weapon {
 
   startReload() {
     const { moves } = this.data;
+    if (this.data.hold) return;
     if (this.spare <= 0 || this.data.charge) { this.on.dry(); this.job = { kind: 'pause', move: '', time: 0, total: 0.4, steps: {}, done: new Set() }; return; }
     this.wasEmpty = this.ammo === 0;
     this.enough = false;

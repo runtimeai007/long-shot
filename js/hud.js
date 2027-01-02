@@ -93,16 +93,22 @@ export class Hud {
       bar.style.transform = `scaleX(${weapon.breath.toFixed(3)})`;
       bar.classList.toggle('winded', weapon.winded);
     }
+    // The rail cannon: a ring around the aim closes while it fills
+    const ring = $('charge'), { hold } = weapon.data;
+    ring.style.visibility = hold && weapon.charge > 0 ? 'visible' : 'hidden';
+    if (hold) { ring.style.setProperty('--full', weapon.charge.toFixed(3)); ring.classList.toggle('full', weapon.charge === 1); }
     this.timer -= dt;
     $('toast').classList.toggle('gone', this.timer <= 0);
   }
 
   // quick: from a gun that fires so fast that only a mark is shown until something breaks
-  robotHit({ area, broke, distance, weak, target, quick }) {
+  robotHit({ area, broke, distance, weak, target, quick, count }) {
     this.mark(broke);
     if (quick && !broke && !target.big) return;
     const far = `${Math.round(distance)} m`;
-    if (area === 'shield') this.toast('Shield! Get behind it', false);
+    if (count > 1) this.toast(`${count} with one shot!`, true);
+    else if (area === 'steel') this.toast('Steel plate! Use the rail cannon', false);
+    else if (area === 'shield') this.toast('Shield! Get behind it', false);
     else if (target.isWalker) this.toast(area === 'pack' && !broke ? 'One battery down!' : broke ? (area === 'pack' ? `Batteries out! ${far}` : `${target.label} down! ${far}`) : weak ? 'Too far. Get closer!' : area === 'eye' ? 'Good! The eye hurts it' : 'Armor! Go for the back or the eye', broke || area !== 'body');
     else if (target.kind === 'lock') this.toast(`${target.label || 'Lock'} ${target.label ? target.done || 'open' : 'off'}! ${far}`, true);
     else if (target.isMine) this.toast('Mine gone!', true);

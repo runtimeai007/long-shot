@@ -80,7 +80,7 @@ export const ENEMIES = {
 };
 
 // How far away a sound is heard, in meters. Crouching makes no sound at all.
-export const NOISE = { walk: 5, sprint: 15, carbine: 70, spark: 60, scatter: 80, longbow: 170, arc: 34, lamp: 13, surveyor: 120, quiet: 9, hit: 8, crash: 15 };
+export const NOISE = { walk: 5, sprint: 15, carbine: 70, spark: 60, scatter: 80, longbow: 170, rail: 190, arc: 34, lamp: 13, surveyor: 120, quiet: 9, hit: 8, crash: 15 };
 
 // What each level changes. Everything not listed stays as written above and below.
 export const LEVELS = {

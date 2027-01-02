@@ -79,6 +79,12 @@ export const SLOTS = {
     { id: 'wood', label: 'Wood', mods: WOOD },
     { id: 'metal', label: 'Metal', mods: METAL },
   ],
+  rail: [
+    { id: 'glow', label: 'Glow', mods: [{ id: 'ice', label: 'Ice', note: 'Cold light. The rings are not cold at all.', glow: [0.5, 3.4, 5.2] }, ...GLOW] },
+    { id: 'wrap', label: 'Wraps', mods: CLOTH },
+    { id: 'wood', label: 'Wood', mods: WOOD },
+    { id: 'metal', label: 'Metal', mods: METAL },
+  ],
 };
 
 export const findMod = (weapon, slot, id) => SLOTS[weapon]?.find?.((s) => s.id === slot)?.mods.find((m) => m.id === id);

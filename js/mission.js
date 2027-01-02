@@ -21,12 +21,13 @@ export class Mission {
     this.index = -1;
     this.health = 100;                               // of the thing Wren protects
     game.wind.strength = data.wind;
+    game.wind.across = false;
     game.world.reset();
     this.next();
   }
 
   // Mission 4 has a calmer wind on Easy. The older missions keep theirs.
-  windOf(strength) { return this.data.spare ? strength * (LEVELS[this.game.level].wind ?? 1) : strength; }
+  windOf(strength) { return typeof strength === 'object' ? strength[this.game.level] : this.data.spare ? strength * (LEVELS[this.game.level].wind ?? 1) : strength; }
   get step() { return this.data.steps[this.index]; }
   get usable() { return !!this.step?.use && this.near(this.step) || !!this.box; }
   // The ammo box beside Wren, when her guns do not have endless rounds
@@ -70,6 +71,8 @@ export class Mission {
     if (step.jump) this.on.jump(step.jump);
     if (step.storm) game.world.storm.set(step.storm);
     if (step.wind !== undefined) game.wind.strength = this.windOf(step.wind);
+    if (step.across !== undefined) game.wind.across = step.across;
+    if (step.drops) game.world.setCannon('falls');
     if (step.pump !== undefined) game.world.usePump(step.pump);
     if (step.card) this.on.card(...step.card);
     if (step.park) game.world.buggy.parking = {};
@@ -149,6 +152,7 @@ export class Mission {
     game.arms.reset(saved.zero, saved.zoomStep);
     game.arms.carry({ ...this.data.spare, ...saved.spare });
     game.wind.strength = this.windOf(this.data.steps[saved.index].wind ?? this.data.wind);
+    game.wind.across = !!this.data.steps[saved.index].across;
     const { set } = this.data.steps[saved.index];
     this.on.curtain(0);
     this.on.place(set?.place || this.data.place);
@@ -185,7 +189,7 @@ export class Mission {
   shotMissed(aimedAt) {
     if (aimedAt?.dead) return;
     this.score.misses++;
-    if (this.step?.locks && this.game.arms.held === 'longbow') this.score.wasted++;
+    if (this.step?.counts && (!aimedAt || aimedAt.kind === 'lock')) this.score.wasted++;
   }
   plateHit(target, distance) {
     this.score.longest = Math.max(this.score.longest, distance);
@@ -286,6 +290,7 @@ export class Mission {
     if (step.hold) return this.left === 0 && !step.waves.some((wave) => !this.sent.has(wave));
     if (step.rest) return game.player.rested && this.game.arms.weapon.scoped;
     if (step.falls !== undefined) return this.time > step.wait && game.world.towers[step.falls].state === 'lies';
+    if (step.drops) return game.world.cannon.state === 'there';
     if (step.race !== undefined) return this.passed(step.race);
     if (step.park) return !game.world.buggy.driving;
     if (step.find !== undefined) {
@@ -325,6 +330,7 @@ export class Mission {
       if (this.hold < step.seconds) return false;
       if (step.opens) game.world.setCrate(1);
       if (step.builds) { game.world.setCamp(step.builds); game.sound.clunk(5, 0); }
+      if (step.takes) game.world.setCannon('taken');
       if (step.starts) game.world.setBeacon(1);
       if (step.board) { game.world.board(); game.drive.getIn(); }
       if (step.gate) game.world.setGate(1);
@@ -375,6 +381,7 @@ export class Mission {
       view.bars.push({ label: `${left.length} left`, share: null });
       for (const lock of left) view.markers.push({ kind: 'goal', label: '', point: lock.center.clone().setY(lock.center.y + (lock.done ? 0.9 : 1.3)) });
     }
+    if (step.drops) view.markers.push({ kind: 'friend', label: 'From Juno', point: game.world.cannon.center.clone() });
     if (step.rest) view.markers.push({ kind: 'goal', label: 'Crates', point: new Vector3(REST.x, game.world.groundAt(REST.x, REST.z) + 1.6, REST.z) });
     if (step.go || step.use) { const at = step.go || step.use; view.markers.push({ kind: 'goal', label: step.sign, point: new Vector3(at.x, (at.y ?? game.world.groundAt(at.x, at.z)) + (step.high || 2.4), at.z) }); }
     if (step.use && this.hold > 0) view.bars.push({ label: step.busy, share: this.hold / step.seconds });

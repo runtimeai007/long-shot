@@ -317,7 +317,7 @@ class Walker {
       // Comes closer until it has a good shot. Only if something is in the way, it comes very close.
       const free = !this.far && !this.post && this.left === 0 && this.aim === 0;
       if (this.way.length && Math.hypot(this.way[0][0] - pos.x, this.way[0][1] - pos.z) < 0.6) this.way.shift();
-      const above = last.y - pos.y > 2.5 && !this.shot;   // she is up there: steps back until it can see her
+      const above = last.y - pos.y > 2.5 && !this.shot && !this.owner.world.towers;   // she is up there: steps back until it can see her. In the snow it climbs up instead
       // If that does not help, it takes the stairs.
       this.below = above && !this.way.length && this.owner.world.plant ? (this.below || 0) + dt : 0;
       if (this.below > this.data.climbWait && !this.post && this.owner.list.filter((w) => w !== this && !w.dead && w.state === 'hunt' && w.upstairs).length < this.data.climbers) { this.upstairs = true; this.below = 0; this.way = UPSTAIRS(pos.x < 0 ? -1 : 1); }
@@ -326,7 +326,7 @@ class Walker {
       if (this.shot || above || this.post || this.far || !this.owner.world.plant || this.way.length || pos.y > 0.3) { this.hung = 0; this.mark = null; }
       else if (!this.mark || Math.hypot(pos.x - this.mark.x, pos.z - this.mark.z) > 1.2) { this.hung = 0; this.mark = { x: pos.x, z: pos.z }; }
       else if ((this.hung += dt) > 1.6) { this.hung = 0; this.way = this.owner.route(pos, last); this.routed = true; }
-      if (free && this.way.length) this.go(...this.way[0], this.data.run, dt);
+      if (free && this.way.length) this.go(...this.way[0], this.data.run * (this.march || 1), dt);
       else if (free && above && gap < 21) { if (!this.go(pos.x + (pos.x - last.x) / (gap || 1) * 4 + this.dodge, pos.z + (pos.z - last.z) / (gap || 1) * 4, this.data.run, dt)) this.dodge = -this.dodge; }
       else if (free && gap > (this.shot ? this.data.near || 17 : 3.5)) this.go(last.x, last.z, this.data.run, dt);
       else if (free && this.gap > 0.25) {            // steps to the side between shots, so it is harder to hit
@@ -361,14 +361,14 @@ class Walker {
   }
 
   // ---------- Getting hit ----------
-  crossing(a, b) {
+  crossing(a, b, through = false) {
     if (this.dead) return null;
     if (Math.min(a.distanceToSquared(this.center), b.distanceToSquared(this.center)) > (a.distanceTo(b) + 3) ** 2) return null;
     const { one, two } = this.owner, turn = -this.turn;
     one.copy(a).sub(this.pos).applyAxisAngle(UP, turn);
     two.copy(b).sub(this.pos).applyAxisAngle(UP, turn);
     let best = null;
-    if (this.plate) {
+    if (this.plate && !through) {
       const part = crossBox(one, two, SHIELD);
       if (part !== null) { const y = one.y + (two.y - one.y) * part; if (!(this.open && y > LOW_TOP)) best = { part, area: 'shield' }; }
     }
@@ -541,9 +541,9 @@ export class Walkers {
     this.wrecks.update(dt);
   }
 
-  hit(a, b) {
+  hit(a, b, through) {
     let best = null;
-    for (const walker of this.list) { const hit = walker.crossing(a, b); if (hit && (!best || hit.part < best.part)) best = { ...hit, target: walker }; }
+    for (const walker of this.list) { const hit = !through?.has(walker) && walker.crossing(a, b, !!through); if (hit && (!best || hit.part < best.part)) best = { ...hit, target: walker }; }
     return best;
   }
 

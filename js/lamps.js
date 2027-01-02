@@ -17,8 +17,9 @@ export class Part {
     this.sensor = this.center;
   }
   reset(dead) { this.dead = !!dead; }
-  crossing(a, b, ball) { return this.dead || this.locked ? null : ball(a, b, this.center, this.radius); }
-  takeHit() { this.dead = true; this.act?.(this); return true; }
+  // asleep: not its turn yet. steel: a plate lies over it, and only the rail cannon goes through
+  crossing(a, b, ball) { return this.dead || this.locked || this.asleep ? null : ball(a, b, this.center, this.radius); }
+  takeHit(area) { if (area === 'steel') return false; this.dead = true; this.act?.(this); return true; }
 }
 
 export class Lamps {

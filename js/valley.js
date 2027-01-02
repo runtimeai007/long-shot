@@ -6,7 +6,7 @@ import { Builder } from './builder.js';
 import { buildingLooks, copies, glow, lightPools, melt } from './pieces.js';
 import { makeRandom, noise } from './noise.js';
 import { Part } from './lamps.js';
-import { HEATER, LAKES, PATH, REST, REST_REACH, ROCKS, TENT, TOWERS, TOWER_SIZE, WEAK, WEAK_SIZE, nearest } from '../data/valley.js';
+import { CANNON, HEATER, LAKES, PATH, REST, REST_REACH, ROCKS, TENT, TOWERS, TOWER_SIZE, WEAK, nearest } from '../data/valley.js';
 
 const PI = Math.PI;
 const model = (name) => `assets/mission6/${name}.glb`;
@@ -16,7 +16,7 @@ const GONE = -999;                                    // solid things that are n
 
 export function makeValley(scene, { groundAt }) {
   const b = new Builder(), looks = buildingLooks(), { dark, warm, orangePaint } = looks, random = makeRandom(21);
-  const on = { hurt() {}, topples() {}, lands() {}, camp() {} };
+  const on = { hurt() {}, topples() {}, lands() {}, camp() {}, thud() {} };
   const high = (x, z, r) => Math.min(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([dx, dz]) => groundAt(x + dx, z + dz)));
 
   const steel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.12 }), rough = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
@@ -110,6 +110,39 @@ export function makeValley(scene, { groundAt }) {
   for (const [x, z, turn] of [[9.4, 1.5, 0.4], [-2.6, 11.5, 1.2]]) { const y = high(x, z, 0.5); crate.push([x, y - 0.03, z, 1.6, turn]); b.solidBox(x, y, z, 1.4, 1.05, 1.4); }
   copies(scene, model('crate'), crate, undefined, rough);
 
+  // ---------- The rail cannon ----------
+  // It hangs under a parachute. When Wren has taken it, only its wooden legs stay.
+  const gift = new THREE.Group(), legs = new THREE.Group(), barrel = new THREE.Group(), chute = new THREE.Group(), giftAt = high(CANNON.x, CANNON.z, 0.5);
+  gift.rotation.y = CANNON.turn;
+  new GLTFLoader().load(model('rail-cannon'), ({ scene: made }) => {
+    made.updateMatrixWorld(true);
+    const [stand, gun] = ['trestles', 'cannon'].map((name) => made.getObjectByName(name));
+    for (const [part, home] of [[stand, legs], [gun, barrel]]) {
+      melt(part, rough, /glow/);
+      part.traverse((mesh) => { if (mesh.isMesh) { if (mesh.material.name === 'glow_rings') mesh.material = cold; else mesh.castShadow = true; } });
+      home.scale.setScalar(CANNON.size);
+      home.add(part);
+    }
+  }, undefined, () => { /* the sign still shows where it is */ });
+  const cold = glow(0.5, 3.4, 5.2), silk = new THREE.MeshStandardMaterial({ color: 0xd4561c, roughness: 0.9, side: THREE.DoubleSide, flatShading: true }), rope = new THREE.LineBasicMaterial({ color: 0x1a1a1a });
+  const ends = []; for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2; ends.push(0, 0.7, 0, Math.cos(a) * 2.5, 4.6, Math.sin(a) * 2.5); }
+  const roof = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 4, 0, PI * 2, 0, PI * 0.42).scale(1, 0.8, 1).translate(0, 4.1, 0), silk);
+  chute.add(roof, new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(ends, 3)), rope));
+  gift.add(legs, barrel, chute);
+  scene.add(gift);
+  b.solidBox(CANNON.x, giftAt, CANNON.z, 1.1, 0.95, 1.5);
+  const giftBox = b.solids.at(-1), giftTall = giftBox.max.y;
+  const cannon = { state: 'none', high: 0, speed: CANNON.falls, center: new THREE.Vector3(CANNON.x, giftAt + 1, CANNON.z) };
+  const setCannon = (state) => {
+    cannon.state = state;
+    gift.visible = state !== 'none'; barrel.visible = state !== 'taken'; chute.visible = state === 'falls';
+    cannon.high = state === 'falls' ? CANNON.from : 0;
+    const solidNow = state === 'there' || state === 'taken';
+    giftBox.min.y = solidNow ? giftAt : GONE; giftBox.max.y = solidNow ? giftTall : GONE + 1;
+    hang(0); on.camp();
+  };
+  const hang = (t) => { const swing = cannon.high ? Math.sin(t * 1.7) * 0.12 : 0; gift.position.set(CANNON.x + swing * 6, giftAt + cannon.high, CANNON.z); gift.rotation.z = swing; cannon.center.set(gift.position.x, gift.position.y + 1, CANNON.z); };
+
   // ---------- The antennas ----------
   const towers = TOWERS.map((def, i) => {
     const home = new THREE.Group(), dish = new THREE.Group(), lights = [];
@@ -136,31 +169,37 @@ export function makeValley(scene, { groundAt }) {
     }
   }, undefined, () => { /* the weak spots are still there */ });
 
-  // The weak spots: an orange heart in a dark cage. For now only the first antenna has them.
+  // The weak spots: an orange heart in a dark cage. They only glow on the antenna that is next.
   const cage = new THREE.MeshStandardMaterial({ color: 0x20252b, roughness: 0.7 }), heart = new THREE.IcosahedronGeometry(0.23, 1), frame = new Builder();
   for (const s of [-1, 1]) { frame.box(cage, s * 0.31, -0.33, 0, 0.08, 0.66, 0.3); frame.box(cage, 0, s * 0.31 - 0.04, 0, 0.7, 0.08, 0.3); }
   frame.box(cage, 0, -0.3, -0.2, 0.62, 0.6, 0.08);
+  // Two thick steel plates with a gap between them, where the light comes through
+  const cover = mergeGeometries([-1, 1].map((s) => new THREE.BoxGeometry(0.8, 0.33, 0.07).translate(0, s * 0.215, 0.24))), plates = new THREE.MeshStandardMaterial({ color: 0x8d99a5, roughness: 0.45, metalness: 0.35 });
   const locks = [];
-  for (const tower of towers.slice(0, 1)) for (const { at, dish } of WEAK) {
+  for (const tower of towers) for (const { at, dish } of WEAK) {
     const home = new THREE.Group(), look = glow(6, 1.5, 0.2), core = new THREE.Mesh(heart, look);
     home.position.set(at[0], at[1], at[2]);
     frame.finish(home);
     home.add(core);
+    home.scale.setScalar(tower.def.size / 0.85);
+    const steel = tower.def.steel && new THREE.Mesh(cover, plates);
+    if (steel) home.add(steel);
     (dish ? tower.dish : tower.home).add(home);
-    const part = Object.assign(new Part([0, 0, 0], WEAK_SIZE, 'antenna' + (tower.i + 1), 'Weak spot', 'gone', () => { on.hurt(part.center); if (tower.weak.every((w) => w.dead)) topple(tower); }), { home, look, core });
+    const part = Object.assign(new Part([0, 0, 0], tower.def.size, 'antenna' + (tower.i + 1), 'Weak spot', 'gone', () => { on.hurt(part.center); if (tower.weak.every((w) => w.dead)) topple(tower); }), { home, look, core, steel, tower });
     tower.weak.push(part);
     locks.push(part);
   }
   const topple = (tower) => { if (tower.state !== 'stands') return; Object.assign(tower, { state: 'falls', lean: 0.012, speed: 0 }); for (const light of tower.lights) light.color.setRGB(0.02, 0.02, 0.02); on.topples(tower.home.position); };
   const spin = new THREE.Quaternion();
   const lean = (tower) => { tower.home.quaternion.copy(tower.start).multiply(spin.setFromAxisAngle(tower.axis, tower.lean)); };
+  const wake = () => { const next = towers.findIndex((t) => t.state !== 'lies'); for (const w of locks) w.asleep = w.tower.i !== next; };
   const lieDown = (tower) => { tower.state = 'lies'; tower.lean = tower.lies; lean(tower); tower.box.min.y = GONE; tower.box.max.y = GONE + 1; };
 
   b.finish(scene);
 
   let time = 0;
   const valley = {
-    solids: b.solids, locks, on, towers,
+    solids: b.solids, locks, on, towers, cannon, setCannon,
     // How far the camp is: 0 is empty snow, 1 has the tent, 2 also the heater
     setCamp(count) {
       camp.forEach((group, k) => { group.visible = k < count; for (const { box, from, to } of solid[k]) { box.min.y = k < count ? from : GONE; box.max.y = k < count ? to : GONE + 1; } });
@@ -168,9 +207,10 @@ export function makeValley(scene, { groundAt }) {
     },
     // Can Wren lay her rifle on the crates here?
     rests: (pos) => Math.abs(pos.x - REST.x) < REST.wide / 2 + 0.2 && pos.z > REST.z && pos.z < REST.z + REST_REACH,
-    // camp: see setCamp. fallen: how many antennas are already down
-    reset({ camp: count = 0, fallen = 0 } = {}) {
+    // camp: see setCamp. fallen: how many antennas are already down. cannon: 'none', 'there' or 'taken'
+    reset({ camp: count = 0, fallen = 0, cannon: gun = 'none' } = {}) {
       valley.setCamp(count);
+      setCannon(gun);
       for (const tower of towers) {
         for (const w of tower.weak) w.reset(tower.i < fallen);
         Object.assign(tower, { state: 'stands', lean: 0, speed: 0 });
@@ -178,11 +218,17 @@ export function makeValley(scene, { groundAt }) {
         lean(tower);
         if (tower.i < fallen) lieDown(tower);
       }
+      wake();
       valley.move(0);
     },
     // Things that move while playing
     move(dt) {
       time += dt;
+      if (cannon.state === 'falls') {
+        cannon.high = Math.max(0, cannon.high - CANNON.falls * dt);
+        hang(time);
+        if (!cannon.high) { setCannon('there'); on.thud(cannon.center); }
+      }
       for (const tower of towers) {
         if (tower.state !== 'lies') tower.dish.rotation.y = Math.sin(time * 0.32 + tower.i * 2) * 1.05;
         if (tower.state === 'falls') {               // slowly at first, then faster and faster
@@ -191,6 +237,7 @@ export function makeValley(scene, { groundAt }) {
           lean(tower);
           if (tower.lean >= tower.lies) {
             lieDown(tower);
+            wake();
             const { x, y, z } = tower.home.position;
             on.lands([0.15, 0.4, 0.65, 0.9, 1].map((k) => { const at = new THREE.Vector3(x + Math.sin(tower.dir) * HIGH * k, y, z + Math.cos(tower.dir) * HIGH * k); at.y = groundAt(at.x, at.z) + 1; return at; }));
           }
@@ -200,7 +247,7 @@ export function makeValley(scene, { groundAt }) {
     },
     update(dt) {
       const pulse = 0.75 + 0.25 * Math.sin(time * 5);
-      for (const w of locks) { w.look.color.setRGB(...(w.dead ? [0.03, 0.03, 0.03] : [6.5 * pulse, 1.5 * pulse, 0.2 * pulse])); w.core.scale.setScalar(w.dead ? 0.7 : 0.9 + 0.2 * pulse); }
+      for (const w of locks) { w.look.color.setRGB(...(w.dead || w.asleep ? [0.03, 0.03, 0.03] : [6.5 * pulse, 1.5 * pulse, 0.2 * pulse])); w.core.scale.setScalar(w.dead ? 0.7 : 0.9 + 0.2 * pulse); if (w.steel) w.steel.visible = !w.dead; }
       hot.color.setRGB(6, 1.9, 0.5).multiplyScalar(0.85 + 0.15 * Math.sin(time * 9) * Math.sin(time * 3.7));
       pool.material.color.setRGB(0.9, 0.34, 0.09).multiplyScalar(0.9 + 0.1 * Math.sin(time * 7.3));
     },

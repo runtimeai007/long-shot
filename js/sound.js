@@ -408,6 +408,20 @@ export class Sound {
     for (let i = 0; i < 12; i++) this.hiss(t + Math.random() * 0.75, loud * 0.4, 0.025 + Math.random() * 0.03, 'bandpass', 1600 + Math.random() * 3800, 900, pan);
     this.tone(t + 0.05, loud * 0.14, 0.7, 100, 104, 'square', pan);
   }
+  // The rail cannon: a hard crack, a deep punch, and steel that rings on. Then the valley answers.
+  rail() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.hiss(t, 1.1, 0.04, 'highpass', 3200, 1500);
+    this.tone(t, 0.8, 0.22, 2600, 120, 'sawtooth');
+    this.tone(t, 1.3, 0.45, 130, 30);
+    this.hiss(t, 0.9, 0.3, 'lowpass', 2000, 130);
+    this.tone(t + 0.02, 0.09, 1.1, 880, 860, 'sine'); this.tone(t + 0.02, 0.05, 0.8, 1330, 1300, 'sine');
+    for (const [wait, loud] of [[0.42, 0.16], [0.9, 0.1], [1.5, 0.05]]) this.hiss(t + wait, loud, 1.3, 'lowpass', 620, 110);
+  }
+  // full: how far it is charged, 0 to 1
+  railHum(full) { this.setLoop('rail', full ? 0.05 + full * 0.11 : 0, 70 + full * 210, 260 + full * 1500); }
+  railFull() { if (this.ready) { const t = this.ctx.currentTime; this.tone(t, 0.16, 0.16, 1180, 1180, 'sine'); this.tone(t + 0.07, 0.16, 0.24, 1770, 1770, 'sine'); } }
   charged() { if (this.ready) this.tone(this.ctx.currentTime, 0.12, 0.22, 420, 1150, 'triangle'); }
   glass(distance, pan) {
     if (!this.ready) return;
@@ -491,7 +505,7 @@ export class Sound {
       source.connect(soft).connect(gain).connect(this.master); source.start();
       return { gain, soft, tones: [] };
     };
-    this.loops = { machines: rush('lowpass', 210, 1.4), deep: rush('lowpass', 150, 2.2), hum: loop([[1, 0.7], [1.5, 0.25], [2.01, 0.12]], 'sine', 400), platform: loop([[1, 0.6], [2.01, 0.4], [3.02, 0.25]], 'sawtooth', 300), engine: loop([[1, 0.6], [0.503, 0.7], [1.51, 0.25], [2.02, 0.16]], 'sawtooth', 500), bikes: loop([[1, 0.5], [2.01, 0.5], [3.03, 0.3]], 'sawtooth', 900), road: rush('lowpass', 420, 0.5), skid: rush('bandpass', 950, 2.2), jet: rush('bandpass', 1500, 0.7), roar: rush('lowpass', 190, 0.8), sand: rush('highpass', 3800, 0.4) };
+    this.loops = { rail: loop([[1, 0.5], [1.5, 0.25], [2.02, 0.3]], 'sawtooth', 400), machines: rush('lowpass', 210, 1.4), deep: rush('lowpass', 150, 2.2), hum: loop([[1, 0.7], [1.5, 0.25], [2.01, 0.12]], 'sine', 400), platform: loop([[1, 0.6], [2.01, 0.4], [3.02, 0.25]], 'sawtooth', 300), engine: loop([[1, 0.6], [0.503, 0.7], [1.51, 0.25], [2.02, 0.16]], 'sawtooth', 500), bikes: loop([[1, 0.5], [2.01, 0.5], [3.03, 0.3]], 'sawtooth', 900), road: rush('lowpass', 420, 0.5), skid: rush('bandpass', 950, 2.2), jet: rush('bandpass', 1500, 0.7), roar: rush('lowpass', 190, 0.8), sand: rush('highpass', 3800, 0.4) };
   }
   // loud: 0 to 1, pitch: of the lowest tone, cut: how bright it is
   setLoop(name, loud, pitch, cut, pan = 0) {
