@@ -4,7 +4,7 @@
 
 Missions 1 to 4 are tested and merged. **Mission 5, Night Shift, is complete from start to end.** He tested everything up to the water on 2026-12-29: "so beautiful, it was perfect, everything was fixed" (speed, black ring, roof). He also likes the music of the ending, and it runs at a steady 60 FPS. Only Wren's voice was "a little robotic", so it was made again, and he picked it from three samples. All of that is merged.
 
-**Mission 6, Cold Signal, has started.** Step 1 (the snow valley, the camp and the first antenna) is built and merged, and Mission 5 now uses its new models. Both wait for his test. After that comes step 2: the rail cannon and the other two antennas.
+**Mission 6, Cold Signal, has started.** He tested step 1 and the new models in Mission 5: "everything is good but snow is too loud". The snow steps are now much quieter. **Step 2 (the rail cannon and the other two antennas) is built and waits for his test.** After that comes step 3: the avalanche and the sled.
 
 `wren.html` (her moves) and `leap.html` (test pictures) are only for building. He does not need them.
 
@@ -193,16 +193,25 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 - Fixed: the title of a place stayed on the screen during the jump if he jumped right after "Continue". An old mission no longer goes on while the next place is being made.
 - Going through all five missions twice in a row does not fill up the memory of the graphics card.
 
-**Mission 6, step 1: valley, camp and first antenna.** Built on 2026-12-30. Not tested by the player yet.
+**Mission 6, step 2: rail cannon and the other two antennas.** Built on 2027-01-02. Not tested by the player yet.
+
+- After the first attack a new gun comes down by parachute: the rail cannon. Hold the trigger until the ring is orange, then let go. It shoots through shields, steel and several robots in a row, needs no ammo, and reaches about 900 meters.
+- The second antenna (850 meters) has steel plates over its weak spots. Only the cannon gets through. Then Shield units attack the camp from all sides, in two halves with a checkpoint between them.
+- The third antenna (1,200 meters) is too far for the cannon. It needs the Longbow, in wind from the side. The bullet flies for 1.4 seconds.
+- The bonus star is now "No misses on the last antenna". It was for the first one before.
+- Holding the D-pad up or down in the scope now keeps changing the zero, in every mission.
+- Robots below the camp could get stuck out of sight. Now they climb up.
+- The mission still ends before its end: the mountain growls, and step 3 starts there.
+
+**Mission 6, step 1: valley, camp and first antenna.** Built on 2026-12-30. Tested: "everything is good but snow is too loud". The steps were made about three times quieter.
 
 - A snowy valley at night with northern lights, frozen lakes, pines, and three antennas that can all be seen from the camp: about 500, 850 and 1,200 meters away.
 - Wren walks up to the ridge, puts up the tent, lights the heater, and rests her rifle on the crates. There the rifle hardly sways.
 - The first antenna has three orange weak spots. One sits on the dish and swings with it. When all are broken, the whole antenna falls into the snow. Scouts come after the first and the second hit.
 - Then the robots come to the camp: 14 walkers on Normal, in two halves with a checkpoint between them. They can be seen from 230 down to about 150 meters, then the ridge hides them until they are close.
-- Three stars: finish, a Longbow that never misses the antenna, and Hard. Snow steps are real recordings.
-- The rest of the mission is not there yet, so it ends after the attack.
+- Snow steps are real recordings.
 
-**New models in Mission 5.** Done on 2026-12-30. Not tested by the player yet.
+**New models in Mission 5.** Done on 2026-12-30. Tested along with step 1: good.
 
 - The door, belts, half-built robots, robot arms, desks, power boxes, cameras, lamps in the hall and the Shield unit are now the models from `assets/mission5`.
 - The Shield unit works a little differently: there is no slit any more. To shoot, it lowers its shield, and then its eye is free above it.
@@ -211,8 +220,8 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 
 ## Not confirmed yet
 
-- Mission 6, step 1: everything about how it feels, the sounds of the falling antenna (made by code), and the speed on his computer.
-- Mission 6 by pretend players: a decent one fails Normal zero to two times, always while holding the camp. A beginner finishes Easy and an expert Hard without failing. About 3 minutes without fails.
+- Mission 6, step 2: how the rail cannon feels and sounds (made by code), how hard the last antenna is, if the snow steps are quiet enough, and the speed on his computer.
+- Mission 6 by pretend players: a beginner fails Easy once, a decent one Normal zero to three times, an expert Hard zero to two times, always while holding the camp. 5 to 10 minutes. They know how to aim in the wind, so the last antenna can be harder for a real player.
 - Mission 5 with the new models: as hard as before for pretend players. More triangles than before (about 150,000 instead of 95,000 in the hall), but fewer things to draw.
 
 - The roof by pretend players, from the lift to the edge, six runs each: on Normal a decent one always gets through (before: six of ten) and a beginner five times. On Hard an expert five times.
@@ -249,17 +258,17 @@ He accepted the reload sounds and the music. The only thing he still disliked wa
 
 - **Story:** the stolen plans show that the Foreman controls his robots through three antennas in a snowy valley. Wren has to knock out all of them.
 - **Step 1, done:** the valley, the camp and the first antenna.
-- **Step 2:** the second antenna at about 850 m, guarded by Shield units, with a new gun: the rail cannon (hold to charge, shoots through shields). The third one at 1,200 m, where the wind matters and the bullet flies for more than a second. Hitting it from the full distance gives a star.
+- **Step 2, done:** the second antenna at about 850 m, guarded by Shield units, with a new gun: the rail cannon (hold to charge, shoots through shields). The third one at 1,200 m, where the wind matters and the bullet flies for more than a second. Never missing it gives a star.
 - **Step 3:** the last antenna falls, the mountain comes down, and Wren races down on a sled. He steers it himself.
 - **Step 4:** a white-out and one smart robot, the Hunter. It shoots at the place she last fired from and then moves. Then the ending and the voices. The Hunter has sent the Foreman all it learned about Wren, and that leads to Mission 7.
 - A checkpoint before every big part. Normal is hard, but fair.
-- The models and sounds for steps 2 to 4 are in `assets/mission6`: rail cannon, sled, Hunter and avalanche.
+- The models and sounds for steps 3 and 4 are in `assets/mission6`: sled, Hunter and avalanche.
 
 Later: choosing Wren's look and a call sign, more workbench slots, more natural voices, and the stage 1 things the player wants to bring up.
 
 ## Notes for Claude Code
 
-- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices), `node tests/stage2.mjs PART` (scope, shooting, reload, extras), `node tests/stage3.mjs PART` (place, missing), `node tests/stage4.mjs PART` (mission, failing, robots, screens) `node tests/stage5.mjs PART` (saving, damaged, bench, sidearm, buttons) `node tests/stage6.mjs PART` (carbine, scatter, hands, ranks) `node tests/stage7.mjs PART` (place, robots, mission, coming-back) `node tests/stage8.mjs PART` (place, walkers, alarm, longbow, mission, coming-back) and `node tests/stage9.mjs PART` (starts, place, driving, bikes, yard, mission, coming-back). `node tests/stage10.mjs PART` (low, medium, high) checks The Leap's pictures, `node tests/stage11.mjs PART` (moves, routine) checks Wren's moves, `node tests/stage12.mjs PART` (place, dark, arc, shields, robots, ride, mission, coming-back) checks Mission 5, `node tests/stage13.mjs PART` (place, run, edge, fall, scarf, music, water, end, looks) checks its roof and the jump, `node tests/stage14.mjs PART` (place, camp, antenna, mission, coming-back) checks Mission 6. `node tests/balance.mjs LEVEL MISSION SKILL` shows how hard a mission is. Run the checks after a change, up to four browser parts at a time.
+- Checks: `node tests/ballistics.mjs`, `node tests/stage1.mjs PART` (play, menus, devices), `node tests/stage2.mjs PART` (scope, shooting, reload, extras), `node tests/stage3.mjs PART` (place, missing), `node tests/stage4.mjs PART` (mission, failing, robots, screens) `node tests/stage5.mjs PART` (saving, damaged, bench, sidearm, buttons) `node tests/stage6.mjs PART` (carbine, scatter, hands, ranks) `node tests/stage7.mjs PART` (place, robots, mission, coming-back) `node tests/stage8.mjs PART` (place, walkers, alarm, longbow, mission, coming-back) and `node tests/stage9.mjs PART` (starts, place, driving, bikes, yard, mission, coming-back). `node tests/stage10.mjs PART` (low, medium, high) checks The Leap's pictures, `node tests/stage11.mjs PART` (moves, routine) checks Wren's moves, `node tests/stage12.mjs PART` (place, dark, arc, shields, robots, ride, mission, coming-back) checks Mission 5, `node tests/stage13.mjs PART` (place, run, edge, fall, scarf, music, water, end, looks) checks its roof and the jump, `node tests/stage14.mjs PART` (place, camp, antenna, cannon, far, mission, coming-back) checks Mission 6. `node tests/balance.mjs LEVEL MISSION SKILL ROUND` shows how hard a mission is. Run the checks after a change, up to four browser parts at a time.
 - Gun feel is in `data/weapons.js`. Its `moves` list times every hand step, and the animation, sound and rumble follow it.
 - Other numbers: targets are in `data/range.js`, graphics are in `data/graphics.js`. "100%" graphics is capped at 1080p to protect the target PC on larger screens.
 - `js/world.js` puts the place together from `sky.js`, `terrain.js`, `outpost.js` and `scenery.js`. Colors and light are in `data/looks.js`. Keep the shooting lane clear and list solid things in `solids` and rocks in `rocks`, so bullets can hit them.

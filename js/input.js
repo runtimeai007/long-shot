@@ -41,6 +41,8 @@ export class Input {
     this.mouse = { x: 0, y: 0 };
     this.sprintOn = false;
     this.repeat = { dir: '', time: 0 };
+    this.next = { up: Infinity, down: Infinity };   // seconds until a held zero button makes its next step
+    this.ticked = 0;
     this.onConnect = () => {};
     this.onDisconnect = () => {};
 
@@ -132,6 +134,16 @@ export class Input {
   held(button) { return this.pad.down[button]; }
   pressed(button) { return this.pad.down[button] && !this.wasDown[button]; }
 
+  // One step per press. Held for a moment, it goes on by itself, like the volume on a remote.
+  ticks(name, button, code) {
+    const now = performance.now(), passed = Math.min(0.05, (now - this.ticked) / 1000);   // a slow frame is no long press
+    if (this.pressed(button) || this.tapped.has(code)) { this.next[name] = REPEAT_FIRST; return 1; }
+    if (!this.held(button) && !this.keys.has(code)) { this.next[name] = Infinity; return 0; }
+    if ((this.next[name] -= passed) > 0) return 0;
+    this.next[name] = 0.08;
+    return 1;
+  }
+
   // What the player wants Wren to do this frame. aimScale slows aiming down while zoomed in.
   readActions({ scoped, aimScale }) {
     const dead = this.settings.get('deadZone');
@@ -182,8 +194,9 @@ export class Input {
       night: tap(map.night, 'KeyN'),
       swap: tap(map.swap, 'KeyQ') - tap(map.swapBack),       // 1 is the next gun, -1 the last one
       zoomBy: tap(map.zoomIn, 'WheelUp', 'ArrowRight') - tap(map.zoomOut, 'WheelDown', 'ArrowLeft'),
-      dialBy: tap(map.zeroUp, 'ArrowUp') - tap(map.zeroDown, 'ArrowDown'),
+      dialBy: this.ticks('up', map.zeroUp, 'ArrowUp') - this.ticks('down', map.zeroDown, 'ArrowDown'),
     };
+    this.ticked = performance.now();
     this.mouse.x = this.mouse.y = 0;
     this.tapped.clear();
     return actions;

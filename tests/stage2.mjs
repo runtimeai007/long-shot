@@ -32,6 +32,9 @@ if (part === 'scope') {
   check('zoom is true to its number', Math.abs(Math.tan(70 * Math.PI / 360) / Math.tan(g.fov * Math.PI / 360) - 4) < 0.001, g);
   await tap(15); await tap(15); await tap(12); await tap(12); g = await gun();
   check('D-pad changes zoom and zero', g.zoom === 12 && g.zero === 200, g);
+  await page.evaluate(() => press(12, 1)); await page.waitForFunction(() => game.weapon.zero >= 500, null, { timeout: 20000 }); await page.evaluate(() => press(12, 0)); await frames();
+  const kept = (await gun()).zero; await frames(20); check('held, the zero goes on by itself, and stops when let go', (await gun()).zero === kept, [kept, (await gun()).zero]);
+  await page.evaluate(() => { game.weapon.zero = 200; });
   for (let i = 0; i < 3; i++) await tap(15);
   check('zoom stops at its limit', (await gun()).zoom === 18);
   await aim(300); await page.waitForTimeout(500); await shot('s2-scope18');
