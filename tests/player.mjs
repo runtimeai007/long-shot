@@ -158,7 +158,7 @@ export const addPlayer = async () => { await page.evaluate(async () => {
         if (mark && (!goal || foe?.kind === 'lock') && game.arms.held !== want && !game.arms.swap) game.arms.take(want);
         const weapon = game.arms.weapon, arc = game.arms.held === 'arc';
         if (vitals.shield < 45 && !foe?.isRoller && !foe?.isChaser) ducking = true; else if (vitals.shield > 95 || foe?.isChaser) ducking = false;
-        const hide = ducking && !goal && !(plant && danger && danger.center.distanceTo(eye) < 16);   // no hiding from a robot in the same room
+        const hide = ducking && !goal && !((plant || snow) && danger && danger.center.distanceTo(eye) < (snow ? 26 : 16));   // no hiding from a robot in the same room
         const bar = plant?.riding && [32, 41, 83, 92].some((b) => b - plant.along > -1 && b - plant.along < 5);
         const low = bar || hide || sneaky && !m.loud && !danger && walkers.list.some((w) => !w.far && w.center.distanceTo(eye) < 48);
         if (low !== player.crouching) a.crouch = true;

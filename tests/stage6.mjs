@@ -98,8 +98,8 @@ if (part === 'carbine') {
 }
 
 if (part === 'scatter') {
-  await enterRange(); await tap(4); await page.waitForTimeout(800); await tap(4); await page.waitForTimeout(800); let g = await gun();
-  check('LB twice takes out the Scatter blaster', g.held === 'scatter' && g.rounds === 6, g);
+  await enterRange(); for (let i = 0; i < 3; i++) { await tap(4); await page.waitForTimeout(800); } let g = await gun();
+  check('LB three times takes out the Scatter blaster', g.held === 'scatter' && g.rounds === 6, g);
   await tap(7); await page.waitForTimeout(900); g = await gun(); await shot('s6-scatter');
   check('one shot, eight pellets, one red shell', g.ammo === 5 && await page.evaluate(() => game.casings.list.filter((c) => c.mesh.visible && c.round === 'scatter').length === 1), g);
   const w = await page.evaluate(() => {
